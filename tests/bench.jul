@@ -1,0 +1,126 @@
+; Jules (Cedric's Lisp) BBVBT JIT Benchmark Suite
+; Spaced = Lisp, Glued = Infix/Postfix (`o.x`, `f(a b)`, `v[i]`, `a+b`, `(a+b)*c`).
+
+; 1. Pure integer tail-recursive loop (50M iterations)
+let sum_to (n acc) do
+  if n<=0 do acc else sum_to n-1 acc+n end
+end
+
+; 2. Higher-order `reduce` with capturing closure (2,000 x 20,000 = 40M lambda calls)
+let bench_reduce (iters xs factor bias acc) do
+  if iters<=0 do
+    acc
+  else
+    let r reduce((let (a x) do a+((x*factor)+bias) end) 0 xs)
+    bench_reduce iters-1 xs factor bias acc+r
+  end
+end
+
+; 3. Dual-stack allocating `reverse` with `tidy` compaction (400 x 50,000 = 20M pairs)
+let bench_reverse (iters xs acc) do
+  if iters<=0 do
+    acc
+  else
+    let rev reverse(xs)
+    bench_reverse iters-1 xs acc+head(rev)
+  end
+end
+
+; 4. Virtualized `[x y z]` tuple loop (20M iterations, 0 heap allocations after PE!)
+let vec_dot_loop (i n acc) do
+  if i>n do
+    acc
+  else
+    let pt [i i*2 i+3]
+    vec_dot_loop i+1 n acc+((pt[1]+pt[2])-pt[3])
+  end
+end
+
+; 5. Metatraced bytecode interpreter using `promote(...)`, `prog[...]`, & `choose` (30M VM ops)
+let vm_run (prog pc acc cnt) do
+  let p promote(pc)
+  let op promote(prog[p])
+  choose do
+    op==0  acc
+    op==1  vm_run prog p+2 acc+promote(prog[p+1]) cnt
+    op==2  vm_run prog p+2 acc*promote(prog[p+1]) cnt
+    do
+      let off promote(prog[p+1])
+      if cnt>1 do vm_run prog p+off acc cnt-1 else vm_run prog p+2 acc 0 end
+    end
+  end
+end
+
+; 6. Virtualized `let do ... end` closure OOP (`Vec2`, `.add`, `.dot` — 20M iterations, 180M virtual objs!)
+let Vec2 (x y) do
+  let do
+    let x x
+    let y y
+    let add (o) do Vec2 x+o.x y+o.y end
+    let dot (o) do (x*o.x)+(y*o.y) end
+  end
+end
+let bench_oop (i n acc) do
+  if i>n do
+    acc
+  else
+    let a Vec2(i i+1)
+    let b Vec2(i*2 i-1)
+    let c a.add(b)
+    bench_oop i+1 n acc+(c.dot(a)-(5*(i*i)))
+  end
+end
+
+; 7. Contiguous stack-tip `grow` (5M elements bumped in O(1) on dual stacks without GC!)
+let bench_grow (i n acc) do
+  if i>n do acc else bench_grow i+1 n grow(acc i*3) end
+end
+
+; 8. Unboxed XMM Float OOP + `sqrt` (`FVec2` virtualized, 20M iterations in `xmm0..xmm7`, 0 allocs!)
+let FVec2 (Float(x) Float(y)) do
+  let do
+    let x x
+    let y y
+    let add (o) do FVec2 x+o.x y+o.y end
+    let len () do sqrt((x*x)+(y*y)) end
+  end
+end
+let bench_float_oop (i n ax ay) do
+  if i>n do
+    FVec2(ax ay).len()
+  else
+    let fi float(i)
+    let p FVec2(fi*0.001 fi*0.002)
+    let q p.add(FVec2(0.5 0.25))
+    bench_float_oop i+1 n ax+q.x ay+q.y
+  end
+end
+
+; 9. Direct Copy-and-Patch FFI Stencils (`libm` `sin` + `cos`, 2M iterations = 4M C calls, 0 boxing!)
+let libm c_open("libm.so.6")
+extern libm sin (f64) f64
+extern libm cos (f64) f64
+let bench_ffi_trig (i n acc) do
+  if i>n do
+    acc
+  else
+    let t float(i)*0.001
+    let s sin(t)
+    let c cos(t)
+    bench_ffi_trig i+1 n acc+((s*s)+(c*c))
+  end
+end
+
+print "1. sum-to 50M:" sum_to(50000000 0)
+let xs20k range(1 20000)
+print "2. reduce-closure 40M:" bench_reduce(2000 xs20k 3 1 0)
+let xs50k range(1 50000)
+print "3. reverse-alloc 20M:" bench_reverse(400 xs50k 0)
+print "4. virtual-vec 20M:" vec_dot_loop(1 20000000 0)
+let prog [1 7 1 5 3 -4 0]
+print "5. metatraced-vm 30M ops:" vm_run(prog 1 0 10000000)
+print "6. virtual-ns-oop 20M:" bench_oop(1 20000000 0)
+let grown5m bench_grow(1 5000000 [])
+print "7. stack-tip-grow 5M:" [len(grown5m) grown5m[1] grown5m[5000000]]
+print "8. virtual-float-xmm 20M:" int(bench_float_oop(1 20000000 0.0 0.0))
+print "9. ffi-libm-trig 4M calls:" int(bench_ffi_trig(1 2000000 0.0)+0.5)
