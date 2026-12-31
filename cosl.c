@@ -837,7 +837,7 @@ enum {
   PR_OPEN, PR_CLOSE, PR_READ, PR_READ_ALL, PR_READ_LINE, PR_SEEK, PR_STAT, PR_READ_DIR, PR_ERR,
   PR_C_OPEN, PR_C_FN,
   PR_ACTOR, PR_BECOME, PR_JOIN, PR_AWAIT, PR_SPAWN, PR_SELF, PR_CHAN, PR_RECV, PR_SELECT, PR_SLEEP, PR_PIPE, PR_ACTOR_SEND, PR_ACTOR_SEND_LIST,
-  PR_LOAD_STRING, PR_LOAD_STRINGS, PR_SHOW, PR_ANALYZE,
+  PR_LOAD_STRING, PR_LOAD_STRINGS, PR_SHOW, PR_ANALYZE, PR_STR_FROM_BYTES, PR_FIND,
   PR_SLICE,
   PR_CAT
 };
@@ -888,6 +888,8 @@ static const struct { const char *name; int8_t args, kind; uint8_t flags, ret_fa
   [PR_LOAD_STRINGS] = { "load_strings", 1, P_PLAIN, PF_ALLOC,          F_LIST },
   [PR_SHOW]     = { "show",     0, P_MANY,  PF_ALLOC|PF_MAY_A, F_STR  },
   [PR_ANALYZE]  = { "analyze",  3, P_PLAIN, PF_ALLOC,          F_LIST },
+  [PR_STR_FROM_BYTES] = { "str_from_bytes", 1, P_PLAIN, PF_ALLOC|PF_MAY_A, F_STR },
+  [PR_FIND]     = { "find",     0, P_MANY,  0,                 F_ANY  },
   [PR_SLICE]    = { "slice",    3, P_PLAIN, PF_ALLOC|PF_MAY_A, F_ANY  },
   [PR_CAT]      = { "..",       2, P_PLAIN, PF_ALLOC|PF_MAY_A, F_ANY  },
 };
@@ -3212,7 +3214,7 @@ static V rt_prim(V op, const V *a, int n, const char *f, int ln, V *fp) {
       return MAKE_VEC(dst, cnt);
     }
     case PR_NTH: {
-      NEED(IS_INT(a[1]), "nth expects a number, got %s", shown(a[1]));
+      NEED(IS_INT(a[1]), "nth expects an int, got %s", shown(a[1]));
       int64_t i = NUM(a[1]);
       if (IS_VEC(a[0])) return (i >= 1 && (size_t)i <= VEC_LEN(a[0])) ? vec_read_elem(a[0], (size_t)(i - 1)) : NIL;
       if (IS(a[0], STR)) return (i >= 1 && (size_t)i <= LEN(a[0])) ? INT((int64_t)(unsigned char)TEXT(a[0])[i - 1]) : NIL;
@@ -3663,6 +3665,23 @@ static V rt_prim(V op, const V *a, int n, const char *f, int ln, V *fp) {
       return l.first;
     }
     case PR_ANALYZE: return rt_analyze(a, f, ln, fp);
+    case PR_STR_FROM_BYTES: {  /* the inverse of `bytes`: a u8 vector (or an empty vector) to a string */
+      NEED(IS_VEC(a[0]) && (VEC_LEN(a[0]) == 0 || vec_sub(a[0]) == VEC_U8),
+           "str_from_bytes expects a u8 vector, got %s", shown(a[0]));
+      size_t len = VEC_LEN(a[0]);
+      return str_a(len ? (const char *)(VEC_PTR(a[0]) + 1) : "", len);
+    }
+    case PR_FIND: {  /* find(s sub [start]): 1-based index of the first `sub` at or after `start`, or nil */
+      NEED(n == 2 || n == 3, "find expects (s sub) or (s sub start), got %d arguments", n);
+      NEED(IS(a[0], STR) && IS(a[1], STR), "find expects two strings, got %s and %s", shown(a[0]), shown(a[1]));
+      NEED(n == 2 || IS_INT(a[2]), "find expects an int start, got %s", shown(a[2]));
+      int64_t st = n == 3 ? NUM(a[2]) : 1;
+      size_t hl = LEN(a[0]), nl = LEN(a[1]);
+      if (st < 1) st = 1;
+      if ((size_t)st > hl + 1) return NIL;
+      const char *h = TEXT(a[0]) + st - 1, *hit = memmem(h, hl - (size_t)(st - 1), TEXT(a[1]), nl);
+      return hit ? INT((int64_t)(hit - TEXT(a[0])) + 1) : NIL;
+    }
     case PR_SHOW: {
       g_vm.blen = 0;
       for (int i = 0; i < n; i++) { if (i) PUTS(" "); show_data(a[i], f, ln, fp); }

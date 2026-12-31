@@ -9,9 +9,7 @@
 ;   null          nil
 ;
 ; The reader slices whole runs of plain characters, so big documents stay linear.
-; \uXXXX escapes decode for ASCII only; other code points become "?" (clients send UTF-8 raw).
-
-ASCII = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~"
+; \uXXXX escapes decode to UTF-8, joining surrogate pairs (\uD83D\uDE00 is one emoji).
 
 jobj (& pairs) = { cons(quote(obj) pairs) }
 jget (o key) = { if o == nil { nil } { jget_in tail(o) key } }
@@ -76,17 +74,27 @@ json_string (s i run acc) = {
 
 json_escape (s i acc) = {
   c = s[i]
-  ch = choose {
-    c == 110  "\n"
-    c == 116  "\t"
-    c == 114  "\r"
-    c == 98   ""
-    c == 102  ""
-    c == 117  json_u_char(hex4(s i + 1))
-    slice(s i 1)
+  if c == 117 { json_unicode s i + 1 acc } {
+    ch = choose {
+      c == 110  "\n"
+      c == 116  "\t"
+      c == 114  "\r"
+      c == 98   byte(8)
+      c == 102  byte(12)
+      slice(s i 1)
+    }
+    json_string s i + 1 i + 1 acc .. ch
   }
-  next = if c == 117 { i + 5 } { i + 1 }
-  json_string s next next acc .. ch
+}
+
+; \uXXXX at i (just past the "u"); a high surrogate followed by \uDC00-\uDFFF is one code point
+json_unicode (s i acc) = {
+  n = hex4(s i)
+  pair = n >= 55296 and n <= 56319 and s[i + 4] == 92 and s[i + 5] == 117
+  lo = if pair { hex4(s i + 6) } { 0 }
+  cp = if lo >= 56320 and lo <= 57343 { 65536 + (n - 55296) * 1024 + (lo - 56320) } { n }
+  next = if cp > 65535 { i + 10 } { i + 4 }
+  json_string s next next acc .. utf8(cp)
 }
 
 hex_val (c) = {
@@ -99,13 +107,15 @@ hex_val (c) = {
 }
 hex4 (s i) = { ((hex_val(s[i]) * 16 + hex_val(s[i + 1])) * 16 + hex_val(s[i + 2])) * 16 + hex_val(s[i + 3]) }
 
-json_u_char (n) = {
+byte (n) = { str_from_bytes(vec_of(quote(u8) n)) }
+
+; the UTF-8 encoding of code point n
+utf8 (n) = {
   choose {
-    n == 10  "\n"
-    n == 9   "\t"
-    n == 13  "\r"
-    n >= 32 and n <= 126  slice(ASCII n - 31 1)
-    "?"
+    n < 128    byte(n)
+    n < 2048   str_from_bytes(vec_of(quote(u8) 192 + div(n 64)  128 + n % 64))
+    n < 65536  str_from_bytes(vec_of(quote(u8) 224 + div(n 4096)  128 + div(n 64) % 64  128 + n % 64))
+    str_from_bytes(vec_of(quote(u8) 240 + div(n 262144)  128 + div(n 4096) % 64  128 + div(n 64) % 64  128 + n % 64))
   }
 }
 

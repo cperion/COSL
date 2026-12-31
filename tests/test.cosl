@@ -1242,6 +1242,8 @@ V3one (x y z) = { .x .y .z }
 check "dot-export-one-line" keys(V3one(1 2 3)) quote((x y z))
 check "concat-str" ("hello" .. " " .. "world") "hello world"
 check "concat-str-glued" ("a" .. "b" .. "c") "abc"
+check "find" [find("hello world" "o") find("hello world" "o" 6) find("hello" "z") find("abc" "" 2) find("abc" "c" 9)] [5 8 nil 2 nil]
+check "str-from-bytes" [str_from_bytes(bytes("hé")) == "hé" str_from_bytes([]) len(str_from_bytes(vec_of(quote(u8) 0 255)))] [true "" 2]
 check "concat-prec-min" ("a" .. "b" == "ab") true
 qa = {
   x = 1
@@ -1414,6 +1416,11 @@ task_bad_r = await(task_bad)
 task_bad_e = err()
 check "await-fail-nil" task_bad_r nil
 check "await-fail-err" (len task_bad_e) > 0 true
+; JIT regression: a computed float index (an unboxed XMM value) must fail like the interpreter, not read garbage
+mid_at (v lo hi) = { v[(lo + hi) / 2] }
+float_idx_r = await(spawn((= () mid_at([0 19 33 52] 1 4))))
+float_idx_e = err()
+check "jit-float-index-fails" [float_idx_r find(float_idx_e "nth expects an int, got 2.5") != nil] [nil true]
 task_ok_r = await(spawn((= () 7)))
 task_err_after_ok = err()
 check "await-success-clears-err" [task_ok_r task_err_after_ok] [7 ""]

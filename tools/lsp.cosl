@@ -120,7 +120,7 @@ uri_path (uri) = {
 percent_decode (s i run acc) = {
   if i > len(s) { acc .. slice(s run i - run) } {
     if s[i] == 37 and i + 2 <= len(s) {
-      ch = json_u_char(hex_val(s[i + 1]) * 16 + hex_val(s[i + 2]))
+      ch = byte(hex_val(s[i + 1]) * 16 + hex_val(s[i + 2]))  ; %C3%A9 is two raw UTF-8 bytes
       percent_decode s i + 3 i + 3 acc .. slice(s run i - run) .. ch
     } {
       percent_decode s i + 1 run acc

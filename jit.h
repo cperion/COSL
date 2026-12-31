@@ -72,7 +72,7 @@ typedef struct Version {
 enum { EX_COMPILE = 0, EX_HOT, EX_SIDE, EX_CALL, EX_RET, EX_PROMOTE, EX_ERR };
 enum {
   ERR_INT = 0, ERR_DIV0, ERR_LIST, ERR_UNDEF, ERR_VEC,
-  ERR_FLT, ERR_FRANGE, ERR_CSTR, ERR_PTR
+  ERR_FLT, ERR_FRANGE, ERR_CSTR, ERR_PTR, ERR_INT1, ERR_FLT1  /* *1: one value failed a guard */
 };
 typedef struct {
   uint8_t kind, is_tail, swap_mode, err_or_arity;
@@ -547,10 +547,15 @@ static V pe_make_vobj(PECtx *P, Fact **p_uf, Fact *out_f, uint8_t fk, V op, int 
   return SLOT(pe_new_slot(P, p_uf, vf));
 }
 
-static void pe_guard(Fact **p_uf, List *pre, V m, Fact f, uint8_t want_k, V gsym, V who) {
-  if (f.kind == want_k || (want_k == F_LIST && is_seq_fact(f.kind))) return;
+/* Guards that `m` has kind `want_k`; returns the operand to use from here on. After a passing guard
+ * the slot's fact narrows to `want_k`. An unboxed float (F_FLT lives in an XMM register) is boxed
+ * first, so the check sees the real value and the narrowed slot really is a tagged word. */
+static V pe_guard(PECtx *P, Fact **p_uf, List *pre, V m, Fact f, uint8_t want_k, V gsym, V who) {
+  if (f.kind == want_k || (want_k == F_LIST && is_seq_fact(f.kind))) return m;
+  if (f.kind == F_FLT) m = pe_box(P, p_uf, pre, m, f.on_b);
   plist_add(pre, plist4(s_guard, gsym, m, who));
   if (IS_SLOT(m)) (*p_uf)[SLOT_ID(m)] = fact_kind(want_k, (uint8_t)(f.on_b || is_imm_fact(want_k)));
+  return m;
 }
 
 static V pe_term(PECtx *P, Stitch *S, Fn *fn, V e, V *fmap, Fact **p_uf,
@@ -623,7 +628,7 @@ static V pe_rhs(PECtx *P, Stitch *S, Fn *fn, V rhs, V *fmap, Fact **p_uf,
     Fact f2 = pe_atom_fact(*p_uf, a2);
     if ((h == s_cons_chk || h == s_cons_chk_b) && !is_seq_fact(f2.kind)) {
       V m2 = pe_mat(P, p_uf, pre, a2);
-      pe_guard(p_uf, pre, m2, f2, F_LIST, s_g_list, FOURTH(rhs));
+      m2 = pe_guard(P, p_uf, pre, m2, f2, F_LIST, s_g_list, FOURTH(rhs));
       a2 = m2; f2 = pe_atom_fact(*p_uf, a2);
     }
     int on_b = (!remap_ba) && (h == s_cons_b || h == s_cons_chk_b);
@@ -653,7 +658,7 @@ static V pe_rhs(PECtx *P, Stitch *S, Fn *fn, V rhs, V *fmap, Fact **p_uf,
       return pe_make_vobj(P, p_uf, out_f, F_VEC, on_b ? s_vec_b : s_vec, on_b, 0, (int16_t)(nf + 1), flds, ffs);
     }
     V m1 = pe_mat(P, p_uf, pre, a1);
-    pe_guard(p_uf, pre, m1, f1, F_VEC, s_g_vec, plist2(s_p_grow, ln));
+    m1 = pe_guard(P, p_uf, pre, m1, f1, F_VEC, s_g_vec, plist2(s_p_grow, ln));
     if (!on_b) P->has_alloc = 1;
     if (is_flt_like(f2)) {
       int ok2 = 0;
@@ -704,7 +709,7 @@ static V pe_rhs(PECtx *P, Stitch *S, Fn *fn, V rhs, V *fmap, Fact **p_uf,
         plist_add(&out, u);
       } else {
         V m = pe_box(P, p_uf, pre, pe_mat(P, p_uf, pre, a), 0);
-        if (at == FFI_I32 || at == FFI_I64) pe_guard(p_uf, pre, m, fa, F_INT, s_g_int, plist2(who, ln));
+        if (at == FFI_I32 || at == FFI_I64) m = pe_guard(P, p_uf, pre, m, fa, F_INT, s_g_int, plist2(who, ln));
         else if (at == FFI_CSTR && fa.kind != F_STR && fa.kind != F_NIL)
           plist_add(pre, plist4(s_guard, s_g_cstr, m, plist2(who, ln)));
         else if (at == FFI_PTR && fa.kind != F_NIL)
@@ -746,8 +751,8 @@ static V pe_rhs(PECtx *P, Stitch *S, Fn *fn, V rhs, V *fmap, Fact **p_uf,
     if (f2.is_const) m2 = make_const_atom(f2.cval, f2.promoted);
 
     if (pr == PR_MOD) {
-      pe_guard(p_uf, pre, m1, f1, F_INT, s_g_int, plist2(h, ln));
-      pe_guard(p_uf, pre, m2, f2, F_INT, s_g_int, plist2(h, ln));
+      m1 = pe_guard(P, p_uf, pre, m1, f1, F_INT, s_g_int, plist2(h, ln));
+      m2 = pe_guard(P, p_uf, pre, m2, f2, F_INT, s_g_int, plist2(h, ln));
       *out_f = fact_kind(F_INT, 1);
       return plist4(s_imod, m1, m2, ln);
     }
@@ -767,8 +772,8 @@ static V pe_rhs(PECtx *P, Stitch *S, Fn *fn, V rhs, V *fmap, Fact **p_uf,
       }
     }
     if (want_int) {
-      pe_guard(p_uf, pre, m1, f1, F_INT, s_g_int, plist2(h, ln));
-      pe_guard(p_uf, pre, m2, f2, F_INT, s_g_int, plist2(h, ln));
+      m1 = pe_guard(P, p_uf, pre, m1, f1, F_INT, s_g_int, plist2(h, ln));
+      m2 = pe_guard(P, p_uf, pre, m2, f2, F_INT, s_g_int, plist2(h, ln));
       if (pr == PR_DIV_F) { *out_f = fact_kind(F_FLT, 1); return plist4(s_idiv_f, m1, m2, ln); }
       V uop = (pr == PR_ADD) ? s_iadd : (pr == PR_SUB) ? s_isub : s_imul;
       *out_f = fact_kind(F_INT, 1);
@@ -839,8 +844,8 @@ static V pe_rhs(PECtx *P, Stitch *S, Fn *fn, V rhs, V *fmap, Fact **p_uf,
       }
       V m0 = afs[0].is_const ? make_const_atom(afs[0].cval, afs[0].promoted) : pe_mat(P, p_uf, pre, args[0]);
       V m1 = afs[1].is_const ? make_const_atom(afs[1].cval, afs[1].promoted) : pe_mat(P, p_uf, pre, args[1]);
-      pe_guard(p_uf, pre, m0, afs[0], F_INT, s_g_int, plist2(h, ln));
-      pe_guard(p_uf, pre, m1, afs[1], F_INT, s_g_int, plist2(h, ln));
+      m0 = pe_guard(P, p_uf, pre, m0, afs[0], F_INT, s_g_int, plist2(h, ln));
+      m1 = pe_guard(P, p_uf, pre, m1, afs[1], F_INT, s_g_int, plist2(h, ln));
       *out_f = fact_kind(F_INT, 1);
       return plist4(s_idiv, m0, m1, ln);
     }
@@ -1038,7 +1043,7 @@ static V pe_rhs(PECtx *P, Stitch *S, Fn *fn, V rhs, V *fmap, Fact **p_uf,
       }
       V m0 = pe_mat(P, p_uf, pre, args[0]), m1 = pe_mat(P, p_uf, pre, args[1]);
       if (afs[1].is_const) m1 = make_const_atom(afs[1].cval, afs[1].promoted);
-      pe_guard(p_uf, pre, m1, afs[1], F_INT, s_g_int, plist2(h, ln));
+      m1 = pe_guard(P, p_uf, pre, m1, afs[1], F_INT, s_g_int, plist2(h, ln));
       *out_f = fact_any();
       if (afs[0].kind == F_VEC) return *out_cond = plist3(s_uvecnth, m0, m1);
       if (afs[0].kind == F_STR) return *out_cond = plist3(s_ustrnth, m0, m1);
@@ -2994,7 +2999,7 @@ static V emit_prefix(char **hp, const Version *v, V e) {
                         : (gk == s_g_ptr)  ? &st_br_not_ptr
                         : (gk == s_g_list) ? &st_br_not_list
                         : (gk == s_g_vec)  ? &st_br_not_vec : &st_br_not_pair;
-      uint8_t ek = (gk == s_g_int) ? ERR_INT : (gk == s_g_flt) ? ERR_FLT : (gk == s_g_cstr) ? ERR_CSTR
+      uint8_t ek = (gk == s_g_int) ? ERR_INT1 : (gk == s_g_flt) ? ERR_FLT1 : (gk == s_g_cstr) ? ERR_CSTR
                  : (gk == s_g_ptr) ? ERR_PTR : (gk == s_g_vec) ? ERR_VEC : ERR_LIST;
       char *gh = EMIT(hp, gs);
       const char *who = IS(gw, PAIR) ? S_SYM(HEAD(gw))->text : "cons";
@@ -3747,6 +3752,8 @@ static V jit_run_closure(V closure, const V *init_args, int nargs) {
           case ERR_LIST:   fail_at(fl, ed->line, g_vm.fp, "%s expects a list, got %s", ed->who, shown(va)); break;
           case ERR_VEC:    fail_at(fl, ed->line, g_vm.fp, "%s expects a vector, got %s", ed->who, shown(va)); break;
           case ERR_FLT:    fail_at(fl, ed->line, g_vm.fp, "%s expects floats, got %s and %s", ed->who, shown(va), shown(vb)); break;
+          case ERR_INT1:   fail_at(fl, ed->line, g_vm.fp, "%s expects an int, got %s", ed->who, shown(va)); break;
+          case ERR_FLT1:   fail_at(fl, ed->line, g_vm.fp, "%s expects a float, got %s", ed->who, shown(va)); break;
           case ERR_FRANGE: fail_at(fl, ed->line, g_vm.fp, "float out of int range: %s", shown(va)); break;
           case ERR_CSTR:   fail_at(fl, ed->line, g_vm.fp, "%s expects a string or nil, got %s", ed->who, shown(va)); break;
           case ERR_PTR:    fail_at(fl, ed->line, g_vm.fp, "%s expects a ptr or nil, got %s", ed->who, shown(va)); break;
