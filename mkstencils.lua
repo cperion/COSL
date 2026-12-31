@@ -1,4 +1,4 @@
--- mkstencils.lua: unified 1:1 3-category stencil & threaded-handler generator for COL (pure Lua 5.4).
+-- mkstencils.lua: unified 1:1 3-category stencil & threaded-handler generator for COSL (pure Lua 5.4).
 -- From ONE single C definition per stencil, generates BOTH:
 --   1. Native x86-64 Copy-and-Patch machine-code stencils (11 GPRs: S,fp,a,b,r0..r4,x,y + 8 XMMs: f0..f5,fx,fy)
 --   2. Zero-PROT_EXEC preserve_none + musttail threaded handlers (ip + S,fp,a,b,r0..r3[r4 on arm64],x,y + f0..f5,fx,fy)

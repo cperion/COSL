@@ -1,26 +1,26 @@
-# COL (*Cedric's Own Lisp*) — Language Reference & Deep Dive
-### *Why COL Is Lisp, and Why Closures Are All You Need*
+# COSL (*Cedric's Own Sugared Lisp*) — Language Reference & Deep Dive
+### *Why COSL Is Lisp, and Why Closures Are All You Need*
 
-**COL** (**C**edric's **O**wn **L**isp — file extension `.col`, standalone native binary `./col` `~593 KB` & `359 KB` WebAssembly binary `./col.wasm`) is a functional, immutable, GC-free, multi-threaded actor Lisp dialect and BBVBT (*Basic Block Versioning Based Tracing*) JIT compiler written in ~10,300 lines of tight C11 ([col.c](file:///home/cedric/dev/col/col.c) `6,214` + [jit.h](file:///home/cedric/dev/col/jit.h) `3,944` + [col.h](file:///home/cedric/dev/col/col.h) `118`) and Lua 5.4 ([mkstencils.lua](file:///home/cedric/dev/col/mkstencils.lua) `933`, `~11,200` total).
+**COSL** (**C**edric's **O**wn **S**ugared **L**isp — file extension `.cosl`, standalone native binary `./cosl` `~593 KB` & `359 KB` WebAssembly binary `./cosl.wasm`) is a functional, immutable, GC-free, multi-threaded actor Lisp dialect and BBVBT (*Basic Block Versioning Based Tracing*) JIT compiler written in ~10,300 lines of tight C11 ([cosl.c](file:///home/cedric/dev/col/cosl.c) `6,214` + [jit.h](file:///home/cedric/dev/col/jit.h) `3,944` + [cosl.h](file:///home/cedric/dev/col/cosl.h) `118`) and Lua 5.4 ([mkstencils.lua](file:///home/cedric/dev/col/mkstencils.lua) `933`, `~11,200` total).
 
-On the surface, COL is written in **C-expressions** (*Cedric's expressions* — C-like glued syntax over Lisp S-expressions): `{ ... } else { ... }`, `p1.add(p2).dot(p1)`, `prog[p+1]`, `(x * o.x) + (y * o.y)`, `choose`, and indentation-friendly statement lines without outer parentheses. Underneath, **every single C-expression disappears in the reader into pure McCarthy S-expressions**. Neither syntax closures, nor the compiler, nor the JIT ever know surface sugar existed.
+On the surface, COSL is written in **C-expressions** (*Cedric's expressions* — C-like glued syntax over Lisp S-expressions): `{ ... } else { ... }`, `p1.add(p2).dot(p1)`, `prog[p+1]`, `(x * o.x) + (y * o.y)`, `choose`, and indentation-friendly statement lines without outer parentheses. Underneath, **every single C-expression disappears in the reader into pure McCarthy S-expressions**. Neither syntax closures, nor the compiler, nor the JIT ever know surface sugar existed.
 
 ---
 
-## 1. First Principles: The Four Axioms of COL
+## 1. First Principles: The Four Axioms of COSL
 
-1. **COL Is Homoiconic S-Expression Lisp**:
+1. **COSL Is Homoiconic S-Expression Lisp**:
    Code and data are the exact same S-expressions (`PAIR` cons lists, `SYM` symbols, 63-bit integers, strings, booleans, `nil`, and `[...]` vectors). There is **no** separate `macro` keyword, **no** `quasiquote`, **no** `unquote`, and **no** `splice` sub-language: a syntax transformer is literally an ordinary `=` closure whose parameters are marked `quote(param)` (receiving unevaluated S-expressions at compile time and building code with ordinary `list`, `cons`, `append`, and `quote`).
 2. **Closures Are All You Need (`(Fn*, env)`)**:
    Functions, anonymous lambdas, structs/records, namespaces, objects with methods, callable objects, staged curried builders, runtime types (`Int`, `Pos`, `Maybe(Str)`, `Vec2T`, `Point2D`), syntax transformers (`unless`, `choose`, `for`), DSL scopes (*Cedric's device*), and **multi-threaded actors (`actor`, `spawn`, `promise`)** are **all one single runtime entity**: an immutable closure `[HDR(FN, n), Fn*, v_0, ..., v_{n-1}]`. There is no class table, no prototype chain, no hash-map object, no separate `namespace` tag, no separate `macro` or `deftype` form, and no separate `actor` / `channel` / `future` value tag.
 3. **Ordered Environments = Free C-Struct Memory Layout**:
    Because every closure's `Fn*` descriptor interns its ordered captured/exported field names into a `shape_id` `(k_0 ... k_{n-1})`, every closure's environment `env` doubles as a fixed-offset C struct. Field projection `obj.x` compiles to a single constant-offset load (`UPVAL(obj, i)`) when materialized, and dissolves into **raw CPU registers (`0` heap bytes)** when unescaped (`VObj` partial evaluation).
 4. **Immutability + Dual Stacks (`a` & `b`) + Stack-Tip `grow` = Zero GC**:
-   Every value is immutable, so old objects can never be mutated to point to newer objects. COL runs on two contiguous bump-pointer stacks (`a` for scratch, `b` for escaping results) that swap roles across nested scopes, paired with a 1-word fat-slice `vec` (`[...]`) whose `grow(vec item)` primitive bumps in $O(1)$ directly at the active stack tip (*"stacks on stacks"*). Scratch allocations die in $O(1)$ on return; long-running tail loops compact live roots geometrically via `tidy` with **zero mark/sweep garbage collector**.
+   Every value is immutable, so old objects can never be mutated to point to newer objects. COSL runs on two contiguous bump-pointer stacks (`a` for scratch, `b` for escaping results) that swap roles across nested scopes, paired with a 1-word fat-slice `vec` (`[...]`) whose `grow(vec item)` primitive bumps in $O(1)$ directly at the active stack tip (*"stacks on stacks"*). Scratch allocations die in $O(1)$ on return; long-running tail loops compact live roots geometrically via `tidy` with **zero mark/sweep garbage collector**.
 
 ```mermaid
 flowchart LR
-  SRC[".col C-Expressions"] -->|"alias_blocks + Glue Reader"| SEXP["Pure Lisp S-Expressions"]
+  SRC[".cosl C-Expressions"] -->|"alias_blocks + Glue Reader"| SEXP["Pure Lisp S-Expressions"]
   SEXP -->|"Lazy Syntax Closures (quote params)"| EXP["Core 9-Form Lisp AST"]
   EXP -->|"Dual-Stack ANF Lowerer"| ANF["Homoiconic ANF S-Expr IR + Cut Liveness"]
   ANF -->|"SBBV + Stitch/PE + VObj + Tarjan SCC"| SPEC["Fused Specialized ANF S-Expr IR"]
@@ -36,7 +36,7 @@ flowchart LR
 
 ### 2.1 Token-Level Block Separators (`alias_blocks`)
 
-Before reading tokens, a compact token pass ([col.c](file:///home/cedric/dev/col/col.c#L758-L824)) turns the two standalone block-separator words `else` and `also` into pure whitespace (ignoring strings, `;` comments, `.field` / `:method` names, `(do ...)`, and `quote(...)`):
+Before reading tokens, a compact token pass ([cosl.c](file:///home/cedric/dev/col/cosl.c#L758-L824)) turns the two standalone block-separator words `else` and `also` into pure whitespace (ignoring strings, `;` comments, `.field` / `:method` names, `(do ...)`, and `quote(...)`):
 
 | Surface Word | Token Alias | Purpose |
 |---|---|---|
@@ -71,7 +71,7 @@ Because `else` and `also` are pure whitespace and every `{ ... }` block reads di
 
 ### 2.3 The Unified Glue Rule (`glue? = true` $\implies$ Infix / Postfix)
 
-Every delimiter and operator in COL is governed by **one single bit** — whether there is whitespace before the next token ([col.c](file:///home/cedric/dev/col/col.c#L583-L699)):
+Every delimiter and operator in COSL is governed by **one single bit** — whether there is whitespace before the next token ([cosl.c](file:///home/cedric/dev/col/cosl.c#L583-L699)):
 
 ```lisp
 glue? = (if next_is_space?() false true)
@@ -101,9 +101,9 @@ behaviour = (if glue? quote(INFIX) quote(LISP))
    - **Asymmetric `<space>-x`** (`f(a -1)`, `[1 -2 3]`) starts the **next** argument `-1` / `(- x)`, whereas `f(a - 1)` and `f(a-1)` pass 1 argument `(- a 1)`!
    - **Leading operators keep full Lisp power**: `(+)` (`0`), `(+ 1 2 3)`, `+ a b`, `xs:reduce(+ 0)`, `map(- xs)`, and `add = +` all continue to work with zero `(op)` ceremony!
 2. **Grouping `(a+b)` vs 0-Arg Calls `(thunk)` / `(o.m)`**:
-   Only a **binary infix operator** inside single-element parentheses (`(a+b)`, `(n%2)`) sets `was_infix = 1` ([col.c](file:///home/cedric/dev/col/col.c#L587-L677)) and unwraps as arithmetic/comparison grouping `(+ a b)`. Any non-binary expression wrapped in `(...)` — `(thunk)`, `(o.m)`, `(f(x))`, `(v[i])` — remains a normal Lisp 0-arg call (`(thunk)`, `((. o m))`, `((f x))`, `((nth v i))`), identical to `thunk()` or `o.m()`.
+   Only a **binary infix operator** inside single-element parentheses (`(a+b)`, `(n%2)`) sets `was_infix = 1` ([cosl.c](file:///home/cedric/dev/col/cosl.c#L587-L677)) and unwraps as arithmetic/comparison grouping `(+ a b)`. Any non-binary expression wrapped in `(...)` — `(thunk)`, `(o.m)`, `(f(x))`, `(v[i])` — remains a normal Lisp 0-arg call (`(thunk)`, `((. o m))`, `((f x))`, `((nth v i))`), identical to `thunk()` or `o.m()`.
 3. **`snake_case` Identifiers & Unambiguous `-` Subtraction**:
-   COL uses **`snake_case`** (`but_last`, `read_line`, `ffi.open`, `f64_vec`) — never kebab-case — so `-` is never visually or syntactically ambiguous with minus. **Case convention**: lowercase names for values, functions, and namespace tables (`io`, `ffi`, `load_string`); **capitalized names only for checked types and constructors** (`Int`, `Float`, `Seq`, `Record`, `Has`, `Maybe`, `Pos`, `Vec2`, `Point2D`). Generics cost nothing — `Maybe(Str)` is just a closure call. Every binary operator (`+`, `-`, `*`, `/`, `%`, `<`, `<=`, `>`, `>=`, `==`, `!=`) follows the exact same uniform Glue Rule (`a-b` $\to$ `(- a b)`, `n-1` $\to$ `(- n 1)`, `edge.x-nc.x` $\to$ `(- (. edge x) (. nc x))`, with negative literals `-5`/`-0.5` and scientific exponents `1.5e-2` intact).
+   COSL uses **`snake_case`** (`but_last`, `read_line`, `ffi.open`, `f64_vec`) — never kebab-case — so `-` is never visually or syntactically ambiguous with minus. **Case convention**: lowercase names for values, functions, and namespace tables (`io`, `ffi`, `load_string`); **capitalized names only for checked types and constructors** (`Int`, `Float`, `Seq`, `Record`, `Has`, `Maybe`, `Pos`, `Vec2`, `Point2D`). Generics cost nothing — `Maybe(Str)` is just a closure call. Every binary operator (`+`, `-`, `*`, `/`, `%`, `<`, `<=`, `>`, `>=`, `==`, `!=`) follows the exact same uniform Glue Rule (`a-b` $\to$ `(- a b)`, `n-1` $\to$ `(- n 1)`, `edge.x-nc.x` $\to$ `(- (. edge x) (. nc x))`, with negative literals `-5`/`-0.5` and scientific exponents `1.5e-2` intact).
 4. **Why Definitions Keep Their Lisp Space (`f (a b) = { ... }` vs `f(a b)`)**:
    Under the Glue Rule, gluing `f(a b)` *always* means `(f a b)` (*"call `f` on `a` and `b`"*). Closure definition headers are Lisp forms, not calls, so they keep the space before their parameter list, and the infix `=` rotates to the head of the line:
    - `f (a b) = { a+b }` $\to$ `(= f (a b) (= (do (+ a b))))` (named closure `f` with a value-block body)
@@ -115,7 +115,7 @@ behaviour = (if glue? quote(INFIX) quote(LISP))
 
 Traditional Lisps suffer from **"inside-out parenthesis soup"** — reading `(but_last (reverse (grow (grow xs 4) 5)))` backwards from the innermost expression outward, or bolting on `->` / `->>` threading macros. Mainstream OOP languages (`Python`, `JS`, `Rust`, `Java`) read left-to-right, *but* lock methods inside classes or traits: you cannot write `"hello":my_fn()` or `16.0:my_fn()` unless `my_fn` was pre-registered on that type.
 
-COL solves both in ~25 lines of reader code ([col.c](file:///home/cedric/dev/col/col.c#L976-L1018)) with a razor-sharp distinction between **`.`** and **`:`**:
+COSL solves both in ~25 lines of reader code ([cosl.c](file:///home/cedric/dev/col/cosl.c#L976-L1018)) with a razor-sharp distinction between **`.`** and **`:`**:
 
 | Operator | Meaning | Desugars To | Use Case |
 |---|---|---|---|
@@ -149,12 +149,12 @@ Because `val:f(a b)` vanishes in the reader into `(f val a b)` (and `map`, `filt
 
 #### Style Convention: Symmetric Spaces for Infix, Glue for Postfix
 
-Because binary operators bind infix **either way**, idiomatic COL puts a space around math/logic/comparison/concat operators — `a + b`, `x * o.x`, `i + 1 <= n and n % 2 == 0`, `"col" .. "lisp"` — and reserves glue for postfix/binding-like syntax: `o.x`, `p1.add(p2)`, `f(a b)`, `v[i]`, `xs:map(f)`, unary `-x`, and negative literals `-1` / `1e-5`. (Watch the one asymmetric case: `<space>-x` with no space after `-` is the *next argument* `-1`, not subtraction — `f(a - 1)` is one arg, `f(a -1)` is two.)
+Because binary operators bind infix **either way**, idiomatic COSL puts a space around math/logic/comparison/concat operators — `a + b`, `x * o.x`, `i + 1 <= n and n % 2 == 0`, `"cosl" .. "lisp"` — and reserves glue for postfix/binding-like syntax: `o.x`, `p1.add(p2)`, `f(a b)`, `v[i]`, `xs:map(f)`, unary `-x`, and negative literals `-1` / `1e-5`. (Watch the one asymmetric case: `<space>-x` with no space after `-` is the *next argument* `-1`, not subtraction — `f(a - 1)` is one arg, `f(a -1)` is two.)
 ---
 
-## 3. The Complete Core of COL: 9 Special Forms
+## 3. The Complete Core of COSL: 9 Special Forms
 
-Strip away the reader and the ~65-line Lisp prelude, and the entire COL compiler ([col.c](file:///home/cedric/dev/col/col.c)) recognizes only **9 reserved special forms** (plus `.` from `o.x` and `&` for variadic rest parameters — **`macro` is not even a keyword!**):
+Strip away the reader and the ~65-line Lisp prelude, and the entire COSL compiler ([cosl.c](file:///home/cedric/dev/col/cosl.c)) recognizes only **9 reserved special forms** (plus `.` from `o.x` and `&` for variadic rest parameters — **`macro` is not even a keyword!**):
 
 | Form | Syntax | Semantics |
 |---|---|---|
@@ -165,14 +165,14 @@ Strip away the reader and the ~65-line Lisp prelude, and the entire COL compiler
 | **`or`** | `or e1 e2 ...` | Short-circuit disjunction: returns first truthy value, or the last falsy value (`false` if 0 args). |
 | **`do`** | `{ s1 s2 ... }` / `(do s1 s2 ...)` | `{ ... }` is the unified block `(= (do ...))`: final statement is a binding/splice → namespace closure of its bindings; otherwise lexical value block delivering the final statement's value. Raw `(do ...)` is always a value block. |
 | **`defer`** | `defer call args...` / `defer { ... }` | Pushes a cleanup thunk executed in LIFO order when the enclosing lexical block (or top-level file, or runtime error handler!) exits. |
-| **`import`** | `import "file.col"` | Idempotently loads `"file.col"` (resolved relative to the importing file's directory via `realpath`) once at top level. |
+| **`import`** | `import "file.cosl"` | Idempotently loads `"file.cosl"` (resolved relative to the importing file's directory via `realpath`) once at top level. |
 | **`.`** | `obj.field` / `(. obj field)` | Projects `quote(field)` from `obj`'s closure environment: lowers directly to `get(obj quote(field))`. |
 
 ---
 
 ## 4. Unified `=`: *"Closures Are All You Need"*
 
-In COL, there is no `def`, `define`, `fun`, `lambda`, `struct`, `class`, `record`, `module`, `ns`, `deftype`, or `macro` keyword. **`=` handles every single abstraction in the language**, distinguished cleanly by S-expression shape and parameter shape:
+In COSL, there is no `def`, `define`, `fun`, `lambda`, `struct`, `class`, `record`, `module`, `ns`, `deftype`, or `macro` keyword. **`=` handles every single abstraction in the language**, distinguished cleanly by S-expression shape and parameter shape:
 
 | Surface Form | S-Expression Shape | Arity & 2nd Element | Compiles To |
 |---|---|---|---|
@@ -202,7 +202,7 @@ Word 2: env[0]                  ; 1st captured variable OR 1st exported `=` fiel
 Word 2+n-1: env[n-1]            ; nth captured variable OR nth exported `=` field
 ```
 
-This single representation gives COL five deep unifications simultaneously:
+This single representation gives COSL five deep unifications simultaneously:
 
 #### A. Structs & Objects with Methods (`{ ... }`)
 ```lisp
@@ -250,10 +250,10 @@ st = make_stepper(7 3)
 [st(5) st.step st.bias keys(st)]   ; => [38 7 3 (step bias)]
 ```
 
-The same uniformity is what gives COL **public vs private by layout** with zero access keywords: exported `=` fields form the object's public interface, captured lexicals stay private to the methods — yet remain introspectable on the closure itself (§4.1E).
+The same uniformity is what gives COSL **public vs private by layout** with zero access keywords: exported `=` fields form the object's public interface, captured lexicals stay private to the methods — yet remain introspectable on the closure itself (§4.1E).
 
 #### D. `{ ... }` Chains as Inspectable Curry & Staging Boundaries
-In ML or Haskell, partially applying `f(a)(b)` produces an opaque black-box thunk. In COL, chaining `{ ... }` stages makes every curry boundary simultaneously **callable**, **inspectable as a struct**, and a **partial-evaluation staging boundary** (precomputing stage invariants once into `env`, or dissolving all stages to 0 allocations via `VObj` when called in a loop):
+In ML or Haskell, partially applying `f(a)(b)` produces an opaque black-box thunk. In COSL, chaining `{ ... }` stages makes every curry boundary simultaneously **callable**, **inspectable as a struct**, and a **partial-evaluation staging boundary** (precomputing stage invariants once into `env`, or dissolving all stages to 0 allocations via `VObj` when called in a loop):
 ```lisp
 Linear (m) = {
   m = m
@@ -308,7 +308,7 @@ keys(b.norm)    ; => (x y)        ; captures remain inspectable on the method
 b.norm.x        ; => 3
 ```
 
-Public from the record's point of view, transparent to the debugger — consistent with the rest of COL's *everything is inspectable* uniformity.
+Public from the record's point of view, transparent to the debugger — consistent with the rest of COSL's *everything is inspectable* uniformity.
 
 
 #### F. `.x`, `..` Concat/Merge, `{ ..t }` Splice & the Unified Lexical Shadow Rule
@@ -358,7 +358,7 @@ point = {
 }
 [keys(Vec2(3 4)) point.x point.y point.tag keys(point)]
 ; => [(x y norm) 1 12 "v1" (x x y tag y)]
-("col" .. " " .. "lisp" .. "!")   ; => "col lisp!"
+("cosl" .. " " .. "lisp" .. "!")   ; => "cosl lisp!"
 ```
 
 ---
@@ -368,10 +368,10 @@ point = {
 ### 5.1 Why `macro` Disappeared: Closures *Are* Macros
 
 In traditional Lisps, programmers reach for `defmacro` for two completely different jobs:
-1. **Zero-cost staging & inlining** (type predicates, combinators, small wrappers). In COL, **ordinary closures + SBBV/PE + `VObj` already do this at zero runtime cost**, so types and staged combinators are just normal `=` closures (Section 6).
+1. **Zero-cost staging & inlining** (type predicates, combinators, small wrappers). In COSL, **ordinary closures + SBBV/PE + `VObj` already do this at zero runtime cost**, so types and staged combinators are just normal `=` closures (Section 6).
 2. **Binding new lexical names or custom clause syntax before variable resolution** (`activity`, `choose`, `for`, `unless`).
 
-Even for job #2, a macro is physically nothing more than **a closure from S-expressions to S-expressions** (`[HDR(FN, 0), Fn*]`, `fn->is_macro = 1`). Instead of inventing a separate `macro` keyword (or `quasiquote`/`unquote`/`splice` template sub-language), COL writes syntax closures with the **exact same `=`**, marking unevaluated AST parameters with `quote(...)` ([col.c](file:///home/cedric/dev/col/col.c#L1515-L1578)):
+Even for job #2, a macro is physically nothing more than **a closure from S-expressions to S-expressions** (`[HDR(FN, 0), Fn*]`, `fn->is_macro = 1`). Instead of inventing a separate `macro` keyword (or `quasiquote`/`unquote`/`splice` template sub-language), COSL writes syntax closures with the **exact same `=`**, marking unevaluated AST parameters with `quote(...)` ([cosl.c](file:///home/cedric/dev/col/cosl.c#L1515-L1578)):
 
 ```lisp
 unless (quote(test) quote(body)) = {
@@ -401,9 +401,9 @@ collatz (n steps) = choose {
 }
 ```
 
-### 5.2 Cedric's Device (`with_words` & `activity`) — The Master Idiom of COL
+### 5.2 Cedric's Device (`with_words` & `activity`) — The Master Idiom of COSL
 
-**Cedric's device** ([col.c](file:///home/cedric/dev/col/col.c#L2545-L2562)) turns *any* lexical vocabulary (`words`) into a zero-pollution, multi-block DSL in **10 lines of prelude Lisp** — using nothing but `=` and `quote`:
+**Cedric's device** ([cosl.c](file:///home/cedric/dev/col/cosl.c#L2545-L2562)) turns *any* lexical vocabulary (`words`) into a zero-pollution, multi-block DSL in **10 lines of prelude Lisp** — using nothing but `=` and `quote`:
 
 ```lisp
 %take (n l) = { if (or n <= 0 empty?(l)) { list() } { cons head(l) %take(n - 1 tail(l)) } }
@@ -453,13 +453,13 @@ with_counter 10 {
 
 ## 6. Homoiconic Typing: Types Are Ordinary Closures, Elided by SBBV + PE
 
-In COL, types do **not** require a parallel static type language, a separate AST pass, `deftype` macros, or type-erasure annotations. Because **closures are all you need**, a type `T` is literally an **ordinary 1-argument predicate closure** `(= (v) { ... })` returning a boolean!
+In COSL, types do **not** require a parallel static type language, a separate AST pass, `deftype` macros, or type-erasure annotations. Because **closures are all you need**, a type `T` is literally an **ordinary 1-argument predicate closure** `(= (v) { ... })` returning a boolean!
 
 ### 6.1 Zero-Syntax, First-Class Closure Typing
 
 Every mainstream typed language bolts on a dedicated type-annotation grammar (`a: Int`, `a :: Int`) with a separate type parser that cannot be passed to ordinary higher-order functions at runtime.
 
-COL adds **zero** reader rules for types, and **zero** macros for base types or type combinators. Under the 1-bit Glue Rule, **`Int(a)` is literally `(Int a)`**:
+COSL adds **zero** reader rules for types, and **zero** macros for base types or type combinators. Under the 1-bit Glue Rule, **`Int(a)` is literally `(Int a)`**:
 - **As a first-class value**, `Int`, `Pos`, `Maybe(Str)`, `Vec2T`, and `Point2D` are ordinary closures — pass them directly to higher-order functions:
   `filter(Int items)`, `filter(Pos items)`, `filter(Maybe(Str) items)`, `map(Point2D objs)`!
 - **Defining a named type is just `=`** (no `deftype` keyword needed!):
@@ -468,7 +468,7 @@ COL adds **zero** reader rules for types, and **zero** macros for base types or 
 - **In `choose`**, `Vec2T(v)` and `Point2D(v)` are ordinary pattern-match branch guards.
 - **In parameter lists**, `f (Int(a) Maybe(Str name)) = ...` (or `Maybe(Str)(name)`) sees `(Int a)` and `(Maybe Str name)` and desugars them directly to `a = the(Int a)` and `name = the(Maybe(Str) name)` at function entry!
 
-### 6.2 Prelude Type Closures, Exact `Record`, Open `Has`, & `the` ([col.c](file:///home/cedric/dev/col/col.c#L2139-L2192))
+### 6.2 Prelude Type Closures, Exact `Record`, Open `Has`, & `the` ([cosl.c](file:///home/cedric/dev/col/cosl.c#L2139-L2192))
 
 | Form | Closure Definition / Meaning |
 |---|---|
@@ -504,7 +504,7 @@ In almost every other language, **OOP** and **structural typing** fight each oth
 - **Nominal OOP** (C++, Java, Rust traits) gets fixed-offset C-struct memory layout and static method devirtualization, *but* forces rigid class hierarchies, nominal tags, and explicit `implements` / `impl Trait for Type` ceremony.
 - **Structural / duck typing** (TypeScript, Python, Go interfaces) lets any value with matching fields/methods satisfy a type without ceremony, *but* pays at runtime with hash tables, fat interface pointers, or polymorphic property caches.
 
-In COL, both fall out of **one single physical representation** — ordered `{ ... }` closures `(Fn*, env)`:
+In COSL, both fall out of **one single physical representation** — ordered `{ ... }` closures `(Fn*, env)`:
 
 1. **Both Exact (`Record`) and Open Duck-Typed (`Has`) at the Language Level**:
    An object has no `class` tag and no inheritance tree. Use `Record(Int(x) Int(y) Fn(add) Fn(dot))` when you want exact layout equivalence, or `Has(Int(x) Int(y))` when any object carrying `x` and `y` (such as a `Vec2` *or* a `Vec3` with extra fields and methods) should be accepted Go/TypeScript-style without nominal `implements` declarations! Under the hood, even the schema passed to `%record` / `%has` is itself a `{ ... }` closure `{x: Int, y: Int}`.
@@ -526,9 +526,9 @@ In the JIT ([jit.h](file:///home/cedric/dev/col/jit.h)), homoiconic type closure
    - When `v` comes from an untyped container (`x = the(Int items[i])`, where `items[i]` has fact `F_ANY`), inlining `Int(v)` lowers `(== (type v) "number")` to the 1-instruction tag test `(%type? v F_INT)` (`st_br_not_int`), marks the `fail(...)` branch as diverging (`_Noreturn`), and calls `pe_refine` to narrow `v` to **`F_INT`** on the surviving path!
    - Result: writing `the(Int items[i])` **makes downstream arithmetic faster** than untyped code — one tag check at the load unlocks completely unchecked `imul` / `add` stencils for every downstream use of `x`!
 
-#### Verified `--loops` Proof ([tests/test.col](file:///home/cedric/dev/col/tests/test.col#L621-L629))
+#### Verified `--loops` Proof ([tests/test.cosl](file:///home/cedric/dev/col/tests/test.cosl#L621-L629))
 
-Source COL loop with **7 closure type checks per iteration** (`Vec`, `Int`, `Int`, `Int`, `the(Int acc)`, exact 4-field `Record` `Vec2T`, and open duck-typed `Has` `Point2D`):
+Source COSL loop with **7 closure type checks per iteration** (`Vec`, `Int`, `Int`, `Int`, `the(Int acc)`, exact 4-field `Record` `Vec2T`, and open duck-typed `Has` `Point2D`):
 ```lisp
 typed_hot_loop (Vec(items) Int(i) Int(n) Int(acc)) = {
   if i > n {
@@ -540,9 +540,9 @@ typed_hot_loop (Vec(items) Int(i) Int(n) Int(acc)) = {
   }
 }
 ```
-Actual fused loop emitted by `./col --loops`:
+Actual fused loop emitted by `./cosl --loops`:
 ```lisp
-; tests/test.col:621: a loop through 9 versions, items is a vector, i is a number, n is a number, acc is a number
+; tests/test.cosl:621: a loop through 9 versions, items is a vector, i is a number, n is a number, acc is a number
 typed_hot_loop_loop (items i n acc) = {
   if (> i n) {
     acc
@@ -577,16 +577,16 @@ Every known closure check (`Vec(items)`, `Int(i)`, `Int(n)`, `Int(acc)`, `the(In
 | **Closures / Structs** | `get` (`o.k`), `keys` | `get(closure sym)` loads named slot `sym` from any closure (`FN`); folds to a virtual register or 1-instruction `UPVAL` load in PE. `keys(closure)` returns the prebuilt permanent symbol list in $O(1)$ (0 allocations). |
 | **Strings, Symbols & Errors** | `str`, `slice`, `symbol`, `type`, `fail` | `str(a b ...)` formats values to a string; `slice(s start len)` copies a substring; `symbol(s)` interns a non-empty string; `type(v)` returns `"number"`, `"float"`, `"ptr"`, `"nil"`, `"boolean"`, `"list"`, `"string"`, `"function"`, `"symbol"`, `"file"`, or `"vector"`; `fail(a b ...)` aborts with formatted error message, exact `file:line`, stack trace, and `defer` cleanup. |
 | **Metatracing** | `promote` | `promote(x)` creates a JIT cut point specializing downstream execution on the runtime constant value of `x` (*Green fact*, `MAX_PROMOTE_VERSIONS = 4096`, stitched into inline PIC `if` guards during Tarjan loop fusion!). |
-| **Zero-`libffi` C FFI** | internal `%c_open`, `%c_fn` → `ffi.open` / `ffi.fn` + `extern` | `ffi.open(path)` calls `dlopen` (`nil` = current process / `libc`) and returns an opaque `ptr`. `ffi.fn(lib "sym" quote(ret) quote((args...)))` (or `extern lib sym (args...) ret`) resolves `dlsym` and returns a **first-class COL closure** (`FN`). Supports `void`, `i32`, `i64`, `f64`, `cstr` (zero-copy `STR` / `NULL` $\leftrightarrow$ `nil`), and `ptr` (opaque `void*`, `NULL` $\leftrightarrow$ `nil`, **or zero-copy packed `Vec` straight off `a`/`b` without `malloc`/`free`!**), up to 6 GPR + 8 XMM SysV arguments. Hot JIT loops inline the FFI stencil directly with `movabsq $addr, %rax; callq *%rax` (~6 ns/call, 0 boxing!). |
+| **Zero-`libffi` C FFI** | internal `%c_open`, `%c_fn` → `ffi.open` / `ffi.fn` + `extern` | `ffi.open(path)` calls `dlopen` (`nil` = current process / `libc`) and returns an opaque `ptr`. `ffi.fn(lib "sym" quote(ret) quote((args...)))` (or `extern lib sym (args...) ret`) resolves `dlsym` and returns a **first-class COSL closure** (`FN`). Supports `void`, `i32`, `i64`, `f64`, `cstr` (zero-copy `STR` / `NULL` $\leftrightarrow$ `nil`), and `ptr` (opaque `void*`, `NULL` $\leftrightarrow$ `nil`, **or zero-copy packed `Vec` straight off `a`/`b` without `malloc`/`free`!**), up to 6 GPR + 8 XMM SysV arguments. Hot JIT loops inline the FFI stencil directly with `movabsq $addr, %rax; callq *%rax` (~6 ns/call, 0 boxing!). |
 | **Actors, Tasks, Channels & Timers** | `actor`, `become`, `join`, `await`, `spawn`, `self`, `chan`, `recv`, `select`, `sleep` | `actor(fn)` creates an OS-threaded actor closure handle; `a(msg)` enqueues; `become(next_fn)` is the tail state transition; `spawn(thunk)` schedules a worker-pool stackful task closure handle; `await(x)` / `join(a)` wait for task, promise or actor completion (idempotent; failures return `nil` + `err()`); `chan()` makes an unbounded FIFO closure (send by calling it), `recv(ch)` pops or parks; `select(waitables...)` returns `[winner value]`; `sleep(ms)` parks the task on the timer wheel; `self()` returns the current actor/task handle. See §10 and §14. |
 | **Concatenation & Merge** | `..` | Binary concat/merge (§4.1F): two `Str`s concatenate; two closures merge their ordered `env` slots into an interned namespace closure (`make_ns_desc`), preserving order with lexical shadowing (last binding wins). Usable as infix `a .. b`, via `:` piping, and across interpreter/JIT/threaded paths. |
 | **Data (`load_string`/`show`, no JSON)** | `load_string`, `load_strings`, `show` | `load_string(s)` loads one datum from the S-expression data syntax (strings quoted/escaped, `\|quoted\|` symbols, numbers/`nan`/`inf`, lists `( )`, vectors `[ ]`, `;` comments); `load_strings(s)` loads all datums into a list; `show(v ...)` writes values back as readable data, space-separated. Round-trips every data value — no intermediary object notation needed (see §7.3). |
 | **I/O: Fds & Byte Streams** | `open`, `close`, `read`, `read_all`, `write`, `seek`, `stat`, `read_dir`, `err`, `pipe` | Unix/Plan 9-style fd table (`(idx << 4) \| 4` immediate) with preopened slots `0`/`1`/`2` exposed as `io.stdin`/`io.stdout`/`io.stderr` and virtual `/dev/null`, `/dev/zero`, `/dev/cons`, `/dev/stdin\|stdout\|stderr`. `read(fd n)` / `read_all(fd)` return length-aware byte `STR`s (`""` = EOF, `nil` = error + `err()` string); `write(fd data)` accepts a `STR` or packed `u8` `Vec` zero-copy and returns bytes written; `open(path mode)` supports `r`, `w`, `a`, `rw`, `w+`, `a+` (optional `b` accepted) and opens non-blocking (`O_NONBLOCK`); `pipe()` returns `[read_fd write_fd]` of a non-blocking OS pipe; inside a task `read`/`write`/`io.read_line` transparently park on `EAGAIN` via the fd poller; `seek(fd off quote(set\|cur\|end))`; `stat(path)` returns a `{name size is_dir}` closure table; `read_dir(path)` returns a sorted name list; errors are Plan 9-style strings exposed by `err()` (cleared by the next I/O call). See §13 and §14.2. |
 
-### 7.2 Standard Prelude ([col.c](file:///home/cedric/dev/col/col.c#L2525-L2630))
+### 7.2 Standard Prelude ([cosl.c](file:///home/cedric/dev/col/cosl.c#L2525-L2630))
 
 - **List & packed vector combinators**: `reduce(f acc l)`, `map(f l)`, `filter(f l)`, `reverse(l)`, `append(& ls)`, `range(a b)` (inclusive `a..b`), `last(l)`, `but_last(l)`, `f64_vec(& xs)`, `i64_vec(& xs)`, `i32_vec(& xs)`, `u8_vec(& xs)`.
-- **String & console helpers (pure COL)**: `bytes(s)` (string → packed `u8` vec via `s[i]` + `grow`), `replace(s old new)` (via `slice` + `..`), `print(v ...)` and `eprint(v ...)` (space-separated values + `\n` to stdout/stderr via `str` + `io.write_all`).
+- **String & console helpers (pure COSL)**: `bytes(s)` (string → packed `u8` vec via `s[i]` + `grow`), `replace(s old new)` (via `slice` + `..`), `print(v ...)` and `eprint(v ...)` (space-separated values + `\n` to stdout/stderr via `str` + `io.write_all`).
 - **Control, DSL & FFI syntax closures (`quote` params)**: `unless`, `each`, `for`, `choose`, `with_words`, `activity`, `extern` (`extern libm sin (f64) f64`).
 - **Homoiconic type closures**: `Any`, `Nil`, `Int`, `Float`, `Num`, `Bool`, `Str`, `Sym`, `List`, `Vec`, `Fn`, `File`, `Ptr`, `Maybe`, `Or`, `And`, `Shape`, `Record`, `Has`, `the`.
 - **Case convention**: lowercase for values, functions, and namespace tables (`io`, `ffi`, `load_string`); **capitalized for checked types and constructors** (`Int`, `Float`, `Seq`, `Record`, `Has`, `Maybe`, `Pos`, `Vec2`, `Point2D`). Generics are free — `Maybe(Str)` is just a closure call.
@@ -607,7 +607,7 @@ show((list 1 "two" (symbol "a b") [3 4.5] quote(())))   ; => "(1 \"two\" |a b| [
 [1 2 3]:show()                          ; => "[1 2 3]"   (universal `:` piping works too)
 ```
 
-- **The data grammar** (`;` line comments allowed): `datum := "(" datum* ")" | "[" datum* "]" | "string" | |symbol| | number | atom`. Atoms are `nil`/`true`/`false`, integers, floats (including `nan`/`inf`/`-inf`), or symbols. Strings use the same `\n \t \r \" \\` escapes as COL source. Symbols that look numeric/reserved or contain whitespace/delimiters round-trip via `|pipe|` quoting (`\|` and `\\` escapes inside).
+- **The data grammar** (`;` line comments allowed): `datum := "(" datum* ")" | "[" datum* "]" | "string" | |symbol| | number | atom`. Atoms are `nil`/`true`/`false`, integers, floats (including `nan`/`inf`/`-inf`), or symbols. Strings use the same `\n \t \r \" \\` escapes as COSL source. Symbols that look numeric/reserved or contain whitespace/delimiters round-trip via `|pipe|` quoting (`\|` and `\\` escapes inside).
 - **`show` is the readable twin of `str`/`print`**: `str` prints top-level strings raw for humans; `show` always quotes/escapes strings and pipe-quotes awkward symbols, so `load_string(show(x)) == x` and `show(load_string(s))` is canonical for every data value (integers, floats, strings, symbols, `nil`/`true`/`false`, lists, vectors — packed `f64`/`i64`/`i32`/`u8` vectors included, since equality is element-wise). Functions, files and ptrs are not data: `show` fails with `show: cannot serialize <type>`.
 - **Zero GC trade-off**: parsed pairs, strings, floats and interned symbols live in the permanent arena (like `symbol`), so `load_string` results are immutable values that survive arbitrarily; repeated `load_string` in a hot loop grows the arena (no collector) — parse once into globals/`{ ... }` tables, or parse around the boundary instead of per iteration. `load_string`/`show` are ordinary primitives, so they work through `:`, `map`/`reduce`, the interpreter, and JIT-compiled/fused loops alike.
 
@@ -617,7 +617,7 @@ show((list 1 "two" (symbol "a b") [3 4.5] quote(())))   ; => "(1 \"two\" |a b| [
 
 ### 8.1 Single-Word 64-Bit Tagged Value `V`
 
-Every COL value fits in **one 64-bit register** (`typedef uint64_t V`) with zero NaN-boxing tricks:
+Every COSL value fits in **one 64-bit register** (`typedef uint64_t V`) with zero NaN-boxing tricks:
 
 ```
 Bit pattern (low bits)    Meaning
@@ -641,7 +641,7 @@ Heap objects start with a 64-bit header `HDR(kind, len) = (len << 8) | (kind << 
 
 ### 8.2 Dual Stacks (`a` Scratch, `b` Result) & *"Stacks on Stacks"* `grow`
 
-COL reserves a single 8 GB `MAP_NORESERVE` virtual arena (costing physical RAM only for touched pages, guarded by `PROT_NONE` redzones):
+COSL reserves a single 8 GB `MAP_NORESERVE` virtual arena (costing physical RAM only for touched pages, guarded by `PROT_NONE` redzones):
 
 ```mermaid
 flowchart LR
@@ -666,25 +666,25 @@ flowchart LR
 
 ---
 
-## 9. The 2-File BBVBT JIT Architecture ([col.c](file:///home/cedric/dev/col/col.c) + [jit.h](file:///home/cedric/dev/col/jit.h))
+## 9. The 2-File BBVBT JIT Architecture ([cosl.c](file:///home/cedric/dev/col/cosl.c) + [jit.h](file:///home/cedric/dev/col/jit.h))
 
-COL strictly separates every compiler concern across a **single homoiconic S-expression IR**:
+COSL strictly separates every compiler concern across a **single homoiconic S-expression IR**:
 
-1. **ANF Lowering + Exact Lexical `Cut` Liveness ([col.c](file:///home/cedric/dev/col/col.c#L1035-L1500))**:
+1. **ANF Lowering + Exact Lexical `Cut` Liveness ([cosl.c](file:///home/cedric/dev/col/cosl.c#L1035-L1500))**:
    Lowers surface Lisp to ANF S-expressions (`=`, `if`, `%let-call`, `%tail-call`, `%promote`, `%jump`, `%ret`) and computes exact free-slot liveness (`Cut.live[]`) at function entry (`cut 0`), call return continuations, `if` joins, and `promote` cuts.
 2. **SBBV (`KeyFacts` Basic Block Versioning, [jit.h](file:///home/cedric/dev/col/jit.h#L155-L275))**:
    Versions `(Fn*, cut_point)` by runtime `SlotFact`s (`F_ANY`, `F_INT`, `F_NIL`, `F_BOOL`, `F_LIST`, `F_FULL`, `F_NONE`, `F_STR`, `F_FN` + exact `Fn` ID, `F_VEC`, `F_FLT`, alias equivalence `same_idx`, and `promoted` Green constants), with `MAX_VERSIONS = 256` (`MAX_PROMOTE_VERSIONS = 4096` at `promote` cuts).
 3. **Stitcher + Partial Evaluator + `VObj` + Tarjan SCC Loop Fusion ([jit.h](file:///home/cedric/dev/col/jit.h#L400-L1950))**:
    - **Stitcher stays 100% ignorant of expression semantics**: it only Beta-reduces known `F_FN` calls and tail edges across the live version graph (found via Tarjan SCC when any counter/side-exit crosses `--hot`, default `300`), handing the stitched ANF tree to the **exact same PE walk**.
    - **PE & `VObj` Virtualization**: folds constants, eliminates redundant type guards, devirtualizes method `Fn` IDs via `env_fn_ids`, keeps `F_FLT` values unboxed in XMM slots across loops, known calls, and known returns (`st_ret_known_f` passes `f0` directly in `xmm0`), and keeps `cons`, `vec`, and `clos` (`{ ... }` structs + lambdas!) completely unmaterialized in virtual `VObj` descriptors unless they escape to memory or a cold exit.
-   - **Metatracing**: when `fuse_hot_loop` hits a `promote(x)` cut inside a hot SCC, it stitches observed Green target versions inline as guarded `if (x == K)` dispatch branches, compiling guest bytecode interpreters written in COL straight into fused native trace loops!
+   - **Metatracing**: when `fuse_hot_loop` hits a `promote(x)` cut inside a hot SCC, it stitches observed Green target versions inline as guarded `if (x == K)` dispatch branches, compiling guest bytecode interpreters written in COSL straight into fused native trace loops!
 4. **Strictly Post-PE 2-Bank Register Allocation ([jit.h](file:///home/cedric/dev/col/jit.h#L1545-L1660))**:
    Only *after* PE, dead-binding elimination (`prune_ast`), and loop fusion finish does linear-scan register allocation assign SSA-like ANF slots across **two independent hardware banks** maximizing all 19 indirect-`musttail`-safe x86-64 `preserve_none` registers:
    - **11 GPRs**: 4 VM spine (`S, fp, a, b`) + 5 persistent GPR homes (`r0..r4`) + 2 GPR shuttles (`x, y`), leaving `rax` free for indirect `musttail` return dispatch (`jmp *%rax`).
    - **8 XMMs**: 6 persistent IEEE-754 `double` homes (`f0..f5`) + 2 XMM shuttles (`fx, fy`), preserved across slow calls for free by `preserve_all` on `H_RT`.
    Spilled GPR entries occupy `fp[0 .. ng_spill-1]` (scanned by `tidy`) and spilled float entries occupy `fp[ng_spill ..]` (never scanned as pointers); parallel moves (`again` / calls / returns) break cycles cleanly via `S->stage` across both banks.
 5. **3-Category Unified 1:1 Dual-Mode & WebAssembly Stencil Backend ([mkstencils.lua](file:///home/cedric/dev/col/mkstencils.lua) $\to$ `1,458` stencils)**:
-   Every stencil definition compiles simultaneously into **native x86-64 Copy-and-Patch bytes**, **zero-`PROT_EXEC` `preserve_none` + `musttail` threaded C11 handlers (`--threaded` for iOS/AArch64/W^X)**, and a **single-function WebAssembly `br_table` SSA dispatcher (`col.wasm`, `359 KB`)**, split into **3 orthogonal categories**:
+   Every stencil definition compiles simultaneously into **native x86-64 Copy-and-Patch bytes**, **zero-`PROT_EXEC` `preserve_none` + `musttail` threaded C11 handlers (`--threaded` for iOS/AArch64/W^X)**, and a **single-function WebAssembly `br_table` SSA dispatcher (`cosl.wasm`, `359 KB`)**, split into **3 orthogonal categories**:
    - **Category 1 (Unchecked raw kernels, 2-bank data moves & direct SysV FFI)**: branchless integer ALU (wrapping 63-bit `addq`/`subq`/`imulq` and inline floor `idivq`), unboxed XMM float ALU (`addsd`/`subsd`/`mulsd`/`divsd`/`sqrtsd`, `cvtsi2sd`, range-checked `cvttsd2si`, `box`/`unbox`), direct patched SysV FFI call stencils (`st_ffi_d_d`, `st_ffi_d_dd`, `st_ffi_i*_i*`, and 2 general 14-arg `st_ffi_call_i/d` stencils where `S, fp, a, b` = `r12..r15` are SysV callee-saved for free!), raw `head`/`tail`/`upval`/`vec` loads, inline `cons`/`grow` bump allocations.
    - **Category 2 (Guards & conditional branches)**: emitted *only* when a type or comparison is not statically proven by SBBV or PE (including `ucomisd` NaN-safe float branches and `st_br_not_flt`); deoptimizing guards jump out-of-line to the cold exit zone.
    - **Category 3 (Control, calls, PIC returns, plain `tidy`)**: direct patched `jmp`/`call` transfers, 11-way return-fact PIC rows (with unboxed `f0` fast return `st_ret_known_f`), and hotness counters.
@@ -693,18 +693,18 @@ COL strictly separates every compiler concern across a **single homoiconic S-exp
 
 ## 10. Zero-GC Multi-Threaded Closure Actors (`Thread` $\times$ `Vm` State Space)
 
-Concurrency in COL introduces **zero new value types and zero garbage collection**: **an actor *is* an ordinary COL closure running on its own `(pthread, Vm)` + per-thread BBVBT JIT state space**.
+Concurrency in COSL introduces **zero new value types and zero garbage collection**: **an actor *is* an ordinary COSL closure running on its own `(pthread, Vm)` + per-thread BBVBT JIT state space**.
 
 ### 10.1 Actor Primitives, Task `await` & Prelude One-Liners
 
 | Form | Semantics |
 |---|---|
-| `a = actor(init_fn)` | Spawns a detached OS `pthread` with its own isolated `Vm`, dual `a`/`b` stacks, and thread-local BBVBT JIT (`_Thread_local`), initialized with closure `init_fn`, and returns an ordinary first-class COL `FN` send-closure (`type(a) == "function"`, `Fn(a) == true`). |
+| `a = actor(init_fn)` | Spawns a detached OS `pthread` with its own isolated `Vm`, dual `a`/`b` stacks, and thread-local BBVBT JIT (`_Thread_local`), initialized with closure `init_fn`, and returns an ordinary first-class COSL `FN` send-closure (`type(a) == "function"`, `Fn(a) == true`). |
 | `a(x y ...)` | Calling an actor closure packs `(x y ...)` into an immutable `MsgSlab`, enqueues it onto `a`'s MPSC mailbox, wakes `a`'s thread, and returns `a` itself for clean chaining (`a(msg1)(msg2)`). |
 | `become(next_fn)` | Inside an actor message turn, returning `become(next_fn)` transitions the actor's behavior to `next_fn` for the next message while compacting `next_fn` across ping-pong `state_bank[0/1]` and reclaiming 100% of the turn's `stack_a`/`stack_b` in $O(1)$ (`0` GC, `0` memory growth!). Returning **any non-`become` value** (including a `Vec2` closure-object!) halts the actor with that final value. |
 | `join(a)` / `await(x)` | Waits until the target (actor, promise or spawned task) completes and returns its final value (unpacked onto the caller's stack); both clear `err()` and are idempotent. A failed task/actor returns `nil` and sets `err()` to its traceback string instead of aborting the process. `join` is the actor-centric alias for `await`. |
 | `self()` | Returns the running actor's own send-closure (`nil` on the main top-level thread). |
-| `spawn(thunk)` | Core primitive: schedules a zero-arg closure as a **worker-pool stackful task** and returns an ordinary awaitable COL closure handle. Tasks are pinned to `min(CPU,4)` pthread workers with full BBVBT JIT, own `TaskSlot` (`perm`/dual stacks/defers/fds) and a pooled 512 KiB C `ucontext` stack; `await`/`recv`/`select`/`sleep` park the task stackfully and wake it via wait queues. See §14. |
+| `spawn(thunk)` | Core primitive: schedules a zero-arg closure as a **worker-pool stackful task** and returns an ordinary awaitable COSL closure handle. Tasks are pinned to `min(CPU,4)` pthread workers with full BBVBT JIT, own `TaskSlot` (`perm`/dual stacks/defers/fds) and a pooled 512 KiB C `ucontext` stack; `await`/`recv`/`select`/`sleep` park the task stackfully and wake it via wait queues. See §14. |
 | `promise()` | Prelude one-liner `promise () = { actor((= (v) v)) }`: a single-assignment value/future is a 1-shot identity actor; `p(v)` resolves it and `await(p)`/`join(p)` returns `v` (idempotent). |
 
 ```lisp
@@ -734,7 +734,7 @@ ac:join()   ; => [42 2 10 42]
 3. **2-Pass `MsgSlab` Zero-Copy / Deep-Copy Message Passing**:
    Immediates (`Int`, `Bool`, `nil`, `()`), interned `SYM`s, `Fn*` code descriptors, actor handles, and top-level `perm` constants (`< g_shared_perm_limit`) cross threads **zero-copy**. Dynamic heap subgraphs (including packed `f64_vec`/`i64_vec` buffers and capturing closures!) are serialized into a self-contained `MsgSlab` on send and unpacked onto the receiver's `stack_a` on turn entry (`FILE` and raw FFI `PTR` are rejected cleanly at send time).
 4. **Lock-Free Per-Thread BBVBT JIT & Portable Wasm Fallback**:
-   Shared `Fn` ASTs are immutable after compilation; all JIT tables (`g_fn_jit`, `g_vers`, `g_exits`, `g_code`) are `_Thread_local` (using `.bss`-resident 64KB-aligned `g_actor_codes` within `±460 MB` of `cl_jit_rt` for direct `rel32` calls and `0 KB` untouched RSS). On single-threaded WebAssembly MVP (`col.wasm`), the exact same `actor`/`become`/`join`/`self` semantics execute cooperatively on `join(a)` (`100%` bit-exact), ready for WASI `-pthread` shared linear memory with zero language changes.
+   Shared `Fn` ASTs are immutable after compilation; all JIT tables (`g_fn_jit`, `g_vers`, `g_exits`, `g_code`) are `_Thread_local` (using `.bss`-resident 64KB-aligned `g_actor_codes` within `±460 MB` of `cl_jit_rt` for direct `rel32` calls and `0 KB` untouched RSS). On single-threaded WebAssembly MVP (`cosl.wasm`), the exact same `actor`/`become`/`join`/`self` semantics execute cooperatively on `join(a)` (`100%` bit-exact), ready for WASI `-pthread` shared linear memory with zero language changes.
 
 ---
 
@@ -744,31 +744,31 @@ ac:join()   ; => [42 2 10 42]
 # Regenerate x86-64 stencils (only needed after editing mkstencils.lua)
 lua mkstencils.lua
 
-# Build col + col_poison and run all 9 native/threaded/poison verification modes
+# Build cosl + cosl_poison and run all 9 native/threaded/poison verification modes
 make test
 
-# Build & verify the 359 KB WebAssembly BBVBT JIT (col.wasm) on V8
+# Build & verify the 359 KB WebAssembly BBVBT JIT (cosl.wasm) on V8
 make test-wasm
 
-# Inspect fused native loops printed back as readable COL code!
-./col --loops tests/bench.col
+# Inspect fused native loops printed back as readable COSL code!
+./cosl --loops tests/bench.cosl
 
 # Run full benchmark suite (native Copy-and-Patch or zero-PROT_EXEC --threaded)
-./col --stats tests/bench.col
-./col --threaded --stats tests/bench.col
+./cosl --stats tests/bench.cosl
+./cosl --threaded --stats tests/bench.cosl
 ```
 
 | Flag | Effect |
 |---|---|
 | *(default)* | Full SBBV + PE + `VObj` + Tarjan SCC Loop/Call/Metatrace Fusion (`--hot 300`, native Copy-and-Patch on x86-64) |
 | `--threaded` | Zero-`PROT_EXEC` 1:1 `preserve_none` threaded-stencil BBVBT JIT (for iOS / AArch64 / strict W^X; `11.6x` faster than `luajit -joff`) |
-| `--loops` | Prints every fused loop back to `stderr` as valid, human-readable COL code |
+| `--loops` | Prints every fused loop back to `stderr` as valid, human-readable COSL code |
 | `--stats` | Prints peak RSS, moved KB, `tidy` count, version count, hot/cold native bytes, and fused loop count |
 | `--hot N` | Sets hotness threshold before Tarjan SCC loop fusion triggers (e.g. `--hot 2` for stress testing) |
 | `--no-loops` | Runs SBBV + single-block PE + Copy-and-Patch native JIT without loop/call fusion |
 | `--no-jit` | Runs the ground-truth ANF S-expression interpreter (`interp_call`) |
 
-### Representative Performance ([tests/bench.col](file:///home/cedric/dev/col/tests/bench.col) — All 9 Workloads in **1.20 s** Total)
+### Representative Performance ([tests/bench.cosl](file:///home/cedric/dev/col/tests/bench.cosl) — All 9 Workloads in **1.20 s** Total)
 
 - **`sum-to` (50M tail-recursive iterations)**: `0` allocations, pure 2-register tight native loop (**0.12 s**).
 - **`reduce-closure` (40M higher-order capturing closure calls)**: `reduce` + capturing `(= (a x) ...)` lambda fuse into a single allocation-free inner loop.
@@ -782,65 +782,65 @@ make test-wasm
 
 ### Larger Showcase Programs (`examples/`)
 
-- **[lpeg_vm.col](file:///home/cedric/dev/col/examples/lpeg_vm.col)** (~280 lines): Full Ierusalimschy LPEG pattern compiler (`activity peg` combinator DSL + Composite `{ ... }` nodes + head-byte `OP-TCHAR`/`OP-TRANGE` peephole loops) + metatraced backtracking VM (`promote(code)` + `promote(pc)`), parsing a ~931 KB structured telemetry stream (a real COL string scanned byte-by-byte with `s[i]`) in **0.13 s** with zero runtime bytecode fetches or opcode dispatch.
-- **[scene_svg.col](file:///home/cedric/dev/col/examples/scene_svg.col)** (~220 lines): Fixed-point 2D affine matrix algebra (`Vec2`, `Mat2`, `BBox`), curried `Paint(fill)(stroke)(width)` `{ ... }` style stages, 425-node hierarchical Composite scene graph (`Circle`, `Rect`, `Group` with `grow`), and an `activity report_page` HTML+CSS+SVG document generator (**0.01 s**).
-- **[embed.c](file:///home/cedric/dev/col/examples/embed.c)** (~90 lines): C host program using `col.h` — registers C host functions (`c_add`, `c_twice`, `c_greet`), runs COL code + a hot JIT loop calling a C host fn, pulls a COL closure into C with `col_global`/`col_call`, catches an error with `col_error`, and re-opens the VM with a 64 MiB arena.
+- **[lpeg_vm.cosl](file:///home/cedric/dev/col/examples/lpeg_vm.cosl)** (~280 lines): Full Ierusalimschy LPEG pattern compiler (`activity peg` combinator DSL + Composite `{ ... }` nodes + head-byte `OP-TCHAR`/`OP-TRANGE` peephole loops) + metatraced backtracking VM (`promote(code)` + `promote(pc)`), parsing a ~931 KB structured telemetry stream (a real COSL string scanned byte-by-byte with `s[i]`) in **0.13 s** with zero runtime bytecode fetches or opcode dispatch.
+- **[scene_svg.cosl](file:///home/cedric/dev/col/examples/scene_svg.cosl)** (~220 lines): Fixed-point 2D affine matrix algebra (`Vec2`, `Mat2`, `BBox`), curried `Paint(fill)(stroke)(width)` `{ ... }` style stages, 425-node hierarchical Composite scene graph (`Circle`, `Rect`, `Group` with `grow`), and an `activity report_page` HTML+CSS+SVG document generator (**0.01 s**).
+- **[embed.c](file:///home/cedric/dev/col/examples/embed.c)** (~90 lines): C host program using `cosl.h` — registers C host functions (`c_add`, `c_twice`, `c_greet`), runs COSL code + a hot JIT loop calling a C host fn, pulls a COSL closure into C with `cosl_global`/`cosl_call`, catches an error with `cosl_error`, and re-opens the VM with a 64 MiB arena.
 
 ---
 
-## 12. Embedding COL in C (`col.h`)
+## 12. Embedding COSL in C (`cosl.h`)
 
-Because the whole runtime is one dependency-free translation unit, embedding COL is ~6 calls — the same playbook as Lua. [col.h](file:///home/cedric/dev/col/col.h) exposes an opaque `Col *` VM handle and immutable 64-bit `ColVal` values:
+Because the whole runtime is one dependency-free translation unit, embedding COSL is ~6 calls — the same playbook as Lua. [cosl.h](file:///home/cedric/dev/col/cosl.h) exposes an opaque `Cosl *` VM handle and immutable 64-bit `CoslVal` values:
 
 ```c
-#include "col.h"
+#include "cosl.h"
 
-/* C host function: evaluated COL values in, a COL value out. */
-static ColVal host_add(Col *vm, void *ud, int argc, const ColVal *argv) {
+/* C host function: evaluated COSL values in, a COSL value out. */
+static CoslVal host_add(Cosl *vm, void *ud, int argc, const CoslVal *argv) {
   (void)vm; (void)ud;
   int ok = 0;
-  int64_t a = argc > 0 ? col_to_int(argv[0], &ok) : 0;
-  int64_t b = argc > 1 ? col_to_int(argv[1], &ok) : 0;
-  return col_int(a + b);
+  int64_t a = argc > 0 ? cosl_to_int(argv[0], &ok) : 0;
+  int64_t b = argc > 1 ? cosl_to_int(argv[1], &ok) : 0;
+  return cosl_int(a + b);
 }
 
 int main(void) {
-  ColConfig cfg = {0};              /* 0 => 8 GiB virtual arena, JIT + loop fusion on */
-  Col *vm = col_open(&cfg);
-  col_register(vm, "c_add", host_add, 0);
-  if (col_eval(vm, "hot (n acc) = { if n<=0 { acc } else { hot n-1 acc+c_add(1 2) } }\nprint hot(20000 0)", 0, "<demo>")) {
-    fputs(col_error(vm), stderr);   /* errors return -1, never exit(1) */
+  CoslConfig cfg = {0};              /* 0 => 8 GiB virtual arena, JIT + loop fusion on */
+  Cosl *vm = cosl_open(&cfg);
+  cosl_register(vm, "c_add", host_add, 0);
+  if (cosl_eval(vm, "hot (n acc) = { if n<=0 { acc } else { hot n-1 acc+c_add(1 2) } }\nprint hot(20000 0)", 0, "<demo>")) {
+    fputs(cosl_error(vm), stderr);   /* errors return -1, never exit(1) */
   }
-  col_close(vm);
+  cosl_close(vm);
   return 0;
 }
 ```
 
 | API | Purpose |
 |---|---|
-| `col_open(cfg)` / `col_close(vm)` | Boot / tear down the process-global runtime (running pending `defer`s & closing files; re-openable). `cfg == NULL` = defaults. |
-| `col_eval(vm, src, len, name)` | Evaluate source text (`len == 0` = NUL-terminated); `0` ok, `-1` error. |
-| `col_eval_file(vm, path)` | Evaluate a file like an idempotent `import` (deduped by `realpath`). |
-| `col_error(vm)` | Message + COL traceback of the last error (empty string when none). |
-| `col_global(vm, name)` / `col_define(vm, name, val)` | Read a global (primitives included, `COL_NIL` if undefined) / define one from C. |
-| `col_register(vm, name, fn, ud)` | Expose a C `ColHostFn` as a global COL function. |
-| `col_call(vm, fn, argc, argv)` | Call any COL value (closure, callable object, macro-closure as fn) with `ColVal` arguments. |
-| `col_int` / `col_float` / `col_bool` / `col_str` / `col_to_int` / `col_to_str` / `col_is_int` / `col_is_nil` / `col_print` | Value construction, extraction and debug printing (`COL_NIL`/`COL_TRUE`/`COL_FALSE` are immediates). |
+| `cosl_open(cfg)` / `cosl_close(vm)` | Boot / tear down the process-global runtime (running pending `defer`s & closing files; re-openable). `cfg == NULL` = defaults. |
+| `cosl_eval(vm, src, len, name)` | Evaluate source text (`len == 0` = NUL-terminated); `0` ok, `-1` error. |
+| `cosl_eval_file(vm, path)` | Evaluate a file like an idempotent `import` (deduped by `realpath`). |
+| `cosl_error(vm)` | Message + COSL traceback of the last error (empty string when none). |
+| `cosl_global(vm, name)` / `cosl_define(vm, name, val)` | Read a global (primitives included, `COSL_NIL` if undefined) / define one from C. |
+| `cosl_register(vm, name, fn, ud)` | Expose a C `CoslHostFn` as a global COSL function. |
+| `cosl_call(vm, fn, argc, argv)` | Call any COSL value (closure, callable object, macro-closure as fn) with `CoslVal` arguments. |
+| `cosl_int` / `cosl_float` / `cosl_bool` / `cosl_str` / `cosl_to_int` / `cosl_to_str` / `cosl_is_int` / `cosl_is_nil` / `cosl_print` | Value construction, extraction and debug printing (`COSL_NIL`/`COSL_TRUE`/`COSL_FALSE` are immediates). |
 
 **How it maps to the runtime (no parallel API, no marshaling layer):**
 
-- **Host functions are ordinary COL closures.** `col_register` builds one immutable variadic `(Fn*, env)` (`<host>`) whose ANF body is `(= r (%host-call <fid> xs) (ret r))` — a single new internal node consumed by `eval_rhs` (interpreter) and `RT_HOST_CALL` in `cl_jit_rt` (JIT/threaded: the same generic `st_rt_call` path as `%prim`/`%apply-many`). So `c_add` is first-class everywhere: stored in `{ ... }` tables, piped with `:`, passed to `reduce`, and called from hot fused native loops (only the host call itself crosses into C).
-- **Errors never kill the host.** `fail_at` formats the message (+ traceback) into `Col.err` and `longjmp`s to the outermost armed API entry, which resets the dual-stack pointers (`col_recover`) and returns `-1`/`COL_NIL`. A re-entrant `col_call` inside a host callback shares that boundary (an error there unwinds the enclosing `col_eval`); `col_eval`/`col_define`/`col_register` are rejected from inside a host callback, and the API refuses to run on actor threads (one VM per process; actors own per-slot state).
-- **Values returned to C are rooted.** `root_perm()` reuses the `MoveCtx`/`move_obj` forwarding machinery of `define_global` to copy a result graph off the dual stacks (`a`/`b`) into the permanent arena — valid until `col_close`, with no GC, handles, or rooting macros.
-- **One knob for footprint.** `ColConfig.arena_bytes` (0 = default `8 GiB` virtual reservation) proportionally scales the perm/shared/stack/spare regions and all 128 actor slots (minimum `8 MiB`); flags select `COL_CFG_NO_JIT`, `COL_CFG_NO_FUSE`, `COL_CFG_THREADED`, `COL_CFG_NO_THREADED`, `COL_CFG_SHOW_LOOPS`, plus `hot_threshold`.
+- **Host functions are ordinary COSL closures.** `cosl_register` builds one immutable variadic `(Fn*, env)` (`<host>`) whose ANF body is `(= r (%host-call <fid> xs) (ret r))` — a single new internal node consumed by `eval_rhs` (interpreter) and `RT_HOST_CALL` in `cl_jit_rt` (JIT/threaded: the same generic `st_rt_call` path as `%prim`/`%apply-many`). So `c_add` is first-class everywhere: stored in `{ ... }` tables, piped with `:`, passed to `reduce`, and called from hot fused native loops (only the host call itself crosses into C).
+- **Errors never kill the host.** `fail_at` formats the message (+ traceback) into `Cosl.err` and `longjmp`s to the outermost armed API entry, which resets the dual-stack pointers (`cosl_recover`) and returns `-1`/`COSL_NIL`. A re-entrant `cosl_call` inside a host callback shares that boundary (an error there unwinds the enclosing `cosl_eval`); `cosl_eval`/`cosl_define`/`cosl_register` are rejected from inside a host callback, and the API refuses to run on actor threads (one VM per process; actors own per-slot state).
+- **Values returned to C are rooted.** `root_perm()` reuses the `MoveCtx`/`move_obj` forwarding machinery of `define_global` to copy a result graph off the dual stacks (`a`/`b`) into the permanent arena — valid until `cosl_close`, with no GC, handles, or rooting macros.
+- **One knob for footprint.** `CoslConfig.arena_bytes` (0 = default `8 GiB` virtual reservation) proportionally scales the perm/shared/stack/spare regions and all 128 actor slots (minimum `8 MiB`); flags select `COSL_CFG_NO_JIT`, `COSL_CFG_NO_FUSE`, `COSL_CFG_THREADED`, `COSL_CFG_NO_THREADED`, `COSL_CFG_SHOW_LOOPS`, plus `hot_threshold`.
 
-**Building an embedder:** `make libcol.o` compiles `col.c` with `-DCOL_NO_MAIN`; link it with your host (`clang -I. host.c libcol.o`). `make embed` builds [examples/embed.c](file:///home/cedric/dev/col/examples/embed.c), and `make test-embed` (also step `[7/7]` of `make test`) runs [tests/embed_test.c](file:///home/cedric/dev/col/tests/embed_test.c) across default / `--threaded` / `--no-jit` / 32–64 MiB-arena / re-open cycles.
+**Building an embedder:** `make libcosl.o` compiles `cosl.c` with `-DCOSL_NO_MAIN`; link it with your host (`clang -I. host.c libcosl.o`). `make embed` builds [examples/embed.c](file:///home/cedric/dev/col/examples/embed.c), and `make test-embed` (also step `[7/7]` of `make test`) runs [tests/embed_test.c](file:///home/cedric/dev/col/tests/embed_test.c) across default / `--threaded` / `--no-jit` / 32–64 MiB-arena / re-open cycles.
 
 ---
 
 ## 13. The I/O Layer: Fds, Byte Streams & Plan 9 Error Strings
 
-COL's OS interface follows **Unix/Plan 9** rather than C stdio: the core is a per-VM table of **fds** and **byte streams**, and all text/line/formatting helpers sit above it. Three layers stay cleanly separated:
+COSL's OS interface follows **Unix/Plan 9** rather than C stdio: the core is a per-VM table of **fds** and **byte streams**, and all text/line/formatting helpers sit above it. Three layers stay cleanly separated:
 
 - **OS layer** (this section): `open`/`read`/`write`/`seek`/`close`/`stat`/`read_dir` on fds — bytes only, no newline or formatting semantics (console `print`/`eprint` are prelude functions over `str` + `io.write_all`).
 - **Text layer** (prelude): namespace table `io` (`stdin`, `stdout`, `stderr`, `read_line`, `read_lines`, `read_file`, `write_file`, `append_file`, `write_all`, `write_to`, `with_file`) plus global console `print`/`eprint`.
@@ -878,7 +878,7 @@ All byte primitives are ordinary built-ins (no new JIT stencils needed — they 
 | `read_dir(path)` | sorted list of name `STR`s | `()` on empty dir | `nil` + `err()` |
 | `err()` | last I/O or task-failure error string (`""` if none) | — | never fails |
 
-**Programming errors** (wrong argument type, unknown mode, non-integer count) still `fail(...)` with a traceback — they are compiler/usage bugs, not OS conditions. **OS and task conditions** (missing file, permission denied, closed/bad fd, broken pipe, failed `spawn` task) return `nil` and set `err()`, letting COL code either inspect `err()` or `fail("open: " err())` deliberately. A failed actor/task captures its traceback in its `err` field (native `setjmp` boundary); `await`/`join` copy it into `err()` and return `nil`. Example:
+**Programming errors** (wrong argument type, unknown mode, non-integer count) still `fail(...)` with a traceback — they are compiler/usage bugs, not OS conditions. **OS and task conditions** (missing file, permission denied, closed/bad fd, broken pipe, failed `spawn` task) return `nil` and set `err()`, letting COSL code either inspect `err()` or `fail("open: " err())` deliberately. A failed actor/task captures its traceback in its `err` field (native `setjmp` boundary); `await`/`join` copy it into `err()` and return `nil`. Example:
 
 ```lisp
 f = open("data.bin" "r")
@@ -891,7 +891,7 @@ if f == nil {
 }
 ```
 
-Why `nil` and `""` are different: COL strings are length-aware byte arrays, so a zero-length string is a legitimate value (`""` = EOF), while `nil` is falsey and reserved for errors. Combined with `err()`, this reproduces Plan 9's `-1`/EOF/`errstr` split without exceptions or a `Result` type.
+Why `nil` and `""` are different: COSL strings are length-aware byte arrays, so a zero-length string is a legitimate value (`""` = EOF), while `nil` is falsey and reserved for errors. Combined with `err()`, this reproduces Plan 9's `-1`/EOF/`errstr` split without exceptions or a `Result` type.
 
 ### 13.3 Modes, Byte-Exactness & Virtual /dev Files
 
@@ -917,11 +917,11 @@ The mode's `rw` bits are enforced for virtual files too (reading a write-only ha
 
 This is why the prelude `io.read_line` can sit on fast chunked reads without corrupting a program that mixes `io.read_line` and `read` on the same fd.
 
-### 13.5 Prelude Wrappers (`io` Namespace) & Pure-COL Console
+### 13.5 Prelude Wrappers (`io` Namespace) & Pure-COSL Console
 
 ```lisp
-print("formatted" 42)                  ; space-separated + \n to fd 1 (pure COL)
-eprint("warn:" msg)                   ; same shape to fd 2 (pure COL)
+print("formatted" 42)                  ; space-separated + \n to fd 1 (pure COSL)
+eprint("warn:" msg)                   ; same shape to fd 2 (pure COSL)
 l = io.read_line(f)                    ; stripped line, nil at EOF, fails on I/O error
 ls = io.read_lines("file.txt")         ; list of stripped lines
 s = io.read_file("file.txt")          ; whole file as STR
@@ -937,13 +937,13 @@ io.with_file("out.txt" "w" (= (f) { io.write_all(f "hi\n") }))
 - **`io.write_to(fd v ...)`** — formatted concatenation using `str` + `io.write_all` (legacy console-style writing).
 - **`io.with_file(path mode handler)`** — opens, checks `nil`, and runs `handler(fd)` inside a `defer close` block; the handler can be a lambda or any callable closure.
 - **`io.read_file` / `io.write_file` / `io.append_file` / `io.read_lines`** — file-level convenience wrappers over open + read/write + defer close.
-- **Console globals `print` / `eprint`** — pure-COL functions (not primitives, not a namespace): each formats space-separated arguments via `str` and writes them plus `\n` through `io.write_all` to `io.stdout` / `io.stderr`.
+- **Console globals `print` / `eprint`** — pure-COSL functions (not primitives, not a namespace): each formats space-separated arguments via `str` and writes them plus `\n` through `io.write_all` to `io.stdout` / `io.stderr`.
 - **`io.stdin` / `io.stdout` / `io.stderr`** — the preopened fd handles `0`/`1`/`2` (lowercase namespace fields).
-- **`bytes(s)` / `replace(s old new)`** — pure-COL prelude string helpers built on kernel `s[i]`, `slice`, `grow`, and `..`.
+- **`bytes(s)` / `replace(s old new)`** — pure-COSL prelude string helpers built on kernel `s[i]`, `slice`, `grow`, and `..`.
 
 ### 13.6 Namespaces, Actors & the Road to bind/mount
 
-The core already gives each actor an isolated fd table, so **per-actor namespaces** are a natural next slice in the Plan 9 sense (`rfork(RFNAMEG)`): a namespace is itself just a closure table / ordered list mapping path prefixes to host-provided backends (`open`/`read`/`write`/`stat`/`read_dir` callbacks registered via `col.h`, or a built-in POSIX/WASI backend). `bind(src dst)` and `mount` would then resolve paths in the actor's namespace before falling through to the host, with the existing `/dev/*` files as the first built-in namespace entries. Until then `open` resolves `/dev/*` virtually and everything else through the host OS (cwd-relative on POSIX, WASI preopens on Wasm).
+The core already gives each actor an isolated fd table, so **per-actor namespaces** are a natural next slice in the Plan 9 sense (`rfork(RFNAMEG)`): a namespace is itself just a closure table / ordered list mapping path prefixes to host-provided backends (`open`/`read`/`write`/`stat`/`read_dir` callbacks registered via `cosl.h`, or a built-in POSIX/WASI backend). `bind(src dst)` and `mount` would then resolve paths in the actor's namespace before falling through to the host, with the existing `/dev/*` files as the first built-in namespace entries. Until then `open` resolves `/dev/*` virtually and everything else through the host OS (cwd-relative on POSIX, WASI preopens on Wasm).
 
 The FFI escape hatch (`ffi.open`/`ffi.fn`, plus `extern` syntax, backed by internal `%c_open`/`%c_fn`) remains for anything not yet covered (sockets, terminals, ioctl-less Plan 9 control files, mmap, process control). The design goal is that ordinary file/byte/console work never needs FFI, while exotic OS work can be layered as files or host functions without growing the core.
 
@@ -954,18 +954,18 @@ Not yet in this slice: `fstat(fd)`, `readdir` streaming fds, `bind`/`mount`, sig
 The flat language surface is deliberately split into three tiers:
 
 1. **Kernel primitives (59 public, flat, no namespace)** — operators (`+ - * / % div == != < <= > >= not ..`), numeric conversions (`float int sqrt`), hot data/sequence/closure primops (`list vec cons grow vec_of vec_zeros head tail empty? len nth get keys type symbol str fail promote slice`), flat data trio (`load_string load_strings show`), OS byte syscalls (`open close read read_all write seek stat read_dir err pipe`), and actors/tasks/channels (`actor become join await spawn self chan recv select sleep`). These stay flat because the reader/desugarer (`o.x` → `get`, `v[i]` → `nth`, `[...]` → `vec`), `:` piping (`xs:len()`, `s:show()`), and SBBV/PE specialization depend on them being direct names.
-2. **Prelude functions & namespace closure tables (COL code, zero extra primitives)** — `print`/`eprint`, `bytes`, `replace`, the existing seq/combinator/type prelude, and two lowercase closure-table namespaces: `io = { stdin stdout stderr read_line read_lines read_file write_file append_file write_all write_to with_file }` and `ffi = { open fn }`. Namespace fields are ordinary closures, so `f:io.read_line()` and `"file":io.read_file()` pipe through `:`, and users can extend or shadow a namespace with `..` (`io = io .. { my_helper = ... }`).
+2. **Prelude functions & namespace closure tables (COSL code, zero extra primitives)** — `print`/`eprint`, `bytes`, `replace`, the existing seq/combinator/type prelude, and two lowercase closure-table namespaces: `io = { stdin stdout stderr read_line read_lines read_file write_file append_file write_all write_to with_file }` and `ffi = { open fn }`. Namespace fields are ordinary closures, so `f:io.read_line()` and `"file":io.read_file()` pipe through `:`, and users can extend or shadow a namespace with `..` (`io = io .. { my_helper = ... }`).
 3. **Internal `%` forms (7 entries)** — never part of the public surface: `%append`, `%like`, `%read_line_raw`, `%c_open`, `%c_fn`, `%actor-send`, `%actor-send-list`. Prelude helpers (`%io_*`, `%print_parts`, `%bytes_loop`, `%replace_loop`, `%read_lines_loop`, `%take`, `%drop`, …) also use `%` names and are hidden implementation details.
 
 **Case convention**: lowercase identifies values/functions/namespaces (`io`, `ffi`, `load_string`, `io.read_file`); **Capitalized identifiers are checked types / constructors** (`Int`, `Float`, `Num`, `Seq`, `Record`, `Has`, `Maybe`, `Pos`, `Vec2`, `Point2D`) — predicates and staged type constructors are ordinary closures, so `Maybe(Str)` is free and needs no dedicated type grammar.
 
-**Admission rule for new primitives**: add one only if (a) reader/desugaring needs it, (b) the JIT/PE/stencils must statically recognize it, (c) it cannot be expressed in COL without circularity or asymptotically wrong behavior, or (d) it is required to bootstrap the prelude. Everything else is a prelude function or a field in a lowercase namespace table. Data does not get a namespace: `load_string`, `load_strings`, and `show` are three short flat verbs that read beautifully with `:` (`"(1 2)":load_string():show()`).
+**Admission rule for new primitives**: add one only if (a) reader/desugaring needs it, (b) the JIT/PE/stencils must statically recognize it, (c) it cannot be expressed in COSL without circularity or asymptotically wrong behavior, or (d) it is required to bootstrap the prelude. Everything else is a prelude function or a field in a lowercase namespace table. Data does not get a namespace: `load_string`, `load_strings`, and `show` are three short flat verbs that read beautifully with `:` (`"(1 2)":load_string():show()`).
 
 ---
 
 ## 14. Concurrency: Unified Tasks, Workers, Channels & `await`
 
-COL's concurrency model unifies **actors, promises, spawned tasks, channels, timers and `await`** under one idea: **a task is a closure with an owned `Vm` slice; every wait parks the task closure on a wait queue until its target wakes it.** No colored `async`/`await` syntax, no new value tags, no garbage collector.
+COSL's concurrency model unifies **actors, promises, spawned tasks, channels, timers and `await`** under one idea: **a task is a closure with an owned `Vm` slice; every wait parks the task closure on a wait queue until its target wakes it.** No colored `async`/`await` syntax, no new value tags, no garbage collector.
 
 ### 14.1 Shapes of One Task Core
 
@@ -1001,7 +1001,7 @@ Every awaitable value is an ordinary closure handle: `type(x) == "function"`, `F
 | Channels/select | unbounded FIFO channels, `select` up to 64 targets, timer thread `sleep` | bounded channels, `close(ch)`, channel send blocking, richer select tags |
 | I/O | non-blocking fds + Linux `epoll` poller (blocking `poll()` fallback) with stackful park/wake for `read`/`write`/`io.read_line`/`read_all`; `pipe()` non-blocking OS pipe pair; task Fd-table snapshot with `dup()`; std fds remain blocking; sockets only via `ffi` | `kqueue`/`poll_oneoff` native backends, socket/`net` file layer, non-blocking `open`, per-task namespace integration |
 | Failures | native/threaded setjmp -> `nil` + `err()`; Wasm fail-fast; no defer on failure unwind | defer-on-failure, structured task error propagation, Wasm error capture |
-| Namespaces | per-actor fd table; no per-task namespace yet | per-task Plan 9 `bind`/`mount` namespace trees (host backends via `col.h`) |
+| Namespaces | per-actor fd table; no per-task namespace yet | per-task Plan 9 `bind`/`mount` namespace trees (host backends via `cosl.h`) |
 
 **Performance snapshot** (local build): `spawn` + `await`, 100k fixed thunks ≈ **0.39 s (~3.9 µs/task)** under the worker handoff (sequential awaits often race worker claim; inline fast path + std-only Fd-snapshot skip keep it cheap); 50k capturing closures ≈0.21 s. **True parallelism**: 4 spawned tasks each running a 20M tail-recursive JIT loop finish in **~0.02 s** versus ~0.06 s for the same work split sequentially (~3× speedup). Idempotent `await(promise)` ×1M is **~30 ns** in JIT (~150 ns `--no-jit`). 20M loop iterations inside one task: **0.06 s total** (task + direct) vs 3.52 s `--no-jit` (58×, fused loops). Channel throughput: 50k values producer task → `recv` ≈ **0.08 s (~1.6 µs/message)**. Async pipe ping-pong (two pipes, task ↔ main via `EAGAIN` park + epoll wake) 10k round-trips ≈ **0.19 s (~19 µs/round-trip** including 2 pipe writes, 2 reads, 2 context switches and 2 epoll wakeups). Completed `Actor` shells + result slabs retain ~360 B/task until teardown (100k ≈36 MB RSS); `TaskLive` C stacks/contexts are pooled and reused (512 KiB virtual per live slot, low RSS).
 
@@ -1030,16 +1030,16 @@ print reduce((= (acc t) acc + await(t)) 0 workers)  ; parallel JIT loops
 
 ## 15. Tooling: `--check` and the Language Server
 
-In most languages a language server is a second compiler front end that drifts from the real one. In COL the reader, the macro expander and the scope resolver are part of the runtime, so **the language is its own language server**: the tooling asks COL itself, through one primitive, and the server is an ordinary COL program.
+In most languages a language server is a second compiler front end that drifts from the real one. In COSL the reader, the macro expander and the scope resolver are part of the runtime, so **the language is its own language server**: the tooling asks COSL itself, through one primitive, and the server is an ordinary COSL program.
 
-### 15.1 `col --check file.col`
+### 15.1 `cosl --check file.cosl`
 
 Reads, macro-expands and compiles a file **without running any of it**, and prints every problem as `file:line:col: message` (exit status 1 if there are any):
 
 ```
-tests/check_bad.col:3:13: unexpected ')'
-tests/check_bad.col:5:1: 'h' is already defined
-tests/check_bad.col:2:15: undefined name 'y'
+tests/check_bad.cosl:3:13: unexpected ')'
+tests/check_bad.cosl:5:1: 'h' is already defined
+tests/check_bad.cosl:2:15: undefined name 'y'
 ```
 
 - **Nothing runs.** Functions compile; `x = expr` compiles `expr` and binds `x` to that unrun closure; imports are checked recursively. Macro expansion does run, because expanding *is* the meaning of a macro use. A consequence: a macro that only exists after running code (`m = make_macro()`) is unknown to the checker.
@@ -1067,21 +1067,21 @@ The one primitive the tooling needs. It checks `text` as if it were the file at 
 
 It runs the check in a **forked child process**, which starts from exactly the prelude's definitions. So nothing the checked file defines reaches the caller, nothing it allocates outlives the call (compiling never frees `Fn` ids or perm space), and a checker crash on half-typed code comes back as one diagnostic instead of killing the editor's server.
 
-### 15.4 The server: `tools/lsp.col`
+### 15.4 The server: `tools/lsp.cosl`
 
 ```bash
-./col tools/lsp.col     # LSP over stdin/stdout
+./cosl tools/lsp.cosl     # LSP over stdin/stdout
 make test-lsp           # end-to-end protocol test (python3)
 ```
 
-Written in COL (~250 lines plus `tools/json.col`): `Content-Length` framing, JSON in and out, and translation between `analyze`'s byte offsets and LSP positions (UTF-8 when the client offers it, UTF-16 otherwise). It supports full-document sync, diagnostics, document symbols, and **hover that shows the desugared form** — hover `x == 0` and see `(== x 0)`, hover a `+` and see the whole `(+ (sq 3) w)` — a way to learn the reader laws while editing.
+Written in COSL (~250 lines plus `tools/json.cosl`): `Content-Length` framing, JSON in and out, and translation between `analyze`'s byte offsets and LSP positions (UTF-8 when the client offers it, UTF-16 otherwise). It supports full-document sync, diagnostics, document symbols, and **hover that shows the desugared form** — hover `x == 0` and see `(== x 0)`, hover a `+` and see the whole `(+ (sq 3) w)` — a way to learn the reader laws while editing.
 
-Point your editor at it as a stdio language server for `*.col` files, e.g. Neovim:
+Point your editor at it as a stdio language server for `*.cosl` files, e.g. Neovim:
 
 ```lua
-vim.lsp.start({ name = "col", cmd = { "/path/to/col", "/path/to/tools/lsp.col" } })
+vim.lsp.start({ name = "cosl", cmd = { "/path/to/cosl", "/path/to/tools/lsp.cosl" } })
 ```
 
-Known limit: in JSON input, `\uXXXX` escapes outside ASCII decode as `?` (COL can't yet build a string from byte values). Editors send non-ASCII text as raw UTF-8, which works.
+Known limit: in JSON input, `\uXXXX` escapes outside ASCII decode as `?` (COSL can't yet build a string from byte values). Editors send non-ASCII text as raw UTF-8, which works.
 
 Next stages: go-to-definition, find references and rename (the lowerer already classifies every name; it needs to report the cell each name came from), then completion, then a live mode that evaluates forms in a running image.

@@ -1,6 +1,6 @@
-; json.col — JSON for COL tools (the language server)
+; json.cosl — JSON for COSL tools (the language server)
 ;
-; JSON value      COL value
+; JSON value      COSL value
 ;   object        (obj ("key" value) ...)   look up with jget(o "key")
 ;   array         [ ... ]
 ;   string        string

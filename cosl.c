@@ -1,9 +1,9 @@
-/* col.c: COL (Cedric's Own Lisp) — Homoiconic Single-IR SBBV + BBVBT Fusion JIT
+/* cosl.c: COSL (Cedric's Own Sugared Lisp) — Homoiconic Single-IR SBBV + BBVBT Fusion JIT
  *         on Dual GC-Free Stacks (`a` scratch, `b` results).
  *
  *   lua mkstencils.lua
- *   clang -std=gnu11 -O2 -Wall -Wextra -Werror -o col col.c
- *   ./col [--stats] [--loops] [--no-loops] [--threaded] [--no-jit] [--hot N] program.col
+ *   clang -std=gnu11 -O2 -Wall -Wextra -Werror -o cosl cosl.c
+ *   ./cosl [--stats] [--loops] [--no-loops] [--threaded] [--no-jit] [--hot N] program.cosl
  */
 #define _GNU_SOURCE
 #include <ctype.h>
@@ -20,7 +20,7 @@
 #include <fcntl.h>
 #include <dirent.h>
 #include <sys/stat.h>
-#include "col.h"
+#include "cosl.h"
 /* Two concurrency builds. Native: actors on their own pthreads, tasks on a pool of stackful
  * (ucontext) worker threads. Wasm: one thread; tasks run inline when awaited. */
 #ifndef __wasm__
@@ -200,7 +200,7 @@ typedef struct Fn {
   int16_t ncuts, cap_cuts;
   uint8_t is_opaque, can_alloc, needs_swap, is_ns, is_macro;
   FfiSig *ffi;
-  ColHostFn host_cb;   /* non-NULL: C host function (col_register); body is `%host-call` */
+  CoslHostFn host_cb;   /* non-NULL: C host function (cosl_register); body is `%host-call` */
   void *host_ud;
 } Fn;
 
@@ -270,7 +270,7 @@ static CL_TLS ThreadStats g_ts;
 #ifndef __wasm__
 /* Where a failing task body or actor turn unwinds to. It lives on that task's own C stack
  * and is swapped in and out with the task (task_worker_run), so a parked task never unwinds
- * into whatever ran on this worker after it. Being innermost, it wins over the col.h catch. */
+ * into whatever ran on this worker after it. Being innermost, it wins over the cosl.h catch. */
 typedef struct TaskCatch {
   jmp_buf jb;
   char err[1024];                     /* "file:line: message" + traceback */
@@ -288,16 +288,16 @@ static uint16_t g_actor_send_fid, g_become_tag_fid;
 static Fn *g_actor_send_fn, *g_become_tag_fn;
 static ClMu g_sym_mu = CL_MU_INIT, g_actor_mu = CL_MU_INIT, g_compile_mu = CL_MU_INIT;
 
-/* ---------------- Embedding state (col.h) ---------------- */
-struct Col {
-  ColConfig cfg;
+/* ---------------- Embedding state (cosl.h) ---------------- */
+struct Cosl {
+  CoslConfig cfg;
   int open, has_err;
   char err[1024];
   void *arena_map; size_t arena_map_len;   /* main arena (mmap) */
   V *stack_map, *defers_map;               /* reserve_mem() blocks */
 };
-static struct Col g_col;
-static CL_TLS V *g_host_fp;   /* caller frame while a ColHostFn runs (re-entrant col_call) */
+static struct Cosl g_cosl;
+static CL_TLS V *g_host_fp;   /* caller frame while a CoslHostFn runs (re-entrant cosl_call) */
 static CL_TLS int g_host_room;
 #ifndef __wasm__
 static CL_TLS jmp_buf g_err_jmp;
@@ -508,10 +508,10 @@ static SLOW void fail_at(const char *file, int line, V *fp, const char *fmt, ...
     longjmp(tc->jb, 1);
   }
   if (g_err_active) {
-    size_t eo = (size_t)snprintf(g_col.err, sizeof g_col.err, "%s\n", msg);
-    if (eo >= sizeof g_col.err) eo = sizeof g_col.err - 1;
-    fail_trace(g_col.err, sizeof g_col.err, &eo, fp);
-    g_col.has_err = 1;
+    size_t eo = (size_t)snprintf(g_cosl.err, sizeof g_cosl.err, "%s\n", msg);
+    if (eo >= sizeof g_cosl.err) eo = sizeof g_cosl.err - 1;
+    fail_trace(g_cosl.err, sizeof g_cosl.err, &eo, fp);
+    g_cosl.has_err = 1;
     longjmp(g_err_jmp, 1);
   }
 #endif
@@ -3703,7 +3703,7 @@ static V rt_host_call(Fn *hf, V xs, V *fp, int room) {
   }
   V *ofp = g_host_fp; int oroom = g_host_room;
   g_host_fp = fp; g_host_room = room;
-  V rv = hf->host_cb(&g_col, hf->host_ud, n, av);
+  V rv = hf->host_cb(&g_cosl, hf->host_ud, n, av);
   g_host_fp = ofp; g_host_room = oroom;
   return rv;
 }
@@ -5256,7 +5256,7 @@ static int first_time_loaded(const char *path) {
 
 static void load_source(const char *text, size_t n, int prel);
 static void import_file(V e) {
-  if (list_len(e) != 2 || !IS(SECOND(e), STR)) FAIL("usage: import \"file.col\"");
+  if (list_len(e) != 2 || !IS(SECOND(e), STR)) FAIL("usage: import \"file.cosl\"");
   const char *rel = TEXT(SECOND(e)), *slash = g_vm.file ? strrchr(g_vm.file, '/') : 0;
   char path[4096];
   if (rel[0] != '/' && slash) snprintf(path, sizeof path, "%.*s/%s", (int)(slash - g_vm.file), g_vm.file, rel);
@@ -5311,7 +5311,7 @@ static void load_source(const char *text, size_t n, int prel) {
 /* ------------------------------------------------------------- Static check (`--check`, language server)
  * Reads, macro-expands and compiles a file without running any of it: `x = expr` compiles `expr`
  * and binds `x` to that unrun closure. Reader errors resync at the next line starting in column 0.
- * The result is COL data: (diagnostics symbols hover) with
+ * The result is COSL data: (diagnostics symbols hover) with
  *   diagnostic = (start end line "message" "file")  byte range in the checked file; 0 0 elsewhere
  *   symbol     = ("name" start end kind)            top-level bindings; kind is function/variable
  *   hover      = the desugared S-expression at byte offset `at` as a string, or nil;
@@ -5380,7 +5380,7 @@ static void check_stmt_body(void *p) {
     V f = make_closed_fn(nm, ps, bd);
     g_vm.line = ln; define_global(nm, f, FN_OF(f)->is_macro, 0);
   } else if (h == s_import) {
-    if (list_len(e) != 2 || !IS(SECOND(e), STR)) FAIL("usage: import \"file.col\"");
+    if (list_len(e) != 2 || !IS(SECOND(e), STR)) FAIL("usage: import \"file.cosl\"");
     const char *rel = TEXT(SECOND(e)), *slash = strrchr(g_vm.file, '/');
     char path[4096];
     if (rel[0] != '/' && slash) snprintf(path, sizeof path, "%.*s/%s", (int)(slash - g_vm.file), g_vm.file, rel);
@@ -5678,7 +5678,7 @@ static const char g_prelude[] =
 "  }\n"
 "}\n"
 "= promise () { actor((= (v) v)) }\n"
-"; --- I/O helpers, demoted pure-COL functions & namespace tables ---\n"
+"; --- I/O helpers, demoted pure-COSL functions & namespace tables ---\n"
 "= %bytes_loop (s i n acc) {\n"
 "  if i > n { acc } { %bytes_loop s i + 1 n grow(acc s[i]) }\n"
 "}\n"
@@ -5830,7 +5830,7 @@ static const char g_prelude[] =
 static void on_stack_overflow(int sig) { (void)sig; if (g_has_jmpbuf) siglongjmp(g_overflowed, 1); _exit(139); }
 #endif
 
-/* ------------------------------------------------------------- Embedding Runtime (col.h) */
+/* ------------------------------------------------------------- Embedding Runtime (cosl.h) */
 static void run_pending_defers_safe(void) {
   if (g_cur_actor_slot >= 0 || g_cur_actor_id != 0 || !g_vm.ndefers || !g_vm.defers) return;
   const size_t each = (size_t)1 << 22;
@@ -5844,7 +5844,7 @@ static void run_pending_defers_safe(void) {
   g_vm.stack = ss; g_vm.stack_a = sa; g_vm.top_b = tb;
 }
 
-/* Reset every process-global runtime table so a fresh col_open() can re-boot. */
+/* Reset every process-global runtime table so a fresh cosl_open() can re-boot. */
 static void reset_global_runtime(void) {
   memset(&g_vm, 0, sizeof g_vm);
   memset(&g_boot_vm, 0, sizeof g_boot_vm);
@@ -5894,9 +5894,9 @@ typedef struct {
   size_t sh_perm_sz, act_perm_sz, redzone, ab_sz, sp_sz;
   size_t sl_perm, sl_st, sl_ab, sl_total;
   size_t stk_sz, def_sz, total;
-} ColLayout;
+} CoslLayout;
 
-static void col_layout(size_t arena_bytes, ColLayout *L) {
+static void cosl_layout(size_t arena_bytes, CoslLayout *L) {
 #ifdef __wasm__
   (void)arena_bytes;
   L->sh_perm_sz = (size_t)20 << 20; L->act_perm_sz = (size_t)2 << 20; L->redzone = 0;
@@ -5939,18 +5939,18 @@ static void col_layout(size_t arena_bytes, ColLayout *L) {
 
 static size_t g_boot_stk_sz, g_boot_def_sz;
 
-static int col_boot(const ColConfig *cfg) {
-  ColLayout L;
-  col_layout(cfg ? cfg->arena_bytes : 0, &L);
+static int cosl_boot(const CoslConfig *cfg) {
+  CoslLayout L;
+  cosl_layout(cfg ? cfg->arena_bytes : 0, &L);
   g_vm.use_jit = 1; g_vm.threaded = !CL_HAS_NATIVE_JIT;
   g_vm.fuse_loops = 1; g_vm.hot_threshold = 300;
   if (cfg) {
     unsigned fl = cfg->flags;
-    if (fl & COL_CFG_NO_JIT)      g_vm.use_jit = 0;
-    if (fl & COL_CFG_NO_FUSE)     g_vm.fuse_loops = 0;
-    if (fl & COL_CFG_SHOW_LOOPS)  g_vm.show_loops = 1;
-    if (fl & COL_CFG_THREADED)    g_vm.threaded = 1;
-    if (fl & COL_CFG_NO_THREADED) g_vm.threaded = 0;
+    if (fl & COSL_CFG_NO_JIT)      g_vm.use_jit = 0;
+    if (fl & COSL_CFG_NO_FUSE)     g_vm.fuse_loops = 0;
+    if (fl & COSL_CFG_SHOW_LOOPS)  g_vm.show_loops = 1;
+    if (fl & COSL_CFG_THREADED)    g_vm.threaded = 1;
+    if (fl & COSL_CFG_NO_THREADED) g_vm.threaded = 0;
     if (cfg->hot_threshold > 0)   g_vm.hot_threshold = cfg->hot_threshold;
   }
   g_vm.nregs = g_vm.threaded ? CL_TH_NREGS : CL_NREGS;
@@ -5960,15 +5960,15 @@ static int col_boot(const ColConfig *cfg) {
 #else
   char *ar = mmap(0, L.total, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
   if (ar == MAP_FAILED) {
-    snprintf(g_col.err, sizeof g_col.err, "%s: mmap: %s\n", "col", strerror(errno));
-    g_col.has_err = 1;
+    snprintf(g_cosl.err, sizeof g_cosl.err, "%s: mmap: %s\n", "cosl", strerror(errno));
+    g_cosl.has_err = 1;
     return -1;
   }
   mprotect(ar + L.sh_perm_sz - L.redzone, L.redzone, PROT_NONE);
   mprotect(ar + L.sh_perm_sz + L.ab_sz - L.redzone, L.redzone, PROT_NONE);
   mprotect(ar + L.sh_perm_sz + 2 * L.ab_sz - L.redzone, L.redzone, PROT_NONE);
   mprotect(ar + L.total - L.redzone, L.redzone, PROT_NONE);
-  g_col.arena_map = ar; g_col.arena_map_len = L.total;
+  g_cosl.arena_map = ar; g_cosl.arena_map_len = L.total;
   g_arena = g_vm.arena = (V *)(uintptr_t)ar;
   stack_t alt = { .ss_sp = malloc(65536), .ss_size = 65536 };
   sigaltstack(&alt, 0);
@@ -5998,7 +5998,7 @@ static int col_boot(const ColConfig *cfg) {
   g_boot_stk_sz = L.stk_sz; g_boot_def_sz = L.def_sz;
   g_vm.stack = reserve_mem(L.stk_sz);
   g_vm.defers = reserve_mem(L.def_sz);
-  g_col.stack_map = g_vm.stack; g_col.defers_map = g_vm.defers;
+  g_cosl.stack_map = g_vm.stack; g_cosl.defers_map = g_vm.defers;
   cv_init(&g_slot_cv);
 
   struct { V *v; const char *s; } kws[] = {
@@ -6109,7 +6109,7 @@ static int col_boot(const ColConfig *cfg) {
   return 0;
 }
 
-static SOME_BUILDS void col_recover(void) {
+static SOME_BUILDS void cosl_recover(void) {
   g_vm.busy = 0;
   g_vm.fp = 0;
   if (g_vm.stack_a && g_vm.stack_b) {
@@ -6122,7 +6122,7 @@ static SOME_BUILDS void col_recover(void) {
   g_host_fp = 0; g_host_room = 0;
 }
 
-static void col_teardown(void) {
+static void cosl_teardown(void) {
   if (g_vm.stack_a && g_vm.stack_b) g_vm.busy = 0;
   if (g_vm.ndefers && g_vm.spare_a) run_pending_defers_safe();
   task_workers_stop();
@@ -6152,13 +6152,13 @@ static void col_teardown(void) {
     if (g_actor_slots[i].vm_defers) munmap(g_actor_slots[i].vm_defers, ((size_t)64 << 10) + 65536);
     g_actor_slots[i].vm_stack = g_actor_slots[i].vm_defers = 0;
   }
-  if (g_col.stack_map)  munmap(g_col.stack_map, g_boot_stk_sz + 65536);
-  if (g_col.defers_map) munmap(g_col.defers_map, g_boot_def_sz + 65536);
-  if (g_col.arena_map)  munmap(g_col.arena_map, g_col.arena_map_len);
+  if (g_cosl.stack_map)  munmap(g_cosl.stack_map, g_boot_stk_sz + 65536);
+  if (g_cosl.defers_map) munmap(g_cosl.defers_map, g_boot_def_sz + 65536);
+  if (g_cosl.arena_map)  munmap(g_cosl.arena_map, g_cosl.arena_map_len);
 #endif
-  g_col.stack_map = g_col.defers_map = 0;
-  g_col.arena_map = 0; g_col.arena_map_len = 0;
-  g_col.open = 0;
+  g_cosl.stack_map = g_cosl.defers_map = 0;
+  g_cosl.arena_map = 0; g_cosl.arena_map_len = 0;
+  g_cosl.open = 0;
   memset(&g_vm, 0, sizeof g_vm);
   memset(&g_boot_vm, 0, sizeof g_boot_vm);
   g_arena = g_shared_perm_limit = g_actor_perm = g_actor_perm_hi = 0;
@@ -6191,8 +6191,8 @@ static V root_perm(V v) {
   return v;
 }
 
-static V col_do_call(V fn, int argc, const V *argv) {
-  if (argc < 0 || argc > 256) FAIL("col_call: too many arguments (max 256)");
+static V cosl_do_call(V fn, int argc, const V *argv) {
+  if (argc < 0 || argc > 256) FAIL("cosl_call: too many arguments (max 256)");
   V ca[256];
   for (int i = 0; i < argc; i++) ca[i] = argv ? argv[i] : NIL;
   V *sa = g_vm.a, *sb = g_vm.b, *stb = g_vm.top_b, *sob = g_vm.out_b, *sfp = g_vm.fp;
@@ -6211,7 +6211,7 @@ static V col_do_call(V fn, int argc, const V *argv) {
   return root;
 }
 
-static V col_make_host_fn(V nm, ColHostFn cb, void *ud) {
+static V cosl_make_host_fn(V nm, CoslHostFn cb, void *ud) {
   mu_lock(&g_compile_mu);
   uint16_t next_id = atomic_load_explicit(&g_nfns, memory_order_relaxed) + 1;
   if (next_id >= MAX_FNS) { mu_unlock(&g_compile_mu); FAIL("too many functions"); }
@@ -6239,72 +6239,72 @@ static V col_make_host_fn(V nm, ColHostFn cb, void *ud) {
 }
 
 #ifndef __wasm__
-#define COL_API_ENTER(col, on_err) do { \
+#define COSL_API_ENTER(vm, on_err) do { \
   if (g_cur_actor_slot >= 0) { \
-    snprintf(g_col.err, sizeof g_col.err, "col API cannot be called from an actor thread\n"); \
-    g_col.has_err = 1; return (on_err); \
+    snprintf(g_cosl.err, sizeof g_cosl.err, "cosl API cannot be called from an actor thread\n"); \
+    g_cosl.has_err = 1; return (on_err); \
   } \
-  (col)->err[0] = 0; (col)->has_err = 0; \
+  (vm)->err[0] = 0; (vm)->has_err = 0; \
   if (g_api_depth++ == 0) { \
     g_err_active = 1; \
     if (sigsetjmp(g_overflowed, 1)) { \
       g_api_depth = 0; g_err_active = 0; \
-      snprintf(g_col.err, sizeof g_col.err, "out of stack (endless recursion, or too much data)\n"); \
-      g_col.has_err = 1; col_recover(); return (on_err); \
+      snprintf(g_cosl.err, sizeof g_cosl.err, "out of stack (endless recursion, or too much data)\n"); \
+      g_cosl.has_err = 1; cosl_recover(); return (on_err); \
     } \
     if (setjmp(g_err_jmp)) { \
       g_api_depth = 0; g_err_active = 0; \
-      col_recover(); return (on_err); \
+      cosl_recover(); return (on_err); \
     } \
   } \
 } while (0)
-#define COL_API_LEAVE() do { if (--g_api_depth <= 0) { g_api_depth = 0; g_err_active = 0; } } while (0)
+#define COSL_API_LEAVE() do { if (--g_api_depth <= 0) { g_api_depth = 0; g_err_active = 0; } } while (0)
 #else
-#define COL_API_ENTER(col, on_err) do { \
+#define COSL_API_ENTER(vm, on_err) do { \
   if (g_cur_actor_slot >= 0) { \
-    snprintf(g_col.err, sizeof g_col.err, "col API cannot be called from an actor thread\n"); \
-    g_col.has_err = 1; return (on_err); \
+    snprintf(g_cosl.err, sizeof g_cosl.err, "cosl API cannot be called from an actor thread\n"); \
+    g_cosl.has_err = 1; return (on_err); \
   } \
-  (col)->err[0] = 0; (col)->has_err = 0; \
+  (vm)->err[0] = 0; (vm)->has_err = 0; \
   g_api_depth++; \
 } while (0)
-#define COL_API_LEAVE() do { if (--g_api_depth <= 0) g_api_depth = 0; } while (0)
+#define COSL_API_LEAVE() do { if (--g_api_depth <= 0) g_api_depth = 0; } while (0)
 #endif
 
-Col *col_open(const ColConfig *cfg) {
-  if (g_col.open) {
-    snprintf(g_col.err, sizeof g_col.err, "COL runtime is already open (one VM per process)\n");
-    g_col.has_err = 1;
+Cosl *cosl_open(const CoslConfig *cfg) {
+  if (g_cosl.open) {
+    snprintf(g_cosl.err, sizeof g_cosl.err, "COSL runtime is already open (one VM per process)\n");
+    g_cosl.has_err = 1;
     return 0;
   }
-  memset(&g_col, 0, sizeof g_col);
-  if (cfg) g_col.cfg = *cfg;
+  memset(&g_cosl, 0, sizeof g_cosl);
+  if (cfg) g_cosl.cfg = *cfg;
   reset_global_runtime();
 #ifndef __wasm__
   g_err_active = 1;
   if (sigsetjmp(g_overflowed, 1)) {
     g_err_active = 0;
-    snprintf(g_col.err, sizeof g_col.err, "out of stack while booting\n");
-    g_col.has_err = 1;
-    col_teardown();
+    snprintf(g_cosl.err, sizeof g_cosl.err, "out of stack while booting\n");
+    g_cosl.has_err = 1;
+    cosl_teardown();
     return 0;
   }
   if (setjmp(g_err_jmp)) {
     g_err_active = 0;
-    col_teardown();
+    cosl_teardown();
     return 0;
   }
 #endif
-  int rc = col_boot(&g_col.cfg);
+  int rc = cosl_boot(&g_cosl.cfg);
 #ifndef __wasm__
   g_err_active = 0;
 #endif
-  if (rc != 0) { col_teardown(); return 0; }
-  g_col.open = 1;
-  return &g_col;
+  if (rc != 0) { cosl_teardown(); return 0; }
+  g_cosl.open = 1;
+  return &g_cosl;
 }
 
-void col_close(Col *vm) {
+void cosl_close(Cosl *vm) {
   if (!vm || !vm->open) return;
 #ifndef __wasm__
   g_api_depth = 1; g_err_active = 1;
@@ -6312,21 +6312,21 @@ void col_close(Col *vm) {
   else if (setjmp(g_err_jmp)) { }
   g_err_active = 0; g_api_depth = 0;
 #endif
-  col_teardown();
+  cosl_teardown();
 }
 
-const char *col_error(Col *vm) {
+const char *cosl_error(Cosl *vm) {
   return (vm && vm->err[0]) ? vm->err : "";
 }
 
-int col_eval(Col *vm, const char *src, size_t len, const char *name) {
+int cosl_eval(Cosl *vm, const char *src, size_t len, const char *name) {
   if (g_host_fp) {
-    snprintf(g_col.err, sizeof g_col.err, "col_eval cannot be called re-entrantly from a host function\n");
-    g_col.has_err = 1;
+    snprintf(g_cosl.err, sizeof g_cosl.err, "cosl_eval cannot be called re-entrantly from a host function\n");
+    g_cosl.has_err = 1;
     return -1;
   }
   if (!vm || !vm->open || !src) return -1;
-  COL_API_ENTER(vm, -1);
+  COSL_API_ENTER(vm, -1);
   if (len == 0) len = strlen(src);
   const char *of = g_vm.file; int ol = g_vm.line;
   g_vm.file = S_SYM(sym(name ? name : "<embed>"))->text;
@@ -6335,26 +6335,26 @@ int col_eval(Col *vm, const char *src, size_t len, const char *name) {
   task_drain();
   while (g_vm.ndefers) run_closure(g_vm.defers[--g_vm.ndefers], EMPTY, 0);
   g_vm.file = of; g_vm.line = ol;
-  COL_API_LEAVE();
+  COSL_API_LEAVE();
   return 0;
 }
 
-int col_eval_file(Col *vm, const char *path) {
+int cosl_eval_file(Cosl *vm, const char *path) {
   if (g_host_fp) {
-    snprintf(g_col.err, sizeof g_col.err, "col_eval_file cannot be called re-entrantly from a host function\n");
-    g_col.has_err = 1;
+    snprintf(g_cosl.err, sizeof g_cosl.err, "cosl_eval_file cannot be called re-entrantly from a host function\n");
+    g_cosl.has_err = 1;
     return -1;
   }
   if (!vm || !vm->open || !path) return -1;
-  COL_API_ENTER(vm, -1);
+  COSL_API_ENTER(vm, -1);
   size_t n = 0; char *text = slurp_file(path, &n);
   if (!text) {
     snprintf(vm->err, sizeof vm->err, "can't open %s: %s\n", path, strerror(errno));
     vm->has_err = 1;
-    COL_API_LEAVE();
+    COSL_API_LEAVE();
     return -1;
   }
-  if (!first_time_loaded(path)) { free(text); COL_API_LEAVE(); return 0; }
+  if (!first_time_loaded(path)) { free(text); COSL_API_LEAVE(); return 0; }
   const char *of = g_vm.file; int ol = g_vm.line;
   g_vm.file = S_SYM(sym(path))->text;
   g_vm.line = 0;
@@ -6363,77 +6363,77 @@ int col_eval_file(Col *vm, const char *path) {
   task_drain();
   while (g_vm.ndefers) run_closure(g_vm.defers[--g_vm.ndefers], EMPTY, 0);
   g_vm.file = of; g_vm.line = ol;
-  COL_API_LEAVE();
+  COSL_API_LEAVE();
   return 0;
 }
 
-ColVal col_global(Col *vm, const char *name) {
-  if (!vm || !vm->open || !name) return COL_NIL;
-  COL_API_ENTER(vm, COL_NIL);
+CoslVal cosl_global(Cosl *vm, const char *name) {
+  if (!vm || !vm->open || !name) return COSL_NIL;
+  COSL_API_ENTER(vm, COSL_NIL);
   V s = sym(name);
   Cell *c = S_SYM(s)->cell;
   V r;
   if (c && c->value) r = root_perm(c->value);
   else if (S_SYM(s)->prim >= 0) r = root_perm(prim_wrapper(S_SYM(s)->prim));
   else r = NIL;
-  COL_API_LEAVE();
+  COSL_API_LEAVE();
   return r;
 }
 
-int col_define(Col *vm, const char *name, ColVal val) {
+int cosl_define(Cosl *vm, const char *name, CoslVal val) {
   if (g_host_fp) {
-    snprintf(g_col.err, sizeof g_col.err, "col_define cannot be called re-entrantly from a host function\n");
-    g_col.has_err = 1;
+    snprintf(g_cosl.err, sizeof g_cosl.err, "cosl_define cannot be called re-entrantly from a host function\n");
+    g_cosl.has_err = 1;
     return -1;
   }
   if (!vm || !vm->open || !name) return -1;
-  COL_API_ENTER(vm, -1);
+  COSL_API_ENTER(vm, -1);
   V v = root_perm(val);
   define_global(sym(name), v, 0, 0);
-  COL_API_LEAVE();
+  COSL_API_LEAVE();
   return 0;
 }
 
-int col_register(Col *vm, const char *name, ColHostFn fn, void *ud) {
+int cosl_register(Cosl *vm, const char *name, CoslHostFn fn, void *ud) {
   if (g_host_fp) {
-    snprintf(g_col.err, sizeof g_col.err, "col_register cannot be called re-entrantly from a host function\n");
-    g_col.has_err = 1;
+    snprintf(g_cosl.err, sizeof g_cosl.err, "cosl_register cannot be called re-entrantly from a host function\n");
+    g_cosl.has_err = 1;
     return -1;
   }
   if (!vm || !vm->open || !name || !fn) return -1;
-  COL_API_ENTER(vm, -1);
+  COSL_API_ENTER(vm, -1);
   V nm = sym(name);
-  V hf = col_make_host_fn(nm, fn, ud);
+  V hf = cosl_make_host_fn(nm, fn, ud);
   define_global(nm, hf, 0, 0);
-  COL_API_LEAVE();
+  COSL_API_LEAVE();
   return 0;
 }
 
-ColVal col_call(Col *vm, ColVal fn, int argc, const ColVal *argv) {
-  if (!vm || !vm->open) return COL_NIL;
-  COL_API_ENTER(vm, COL_NIL);
-  V r = col_do_call(fn, argc, argv);
-  COL_API_LEAVE();
+CoslVal cosl_call(Cosl *vm, CoslVal fn, int argc, const CoslVal *argv) {
+  if (!vm || !vm->open) return COSL_NIL;
+  COSL_API_ENTER(vm, COSL_NIL);
+  V r = cosl_do_call(fn, argc, argv);
+  COSL_API_LEAVE();
   return r;
 }
 
-ColVal col_int(int64_t n) { return INT(n); }
-ColVal col_bool(int b) { return b ? TRUE : FALSE; }
-ColVal col_float(double d) { return perm_flt(d); }
-ColVal col_str(const char *s) { return s ? perm_str(s, strlen(s)) : NIL; }
-int col_is_nil(ColVal v) { return v == NIL; }
-int col_is_int(ColVal v) { return IS_INT(v); }
-int64_t col_to_int(ColVal v, int *ok) {
+CoslVal cosl_int(int64_t n) { return INT(n); }
+CoslVal cosl_bool(int b) { return b ? TRUE : FALSE; }
+CoslVal cosl_float(double d) { return perm_flt(d); }
+CoslVal cosl_str(const char *s) { return s ? perm_str(s, strlen(s)) : NIL; }
+int cosl_is_nil(CoslVal v) { return v == NIL; }
+int cosl_is_int(CoslVal v) { return IS_INT(v); }
+int64_t cosl_to_int(CoslVal v, int *ok) {
   if (IS_INT(v)) { if (ok) *ok = 1; return NUM(v); }
   if (ok) *ok = 0;
   return 0;
 }
-const char *col_to_str(ColVal v, size_t *len) {
+const char *cosl_to_str(CoslVal v, size_t *len) {
   if (IS(v, STR)) { if (len) *len = LEN(v); return TEXT(v); }
   if (len) *len = 0;
   return 0;
 }
-void col_print(ColVal v) {
+void cosl_print(CoslVal v) {
   g_vm.blen = 0;
   show_val(v, 0);
   buf_put("\n", 1);
@@ -6447,25 +6447,25 @@ void col_print(ColVal v) {
   g_vm.blen = 0;
 }
 
-#ifndef COL_NO_MAIN
+#ifndef COSL_NO_MAIN
 int main(int argc, char **argv) {
   int show_stats = 0, check = 0;
   const char *program = 0;
-  ColConfig cfg; memset(&cfg, 0, sizeof cfg);
+  CoslConfig cfg; memset(&cfg, 0, sizeof cfg);
   for (int i = 1; i < argc; i++) {
     if (!strcmp(argv[i], "--stats"))         show_stats = 1;
     else if (!strcmp(argv[i], "--check"))    check = 1;
-    else if (!strcmp(argv[i], "--no-jit"))   cfg.flags |= COL_CFG_NO_JIT;
-    else if (!strcmp(argv[i], "--threaded")) cfg.flags |= COL_CFG_THREADED;
-    else if (!strcmp(argv[i], "--no-loops")) cfg.flags |= COL_CFG_NO_FUSE;
-    else if (!strcmp(argv[i], "--loops"))    cfg.flags |= COL_CFG_SHOW_LOOPS;
+    else if (!strcmp(argv[i], "--no-jit"))   cfg.flags |= COSL_CFG_NO_JIT;
+    else if (!strcmp(argv[i], "--threaded")) cfg.flags |= COSL_CFG_THREADED;
+    else if (!strcmp(argv[i], "--no-loops")) cfg.flags |= COSL_CFG_NO_FUSE;
+    else if (!strcmp(argv[i], "--loops"))    cfg.flags |= COSL_CFG_SHOW_LOOPS;
     else if (!strcmp(argv[i], "--hot") && i + 1 < argc) {
       cfg.hot_threshold = atoi(argv[++i]);
       if (cfg.hot_threshold < 1) cfg.hot_threshold = 1;
     } else program = argv[i];
   }
   if (!program) {
-    fprintf(stderr, "usage: %s [--check] [--stats] [--loops] [--no-loops] [--threaded] [--no-jit] [--hot N] program.col\n", argv[0]);
+    fprintf(stderr, "usage: %s [--check] [--stats] [--loops] [--no-loops] [--threaded] [--no-jit] [--hot N] program.cosl\n", argv[0]);
     return 1;
   }
   size_t n; char *text = slurp_file(program, &n);
@@ -6480,11 +6480,11 @@ int main(int argc, char **argv) {
   }
   g_has_jmpbuf = 1;
 #endif
-  if (col_boot(&cfg) != 0) {
-    fputs(g_col.err[0] ? g_col.err : "col: boot failed\n", stderr);
+  if (cosl_boot(&cfg) != 0) {
+    fputs(g_cosl.err[0] ? g_cosl.err : "cosl: boot failed\n", stderr);
     return 1;
   }
-  g_col.open = 1;
+  g_cosl.open = 1;
 
   g_vm.file = program;
 #ifdef __wasm__
@@ -6530,4 +6530,4 @@ int main(int argc, char **argv) {
   free(text);
   return 0;
 }
-#endif /* COL_NO_MAIN */
+#endif /* COSL_NO_MAIN */

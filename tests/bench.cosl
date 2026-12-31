@@ -1,4 +1,4 @@
-; COL BBVBT JIT Benchmark Suite
+; COSL BBVBT JIT Benchmark Suite
 ; Spaced = Lisp, Glued = Infix/Postfix (`o.x`, `f(a b)`, `v[i]`, `a+b`, `(a+b)*c`).
 
 ; 1. Pure integer tail-recursive loop (50M iterations)

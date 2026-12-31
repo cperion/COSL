@@ -1,7 +1,7 @@
 /* jit.h: Homoiconic Single-IR SBBV + Stitch/PE Fusion + Post-PE Regalloc
- *        + Direct 3-Category Copy-and-Patch x86-64 JIT for COL. */
-#ifndef COL_JIT_H
-#define COL_JIT_H
+ *        + Direct 3-Category Copy-and-Patch x86-64 JIT for COSL. */
+#ifndef COSL_JIT_H
+#define COSL_JIT_H
 
 #define MAX_VERSIONS         256
 #define MAX_PROMOTE_VERSIONS 4096
@@ -2030,7 +2030,7 @@ static int build_version(Version *v, int fusing, unsigned scc_id, Version *root_
 }
 
 /* ============================================================================
- * 3. Tarjan SCC Hot-Loop Detector & `--loops` COL Pretty-Printer
+ * 3. Tarjan SCC Hot-Loop Detector & `--loops` COSL Pretty-Printer
  * ============================================================================ */
 typedef struct {
   const Version *v;
@@ -3934,4 +3934,4 @@ static void jit_free_thread(void) {
   g_halt_stub = g_halt_stub_f = 0;
 }
 #endif
-#endif /* COL_JIT_H */
+#endif /* COSL_JIT_H */

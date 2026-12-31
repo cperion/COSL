@@ -1,4 +1,4 @@
-; Deliberate mistakes for `col --check` (expected output: check_bad.expected).
+; Deliberate mistakes for `cosl --check` (expected output: check_bad.expected).
 f (x) = { x + y }
 g (a) = { a ) }
 h (n) = { n * 2 }

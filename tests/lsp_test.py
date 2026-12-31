@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""End-to-end test of the COL language server (tools/lsp.col): `make test-lsp`."""
+"""End-to-end test of the COSL language server (tools/lsp.cosl): `make test-lsp`."""
 import json, subprocess, sys
 
 def frame(o):
@@ -12,9 +12,9 @@ def session(encodings, opens, requests):
             {"jsonrpc": "2.0", "method": "initialized", "params": {}}]
     for uri, text in opens:
         msgs.append({"jsonrpc": "2.0", "method": "textDocument/didOpen",
-                     "params": {"textDocument": {"uri": uri, "languageId": "col", "version": 1, "text": text}}})
+                     "params": {"textDocument": {"uri": uri, "languageId": "cosl", "version": 1, "text": text}}})
     msgs += requests + [{"jsonrpc": "2.0", "id": 99, "method": "shutdown"}, {"jsonrpc": "2.0", "method": "exit"}]
-    p = subprocess.run(["./col", "tools/lsp.col"], input=b"".join(frame(m) for m in msgs),
+    p = subprocess.run(["./cosl", "tools/lsp.cosl"], input=b"".join(frame(m) for m in msgs),
                        capture_output=True, timeout=120)
     assert p.returncode == 0, p.stderr.decode()
     out, res = p.stdout, []
@@ -28,7 +28,7 @@ def by_id(res, i): return next(r for r in res if r.get("id") == i)
 def diags(res): return [r["params"]["diagnostics"] for r in res if r.get("method") == "textDocument/publishDiagnostics"]
 def span(d): s, e = d["range"]["start"], d["range"]["end"]; return (s["line"], s["character"], e["character"], d["message"])
 
-uri = "file:///tmp/col%20lsp%20test.col"
+uri = "file:///tmp/cosl%20lsp%20test.cosl"
 bad = 'sq (n) = { n * n }\nv = sq(3) + w\nprint "héllo" nope\n'
 
 # 1. diagnostics, hover, symbols, unknown method, fixed document -> diagnostics cleared (UTF-8 positions)
@@ -53,8 +53,8 @@ assert by_id(res, 1)["result"]["capabilities"]["positionEncoding"] == "utf-16"
 assert span(diags(res)[0][1]) == (2, 14, 18, "undefined name 'nope'"), diags(res)[0]
 
 # 3. a real 1500-line file checks clean, and the server's own names don't leak into the check
-text = open("tests/test.col").read()
-res = session(["utf-8"], [("file://" + __import__("os").path.abspath("tests/test.col"), text)], [])
+text = open("tests/test.cosl").read()
+res = session(["utf-8"], [("file://" + __import__("os").path.abspath("tests/test.cosl"), text)], [])
 assert diags(res)[0] == [], diags(res)[0]
 
 print("LSP TEST PASSED")

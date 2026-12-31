@@ -1,6 +1,6 @@
-col
-col_poison
-col.wasm
+cosl
+cosl_poison
+cosl.wasm
 *.o
 *.so
 .pi/

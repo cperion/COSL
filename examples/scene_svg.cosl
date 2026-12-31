@@ -1,4 +1,4 @@
-; scene_svg.col — Staged Curry Builders, Composite Scene Graph & Multi-Block SVG/HTML DSL in COL
+; scene_svg.cosl — Staged Curry Builders, Composite Scene Graph & Multi-Block SVG/HTML DSL in COSL
 ;
 ; Showcases:
 ;   1. `{ ... }` structs & 2D affine matrix algebra (`Vec2`, `Mat2`, `BBox`)
@@ -205,7 +205,7 @@ activity report_page (title) {
 }
 
 build_report (scene box) = {
-  report_page "COL Scene Report" {
+  report_page "COSL Scene Report" {
     str(
       style_tag(str(
         rule("body" str(prop("background" "#0b132b") prop("color" "#e0e1dd")))

@@ -1,9 +1,9 @@
-; Comprehensive COL Test Suite
+; Comprehensive COSL Test Suite
 ; Two rules: a line is (...), and { ... } is (do ...); [...] is (vec ...).
 ; Verified bit-exact across --no-jit, --no-loops, default BBVBT JIT, --hot 2, and -DPOISON!
 
-import "helper_mod.col"
-import "helper_mod.col" ; idempotent second import
+import "helper_mod.cosl"
+import "helper_mod.cosl" ; idempotent second import
 
 check (label got expected) = {
   unless (got == expected) {
@@ -166,7 +166,7 @@ activity html_card (out title) {
   emit_h1 () = { io.write_to out "<h1>" title "</h1>" }
 }
 {
-  p = "/tmp/col_also_act.txt"
+  p = "/tmp/cosl_also_act.txt"
   wf = open(p "w")
   html_card wf "Goblin" {
     emit_css "h1" "green"
@@ -295,7 +295,7 @@ check "metatraced-vm" (vm_step bytecode 1 0 5000) 60000
 check "imported" (imported_triple imported_magic) 126
 
 ; 11. Unparenthesized `defer call args...` & `defer { ... }` LIFO ordering + File I/O
-tmp_path = "/tmp/col_test_io.txt"
+tmp_path = "/tmp/cosl_test_io.txt"
 test_io_and_defer () = {
   out = (open tmp_path "w")
   defer close out
@@ -598,7 +598,7 @@ check "first-class-types" [
 ]
 
 {
-  p = "/tmp/col_type_once.txt"
+  p = "/tmp/cosl_type_once.txt"
   wf = open(p "w")
   io.write_to wf "line1\nline2\n"
   close wf
@@ -628,11 +628,11 @@ describe_val (v) = {
 }
 
 check "typed-fns-and-choose" [
-  typed_add(19 23) typed_greet(nil) typed_greet("COL") typed_dot(p1 p2)
+  typed_add(19 23) typed_greet(nil) typed_greet("COSL") typed_dot(p1 p2)
   typed_manhattan(p1) typed_manhattan(p3d)
   describe_val(p1) describe_val(p3d) describe_val(6) describe_val("abcd") describe_val([1 2 3]) describe_val(nil)
 ] [
-  42 "guest" "hi COL" 110
+  42 "guest" "hi COSL" 110
   7 7
   7 7000 60 4 300 -1
 ]
@@ -805,7 +805,7 @@ extern nil  getenv (cstr) cstr
 
 check "ffi-is-fn" [type(sin) Fn(sin) map(sin list(0.0 0.0))] ["function" true list(0.0 0.0)]
 check "ffi-math" [pow(2.0 10.0) fma(3.0 4.0 5.0) abs(-42) abs(17)] [1024.0 17.0 42 17]
-check "ffi-cstr" [strlen("hello world") strncmp("abcdef" "abcxyz" 3) strncmp("abc" "abd" 3) < 0 getenv("__COL_NO_SUCH_VAR_12345__")] [11 0 true nil]
+check "ffi-cstr" [strlen("hello world") strncmp("abcdef" "abcxyz" 3) strncmp("abc" "abd" 3) < 0 getenv("__COSL_NO_SUCH_VAR_12345__")] [11 0 true nil]
 check "ffi-cstr-nonnull" Str(getenv("PATH")) true
 
 ; Opaque `ptr` + `void` return + `defer free(buf)`!
@@ -1106,7 +1106,7 @@ check "unified-seq-vec-and-list" [
   [9 true true false]
 ]
 
-; Glued `:` method-pipe chaining (`e:f(a b)` -> `(f e a b)` across all COL helpers, types, macros, & namespaces!)
+; Glued `:` method-pipe chaining (`e:f(a b)` -> `(f e a b)` across all COSL helpers, types, macros, & namespaces!)
 colon_tap (quote(val) quote(fn_expr)) = list(quote(%do) list(quote(=) quote(%t) val) list(fn_expr quote(%t)) quote(%t))
 colon_hot_pipe (i n acc) = {
   if i > n { acc } else {
@@ -1307,9 +1307,9 @@ str_hot_s = str_rep(200 "")
 check "str-index-hot-loop" [len(str_hot_s) str_scan(str_hot_s 1 len(str_hot_s) 0)] [800 400]
 
 ; 16. Unix / Plan 9 I/O layer: Fd table, byte streams, err(), /dev virtual files & prelude helpers
-io_p1 = "/tmp/col_test_io_layer.bin"
-io_p2 = "/tmp/col_test_io_layer2.txt"
-io_p3 = "/tmp/col_test_io_rw.bin"
+io_p1 = "/tmp/cosl_test_io_layer.bin"
+io_p2 = "/tmp/cosl_test_io_layer2.txt"
+io_p3 = "/tmp/cosl_test_io_rw.bin"
 io_f0 = open(io_p1 "w")
 check "io-open-w" [type(io_f0) io_f0 == nil err()] ["file" false ""]
 check "io-write-bytes" [write(io_f0 "hello\n") write(io_f0 u8_vec(65 0 66 67)) io.write_all(io_f0 "tail\n")] [6 4 5]
@@ -1324,18 +1324,18 @@ check "io-binary-bytes" [len(io_rest) io_rest[1] io_rest[2] io_rest[3] io_rest[4
 check "io-read-eof" [read(io_f1 4) err()] ["" ""]
 check "io-readline-eof" io.read_line(io_f1) nil
 (close io_f1)
-check "io-missing" [(open "/tmp/col_io_missing_987654" "r") == nil len(err()) > 0] [true true]
+check "io-missing" [(open "/tmp/cosl_io_missing_987654" "r") == nil len(err()) > 0] [true true]
 io_wf = io.write_file(io_p2 "one\ntwo\n")
 check "io-write-file" [io_wf io.read_file(io_p2)] [8 "one\ntwo\n"]
 check "io-append-file" [io.append_file(io_p2 "three\n") io.read_file(io_p2)] [6 "one\ntwo\nthree\n"]
 check "io-read-lines" io.read_lines(io_p2) (list "one" "two" "three")
 check "io-with-file" io.with_file(io_p2 "r" (= (h) { io.read_line(h) })) "one"
 io_sf = stat(io_p2)
-check "io-stat-file" [io_sf.name io_sf.size io_sf.is_dir stat(".").is_dir] ["col_test_io_layer2.txt" 14 false true]
+check "io-stat-file" [io_sf.name io_sf.size io_sf.is_dir stat(".").is_dir] ["cosl_test_io_layer2.txt" 14 false true]
 io_member (s xs) = { if empty?(xs) { false } { if head(xs) == s { true } { io_member s tail(xs) } } }
 io_dir = read_dir("/tmp")
-check "io-read-dir" [List(io_dir) io_member("col_test_io_layer2.txt" io_dir) len(io_dir) > 0] [true true true]
-check "io-read-dir-missing" [(read_dir "/tmp/col_no_dir_987654") == nil len(err()) > 0] [true true]
+check "io-read-dir" [List(io_dir) io_member("cosl_test_io_layer2.txt" io_dir) len(io_dir) > 0] [true true true]
+check "io-read-dir-missing" [(read_dir "/tmp/cosl_no_dir_987654") == nil len(err()) > 0] [true true]
 ; Buffering coherence: io.read_line prefetches, seek discards buffer, read drains leftover bytes
 io_s = open(io_p2 "r")
 check "io-buf-line" io.read_line(io_s) "one"
@@ -1349,7 +1349,7 @@ check "io-seek-end" [seek(io_e 0 quote(end)) seek(io_e -6 quote(cur)) read(io_e 
 io_rw = open(io_p3 "w+")
 check "io-rw-mode" [write(io_rw "abc") seek(io_rw 0 quote(set)) read(io_rw 3)] [3 0 "abc"]
 (close io_rw)
-io_rwm = open("/tmp/col_test_io_rwm.txt" "w+")
+io_rwm = open("/tmp/cosl_test_io_rwm.txt" "w+")
 io.write_all(io_rwm "one\ntwo\n")
 seek(io_rwm 0 quote(set))
 io_rwl = io.read_line(io_rwm)

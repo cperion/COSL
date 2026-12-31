@@ -1,6 +1,6 @@
-; lpeg_vm.col — LPEG-style Pattern Compiler & Metatraced VM in COL
+; lpeg_vm.cosl — LPEG-style Pattern Compiler & Metatraced VM in COSL
 ;
-; Showcases all 4 pillars of COL working together in one real program:
+; Showcases all 4 pillars of COSL working together in one real program:
 ;   1. Cedric's device (`activity peg`) for a clean zero-pollution grammar DSL
 ;   2. Composite Pattern (`{ ... }` closures) for recursive PEG combinators
 ;   3. Contiguous stack-tip `grow` for bytecode emission + real string templates & `..` stream build
@@ -221,7 +221,7 @@ record_bytecode = (peg {
   compile(record)
 })
 
-; Build a deterministic 40,000-record byte stream (931,434 bytes) as a real COL string:
+; Build a deterministic 40,000-record byte stream (931,434 bytes) as a real COSL string:
 ; Valid record template (26 bytes): "sensor_a=-1234;mode=fast;\n" (corrupted every 7th record!)
 valid_rec = "sensor_a=-1234;mode=fast;\n"
 bad_rec = "sen==;\n"
