@@ -52,6 +52,7 @@
 #include <signal.h>
 #include <sys/mman.h>
 #include <sys/resource.h>
+#include <sys/wait.h>
 #endif
 
 #if defined(__clang__) && defined(__wasm__)
@@ -270,7 +271,13 @@ static CL_TLS ThreadStats g_ts;
 /* Where a failing task body or actor turn unwinds to. It lives on that task's own C stack
  * and is swapped in and out with the task (task_worker_run), so a parked task never unwinds
  * into whatever ran on this worker after it. Being innermost, it wins over the col.h catch. */
-typedef struct TaskCatch { jmp_buf jb; char err[1024]; } TaskCatch;
+typedef struct TaskCatch {
+  jmp_buf jb;
+  char err[1024];                     /* "file:line: message" + traceback */
+  char msg[512]; const char *file;    /* the bare message and where it was raised (for --check) */
+  int line, off;                      /* off: reader byte offset, or -1 when not reading */
+} TaskCatch;
+static CL_TLS int g_reading;          /* inside the reader: errors carry a byte offset */
 static CL_TLS TaskCatch *g_task_catch;
 #endif
 static Vm g_boot_vm;
@@ -307,6 +314,11 @@ static SOME_BUILDS void ts_flush(void) {
 static CL_TLS sigjmp_buf g_overflowed;
 static CL_TLS int g_has_jmpbuf;
 #endif
+
+/* The reader's position in the text being read; offsets are measured from g_src_base and
+ * equal source-file offsets (alias_blocks preserves length). */
+static CL_TLS const char *g_src, *g_end, *g_src_base;
+static inline uint32_t src_off(void) { return (uint32_t)(g_src - g_src_base); }
 
 /* ------------------------------------------------------------- objects, symbols & printing */
 static SLOW void fail_at(const char *file, int line, V *fp, const char *fmt, ...);
@@ -488,6 +500,8 @@ static SLOW void fail_at(const char *file, int line, V *fp, const char *fmt, ...
 #ifndef __wasm__
   if (g_task_catch) {
     TaskCatch *tc = g_task_catch;
+    snprintf(tc->msg, sizeof tc->msg, "%s", msg + off);
+    tc->file = file; tc->line = line; tc->off = g_reading ? (int)src_off() : -1;
     size_t eo = (size_t)snprintf(tc->err, sizeof tc->err, "%s\n", msg);
     if (eo >= sizeof tc->err) eo = sizeof tc->err - 1;
     fail_trace(tc->err, sizeof tc->err, &eo, fp);
@@ -823,7 +837,7 @@ enum {
   PR_OPEN, PR_CLOSE, PR_READ, PR_READ_ALL, PR_READ_LINE, PR_SEEK, PR_STAT, PR_READ_DIR, PR_ERR,
   PR_C_OPEN, PR_C_FN,
   PR_ACTOR, PR_BECOME, PR_JOIN, PR_AWAIT, PR_SPAWN, PR_SELF, PR_CHAN, PR_RECV, PR_SELECT, PR_SLEEP, PR_PIPE, PR_ACTOR_SEND, PR_ACTOR_SEND_LIST,
-  PR_LOAD_STRING, PR_LOAD_STRINGS, PR_SHOW,
+  PR_LOAD_STRING, PR_LOAD_STRINGS, PR_SHOW, PR_ANALYZE,
   PR_SLICE,
   PR_CAT
 };
@@ -873,14 +887,59 @@ static const struct { const char *name; int8_t args, kind; uint8_t flags, ret_fa
   [PR_LOAD_STRING]  = { "load_string",  1, P_PLAIN, PF_ALLOC,          F_ANY  },
   [PR_LOAD_STRINGS] = { "load_strings", 1, P_PLAIN, PF_ALLOC,          F_LIST },
   [PR_SHOW]     = { "show",     0, P_MANY,  PF_ALLOC|PF_MAY_A, F_STR  },
+  [PR_ANALYZE]  = { "analyze",  3, P_PLAIN, PF_ALLOC,          F_LIST },
   [PR_SLICE]    = { "slice",    3, P_PLAIN, PF_ALLOC|PF_MAY_A, F_ANY  },
   [PR_CAT]      = { "..",       2, P_PLAIN, PF_ALLOC|PF_MAY_A, F_ANY  },
 };
 #define NPRIMS ((int)(sizeof g_prims / sizeof *g_prims))
 
-static CL_TLS const char *g_src, *g_end;
 static V with_line(V p, int ln) { if (g_vm.number_lines && IS(p, PAIR)) P(p)[0] = HDR(PAIR, ln); return p; }
 static int list_len(V l) { int n = 0; for (; l != EMPTY; l = TAIL(l)) n++; return n; }
+/* `.x`: a symbol written with a leading `.` before a name (not `..t`, the splice). */
+static inline int is_dot_name(V v) {
+  if (!IS(v, SYM) || LEN(v) < 2) return 0;
+  const char *t = S_SYM(v)->text;
+  return t[0] == '.' && (isalpha((unsigned char)t[1]) || t[1] == '_');
+}
+
+/* ---- Source spans: recorded only while g_spans is on (`--check` and the language server) ----
+ * Atoms have no identity (symbols are interned, ints are immediates), so a span is kept on the
+ * cons cell that *holds* an element: span(cell) = byte range of HEAD(cell) in the source text. */
+typedef struct { V cell; uint32_t start, end; } Span;
+static Span *g_span_tab;
+static size_t g_span_cap, g_span_n;
+static int g_spans;
+static inline size_t span_slot(V cell, size_t cap) { return (size_t)((cell >> 3) * 0x9E3779B97F4A7C15ULL >> 20) & (cap - 1); }
+static void span_put(V cell, uint32_t start, uint32_t end) {
+  if (!g_spans || !IS(cell, PAIR)) return;
+  if (2 * (g_span_n + 1) > g_span_cap) {
+    Span *old = g_span_tab; size_t oc = g_span_cap;
+    g_span_cap = oc ? 2 * oc : 4096; g_span_tab = calloc(g_span_cap, sizeof *g_span_tab); g_span_n = 0;
+    for (size_t k = 0; k < oc; k++) if (old[k].cell) span_put(old[k].cell, old[k].start, old[k].end);
+    free(old);
+  }
+  size_t i = span_slot(cell, g_span_cap);
+  while (g_span_tab[i].cell && g_span_tab[i].cell != cell) i = (i + 1) & (g_span_cap - 1);
+  if (!g_span_tab[i].cell) g_span_n++;
+  g_span_tab[i] = (Span){ cell, start, end };
+}
+static int span_get(V cell, uint32_t *start, uint32_t *end) {
+  if (!g_span_cap || !IS(cell, PAIR)) return 0;
+  for (size_t i = span_slot(cell, g_span_cap); g_span_tab[i].cell; i = (i + 1) & (g_span_cap - 1))
+    if (g_span_tab[i].cell == cell) { *start = g_span_tab[i].start; *end = g_span_tab[i].end; return 1; }
+  return 0;
+}
+/* --check: every global the lowerer binds late, so the ones nothing defines can be reported. */
+typedef struct { Cell *cell; V name; const char *file; int line; } GlobalRef;
+static GlobalRef *g_refs;
+static size_t g_nrefs, g_cap_refs;
+static int g_checking;
+static void note_global_ref(Cell *cell, V name) {
+  if (g_nrefs == g_cap_refs) { g_cap_refs = g_cap_refs ? 2 * g_cap_refs : 256; g_refs = realloc(g_refs, g_cap_refs * sizeof *g_refs); }
+  g_refs[g_nrefs++] = (GlobalRef){ cell, name, g_vm.file, g_vm.line };
+}
+/* Spans for the 2 or 3 cells of a freshly built (head a) / (head a b) sugar form. */
+static void span_cells(V l, int n, const uint32_t *r) { for (int i = 0; i < n && l != EMPTY; i++, l = TAIL(l)) span_put(l, r[2 * i], r[2 * i + 1]); }
 static V list_at(V l, int i) { while (i--) l = TAIL(l); return HEAD(l); }
 static inline int in_set(char c, const char *set) { return c != 0 && strchr(set, c) != 0; }
 
@@ -888,11 +947,14 @@ static inline int in_set(char c, const char *set) { return c != 0 && strchr(set,
  *   1. Spaced = Lisp: a line is (...), { ... } is (do ...), else / also separate adjacent blocks, [...] is (vec ...).
  *      An else / also that starts a line continues the previous line when that line ends in `}`,
  *      so `}` + newline + `else {` still reads as one `if`. A bare `{` on a new line stays its own line.
+ *   The output has the input's length, byte for byte, so reader offsets are source offsets (spans).
+ *   A folded line break becomes SOFT_NL: skip_ws counts it as a line but it does not end a line.
  *   2. Glued (no space) = Infix/Postfix: o.x is (. o x), f(a b) is (f a b), v[i] is (nth v i), a+b is (+ a b),
  *      and parenthesized glued infix (a+b)*c groups (+ a b) as a value rather than a 0-arg call.              */
+#define SOFT_NL '\v'  /* literal \v in source is read as a plain space */
 static char *alias_blocks(const char *in, size_t n, size_t *out_n) {
-  char *out = malloc(2 * n + 1);  /* a folded line break is emitted again later, at most once */
-  size_t o = 0, i = 0, held_nl = 0;  /* line breaks folded by a leading else/also, re-emitted at the next one */
+  char *out = malloc(n + 1);
+  size_t o = 0, i = 0;
   size_t code_end = 0;                /* end of the last real token (not whitespace or comment) in `out` */
   int prev = 0, qwait = 0, qdep = 0;
   if (n > 1 && in[0] == '#' && in[1] == '!') {
@@ -914,8 +976,7 @@ static char *alias_blocks(const char *in, size_t n, size_t *out_n) {
       }
       prev = 0; qwait = 0;
     } else if (in_set(c, " \t\r\f\v\n")) {
-      out[o++] = in[i++];
-      if (c == '\n' && held_nl) { memset(out + o, '\n', held_nl); o += held_nl; held_nl = 0; }
+      out[o++] = c == SOFT_NL ? ' ' : c; i++;
       code = 0;
     } else if (in_set(c, "()[]{}.:")) {
       out[o++] = in[i++];
@@ -942,10 +1003,10 @@ static char *alias_blocks(const char *in, size_t n, size_t *out_n) {
       size_t wl = j - i;
       if (qdep == 0 && !qwait && prev != '.') {
         if (wl == 4 && (!memcmp(in + i, "else", 4) || !memcmp(in + i, "also", 4))) {
-          /* Starting a line after a `}`: blank the line break(s) and any comments in between. */
+          /* Starting a line after a `}`: soften the line break(s), blank any comments in between. */
           if (code_end && out[code_end - 1] == '}' && memchr(out + code_end, '\n', o - code_end))
-            for (size_t t = code_end; t < o; t++) { if (out[t] == '\n') held_nl++; out[t] = ' '; }
-          out[o++] = ' '; i = j; prev = 0; continue;
+            for (size_t t = code_end; t < o; t++) out[t] = out[t] == '\n' ? SOFT_NL : ' ';
+          memset(out + o, ' ', wl); o += wl; i = j; prev = 0; continue;
         }
         if (wl == 5 && !memcmp(in + i, "quote", 5)) {
           memcpy(out + o, in + i, wl); o += wl;
@@ -959,7 +1020,6 @@ static char *alias_blocks(const char *in, size_t n, size_t *out_n) {
     }
     if (code) code_end = o;
   }
-  memset(out + o, '\n', held_nl); o += held_nl;
   out[o] = 0;
   *out_n = o;
   return out;
@@ -969,7 +1029,8 @@ static void skip_ws(int nl) {
   for (; g_src < g_end; g_src++) {
     if (*g_src == ';') { while (g_src < g_end && *g_src != '\n') g_src++; if (g_src == g_end) return; }
     if (*g_src == '\n') { if (!nl) return; g_vm.line++; }
-    else if (!in_set(*g_src, " \t\r\f\v")) return;
+    else if (*g_src == SOFT_NL) g_vm.line++;
+    else if (!in_set(*g_src, " \t\r\f")) return;
   }
 }
 
@@ -1052,17 +1113,23 @@ static V read_base_expr(int *out_kind) { /* *out_kind: 0 = expr/num/str, 1 = sym
   if (g_src == g_end) FAIL("unexpected end of file");
   char c = *g_src;
   int start = g_vm.line;
+  uint32_t s0 = src_off();
   if (c == ')' || c == '}' || c == ']') FAIL("unexpected '%c'", c);
   if (c == ':') FAIL("unexpected ':' (remove space before ':' to chain obj:fn(...))");
-  if (c == '{') { g_src++; *out_kind = 2; return with_line(plist2(s_let, read_block('}')), start); }
+  if (c == '{') {
+    g_src++; *out_kind = 2;
+    V b = with_line(plist2(s_let, read_block('}')), start);
+    span_cells(b, 2, (uint32_t[]){ s0, s0 + 1, s0, src_off() });
+    return b;
+  }
   if (c == '(' || c == '[') {
     char cl = (c == '(') ? ')' : ']';
     List l = { EMPTY, EMPTY };
-    if (c == '[') plist_add(&l, s_vec);
+    if (c == '[') { plist_add(&l, s_vec); span_put(l.last, s0, s0 + 1); }
     int count = 0, first_inf = 0;
     for (g_src++;;) {
       skip_ws(1);
-      if (g_src == g_end) { g_vm.line = start; FAIL("unclosed '%c'", c); }
+      if (g_src == g_end) { g_vm.line = start; g_src = g_src_base + s0; FAIL("unclosed '%c'", c); }
       if (*g_src == cl) {
         g_src++;
         *out_kind = 0;
@@ -1070,14 +1137,16 @@ static V read_base_expr(int *out_kind) { /* *out_kind: 0 = expr/num/str, 1 = sym
         return with_line(l.first, start);
       }
       int wi = 0;
+      uint32_t es = src_off();
       plist_add(&l, read_expr_ex(&wi));
+      span_put(l.last, es, src_off());
       if (++count == 1) first_inf = wi;
     }
   }
   if (c == '"') {
     g_vm.blen = 0;
     for (g_src++;; g_src++) {
-      if (g_src >= g_end) { g_vm.line = start; FAIL("unclosed string"); }
+      if (g_src >= g_end) { g_vm.line = start; g_src = g_src_base + s0; FAIL("unclosed string"); }
       char ch = *g_src;
       if (ch == '"') break;
       if (ch == '\n') g_vm.line++;
@@ -1148,17 +1217,21 @@ static V read_base_expr(int *out_kind) { /* *out_kind: 0 = expr/num/str, 1 = sym
 
 static V read_postfix_expr(int *out_kind, int *was_unary, int start) {
   skip_ws(1);
+  uint32_t s0 = src_off();
   if (g_src + 1 < g_end && g_src[0] == '-' && is_unary_minus_rhs(g_src[1])) {
     g_src++;
     int sk = 0, su = 0;
     V sub = read_postfix_expr(&sk, &su, start);
     *out_kind = 0;
     *was_unary = 1;
-    return with_line(plist2(s_p_sub, sub), start);
+    V r = with_line(plist2(s_p_sub, sub), start);
+    span_cells(r, 2, (uint32_t[]){ s0, s0 + 1, s0 + 1, src_off() });
+    return r;
   }
   V e = read_base_expr(out_kind);
   if (*out_kind == 2) return e;
   for (;;) {
+    uint32_t at = src_off();  /* `e` spans [s0, at) */
     if (g_src + 1 < g_end && g_src[0] == '.' && is_dot_field_char(g_src[1])) {
       g_src++;
       const char *fs = g_src;
@@ -1167,6 +1240,7 @@ static V read_postfix_expr(int *out_kind, int *was_unary, int start) {
         g_src++;
       }
       e = with_line(plist3(s_dot, e, intern(fs, (size_t)(g_src - fs))), start);
+      span_cells(e, 3, (uint32_t[]){ at, at + 1, s0, at, at + 1, src_off() });
       *out_kind = 1;
     } else if (g_src + 1 < g_end && g_src[0] == ':' && is_dot_field_char(g_src[1])) {
       g_src++;
@@ -1176,7 +1250,9 @@ static V read_postfix_expr(int *out_kind, int *was_unary, int start) {
         g_src++;
       }
       V cal = intern(ms, (size_t)(g_src - ms));
+      uint32_t cs = at + 1;
       while (g_src + 1 < g_end && g_src[0] == '.' && is_dot_field_char(g_src[1])) {
+        uint32_t d = src_off();
         g_src++;
         const char *fs = g_src;
         while (g_src < g_end && is_dot_field_char(*g_src)) {
@@ -1184,30 +1260,34 @@ static V read_postfix_expr(int *out_kind, int *was_unary, int start) {
           g_src++;
         }
         cal = with_line(plist3(s_dot, cal, intern(fs, (size_t)(g_src - fs))), start);
+        span_cells(cal, 3, (uint32_t[]){ d, d + 1, cs, d, d + 1, src_off() });
       }
+      uint32_t ce = src_off();
       if (g_src >= g_end || *g_src != '(')
         FAIL("expected '(' after ':' method name (write obj:fn(...))");
       int pstart = g_vm.line;
       List cl = { EMPTY, EMPTY };
-      plist_add(&cl, cal);
-      plist_add(&cl, e);
+      plist_add(&cl, cal); span_put(cl.last, cs, ce);
+      plist_add(&cl, e);   span_put(cl.last, s0, at);
       for (g_src++;;) {
         skip_ws(1);
-        if (g_src == g_end) { g_vm.line = pstart; FAIL("unclosed '('"); }
+        if (g_src == g_end) { g_vm.line = pstart; g_src = g_src_base + ce; FAIL("unclosed '('"); }
         if (*g_src == ')') { g_src++; break; }
-        plist_add(&cl, read_expr());
+        uint32_t es = src_off();
+        plist_add(&cl, read_expr()); span_put(cl.last, es, src_off());
       }
       e = with_line(cl.first, start);
       *out_kind = 0;
     } else if (g_src < g_end && *g_src == '(') {
       int pstart = g_vm.line;
       List cl = { EMPTY, EMPTY };
-      plist_add(&cl, e);
+      plist_add(&cl, e); span_put(cl.last, s0, at);
       for (g_src++;;) {
         skip_ws(1);
-        if (g_src == g_end) { g_vm.line = pstart; FAIL("unclosed '('"); }
+        if (g_src == g_end) { g_vm.line = pstart; g_src = g_src_base + at; FAIL("unclosed '('"); }
         if (*g_src == ')') { g_src++; break; }
-        plist_add(&cl, read_expr());
+        uint32_t es = src_off();
+        plist_add(&cl, read_expr()); span_put(cl.last, es, src_off());
       }
       e = with_line(cl.first, start);
       *out_kind = 0;
@@ -1215,33 +1295,41 @@ static V read_postfix_expr(int *out_kind, int *was_unary, int start) {
       int bstart = g_vm.line;
       g_src++;
       skip_ws(1);
-      if (g_src == g_end) { g_vm.line = bstart; FAIL("unclosed '['"); }
+      if (g_src == g_end) { g_vm.line = bstart; g_src = g_src_base + at; FAIL("unclosed '['"); }
       if (*g_src == ']') FAIL("empty index []");
+      uint32_t is = src_off();
       V idx = read_expr();
+      uint32_t ie = src_off();
       skip_ws(1);
-      if (g_src == g_end || *g_src != ']') { g_vm.line = bstart; FAIL("unclosed '['"); }
+      if (g_src == g_end || *g_src != ']') { g_vm.line = bstart; g_src = g_src_base + at; FAIL("unclosed '['"); }
       g_src++;
       e = with_line(plist3(s_nth, e, idx), start);
+      span_cells(e, 3, (uint32_t[]){ at, at + 1, s0, at, is, ie });
       *out_kind = 0;
     } else break;
   }
   return e;
 }
 
-static V read_infix_rhs(V lhs, int min_prec, int *was_infix, int start) {
+static V read_infix_rhs(V lhs, uint32_t ls, int min_prec, int *was_infix, int start) {
   for (;;) {
     size_t oplen = 0; int prec = 0;
+    uint32_t le = src_off();  /* `lhs` spans [ls, le) */
     size_t adv = peek_infix_op(g_src, g_end, &oplen, &prec);
     if (!adv || prec < min_prec) break;
     V op = intern(g_src + adv - oplen, oplen);
+    uint32_t os = le + (uint32_t)(adv - oplen);
     g_src += adv;
+    skip_ws(1);
+    uint32_t rs = src_off();
     int k2 = 0, u2 = 0;
     V rhs = read_postfix_expr(&k2, &u2, start);
     if (k2 != 2 && (u2 || !is_infix_sym(rhs))) {
       int dummy = 0;
-      rhs = read_infix_rhs(rhs, prec + 1, &dummy, start);
+      rhs = read_infix_rhs(rhs, rs, prec + 1, &dummy, start);
     }
     lhs = with_line(plist3(op, lhs, rhs), start);
+    span_cells(lhs, 3, (uint32_t[]){ os, os + (uint32_t)oplen, ls, le, rs, src_off() });
     *was_infix = 1;
   }
   return lhs;
@@ -1250,10 +1338,11 @@ static V read_infix_rhs(V lhs, int min_prec, int *was_infix, int start) {
 static V read_expr_ex(int *was_infix) {
   skip_ws(1);
   int start = g_vm.line, k1 = 0, u1 = 0;
+  uint32_t ls = src_off();
   V lhs = read_postfix_expr(&k1, &u1, start);
   *was_infix = u1;
   if (k1 == 2 || (!u1 && is_infix_sym(lhs))) return lhs;
-  return read_infix_rhs(lhs, 1, was_infix, start);
+  return read_infix_rhs(lhs, ls, 1, was_infix, start);
 }
 
 static V read_expr(void) { int wi = 0; return read_expr_ex(&wi); }
@@ -1269,27 +1358,49 @@ static V line_rotate_eq(V line) {
     if (HEAD(l) == s_let) { eq = l; break; }
   if (eq == EMPTY || i == 0) return line;
   List out = { EMPTY, EMPTY };
-  plist_add(&out, s_let);
-  for (V l = line; l != eq; l = TAIL(l)) plist_add(&out, HEAD(l));
-  for (V l = TAIL(eq); l != EMPTY; l = TAIL(l)) plist_add(&out, HEAD(l));
+  uint32_t s, e;
+#define KEEP_SPAN(from) if (span_get(from, &s, &e)) span_put(out.last, s, e)
+  plist_add(&out, s_let); KEEP_SPAN(eq);
+  for (V l = line; l != eq; l = TAIL(l)) { plist_add(&out, HEAD(l)); KEEP_SPAN(l); }
+  for (V l = TAIL(eq); l != EMPTY; l = TAIL(l)) { plist_add(&out, HEAD(l)); KEEP_SPAN(l); }
+#undef KEEP_SPAN
   return out.first;
+}
+
+/* One statement: the expressions up to the end of the line (or the block's `stop`). */
+static V read_stmt(char stop, uint32_t *end) {
+  List st = { EMPTY, EMPTY };
+  int ln = g_vm.line;
+  do {
+    uint32_t es = src_off();
+    plist_add(&st, read_expr());
+    span_put(st.last, es, *end = src_off());
+    skip_ws(0);
+  } while (g_src < g_end && *g_src != '\n' && !(stop && *g_src == stop));
+  if (TAIL(st.first) != EMPTY) st.first = line_rotate_eq(st.first);
+  return TAIL(st.first) == EMPTY ? HEAD(st.first) : with_line(st.first, ln);
 }
 
 static V read_block(char stop) {
   int start = g_vm.line;
+  const char *open = g_src - 1;  /* the `{` when stop is set */
   List blk = { EMPTY, EMPTY };
   plist_add(&blk, s_do);
   with_line(blk.first, start);
   for (;;) {
     skip_ws(1);
-    if (g_src == g_end) { if (stop) { g_vm.line = start; FAIL("unclosed '{'"); } return blk.first; }
+    if (g_src == g_end) { if (stop) { g_vm.line = start; g_src = open; FAIL("unclosed '{'"); } return blk.first; }
     if (stop && *g_src == stop) { g_src++; return blk.first; }
-    List st = { EMPTY, EMPTY };
-    int ln = g_vm.line;
-    do { plist_add(&st, read_expr()); skip_ws(0); }
-    while (g_src < g_end && *g_src != '\n' && !(stop && *g_src == stop));
-    if (TAIL(st.first) != EMPTY) st.first = line_rotate_eq(st.first);
-    plist_add(&blk, TAIL(st.first) == EMPTY ? HEAD(st.first) : with_line(st.first, ln));
+    uint32_t ss = src_off(), se = ss;
+    V st = read_stmt(stop, &se);
+    int all_dots = IS(st, PAIR);  /* `.a .b .c` on one line: one self-export each */
+    for (V l = st; all_dots && l != EMPTY; l = TAIL(l)) all_dots = is_dot_name(HEAD(l));
+    if (!all_dots) { plist_add(&blk, st); span_put(blk.last, ss, se); continue; }
+    for (V l = st; l != EMPTY; l = TAIL(l)) {
+      uint32_t s, e;
+      plist_add(&blk, HEAD(l));
+      if (span_get(l, &s, &e)) span_put(blk.last, s, e);
+    }
   }
 }
 
@@ -1646,12 +1757,11 @@ static inline V quoted_macro_of(V val) {
          ? SECOND(val) : 0;
 }
 
-/* Binding sugar: `let .x` => `let x x` (self-export / lexical alias). */
+/* Binding sugar: `.x` => `x = x` (self-export / lexical alias): the prefix `.`
+ * already names the field, so it stands in for the whole binding. */
 static inline V let_self_sugar(V st) {
-  if (!IS(st, PAIR) || HEAD(st) != s_let || list_len(st) != 2) return st;
-  V nm = SECOND(st);
-  if (!IS(nm, SYM) || LEN(nm) < 2 || S_SYM(nm)->text[0] != '.' || S_SYM(nm)->text[1] == '.') return st;
-  V plain = intern(S_SYM(nm)->text + 1, LEN(nm) - 1);
+  if (!is_dot_name(st)) return st;
+  V plain = intern(S_SYM(st)->text + 1, LEN(st) - 1);
   V f = plist3(s_let, plain, plain);
   if (LEN(st)) f = with_line(f, (int)LEN(st));
   return f;
@@ -1662,7 +1772,7 @@ static inline V let_self_sugar(V st) {
 static int block_stmt_kind(V st, AScope *s) {
   if (IS(st, SYM)) {
     const char *t = S_SYM(st)->text;
-    return (LEN(st) > 2 && t[0] == '.' && t[1] == '.') ? 1 : 0;
+    return (LEN(st) > 2 && t[0] == '.' && t[1] == '.') || is_dot_name(st) ? 1 : 0;  /* ..t or .x */
   }
   if (!IS(st, PAIR)) return 0;
   if (HEAD(st) == s_cat && list_len(st) == 2) return 1;
@@ -1753,6 +1863,7 @@ static V lower_anf(AScope *s, Anf *A, V e, int dest) {
       if (pr >= 0 && !S_SYM(e)->cell) return deliver_anf(fn, A, wrap_const(prim_wrapper(pr)), dest, 0);
       Cell *c = cell_of(e);
       if (c->macro && c->value) return deliver_anf(fn, A, wrap_const(c->value), dest, 0);
+      if (UNLIKELY(g_checking)) note_global_ref(c, e);
       V g = anf_bind(fn, A, plist3(s_global, INT((int64_t)(uintptr_t)c), INT(g_vm.line)), e);
       return deliver_anf(fn, A, g, dest, 0);
     }
@@ -2958,6 +3069,8 @@ static V dr_datum(DReader *r, const char *f, int ln, V *fp) {
   return intern(s, n);
 }
 
+static V rt_analyze(const V *a, const char *f, int ln, V *fp);
+
 /* ---- small helpers that keep each primitive down to its own logic ---- */
 /* Fresh `cnt`-element vector of kind `sub` on the a-stack; the caller fills in the data. */
 static inline V *vec_new_a(int sub, size_t cnt) {
@@ -3549,6 +3662,7 @@ static V rt_prim(V op, const V *a, int n, const char *f, int ln, V *fp) {
       }
       return l.first;
     }
+    case PR_ANALYZE: return rt_analyze(a, f, ln, fp);
     case PR_SHOW: {
       g_vm.blen = 0;
       for (int i = 0; i < n; i++) { if (i) PUTS(" "); show_data(a[i], f, ln, fp); }
@@ -5181,16 +5295,232 @@ static void exec_top(V prog, int prel) {
 }
 
 static void load_source(const char *text, size_t n, int prel) {
-  const char *os = g_src, *oe = g_end; int onl = g_vm.number_lines;
+  const char *os = g_src, *oe = g_end, *ob = g_src_base; int onl = g_vm.number_lines;
   size_t an = 0;
   char *aliased = alias_blocks(text, n, &an);
-  g_src = aliased; g_end = aliased + an; g_vm.line = 1; g_vm.number_lines = !prel;
+  g_src = g_src_base = aliased; g_end = aliased + an; g_vm.line = 1; g_vm.number_lines = !prel;
   if (an > 1 && aliased[0] == '#' && aliased[1] == '!') while (g_src < g_end && *g_src != '\n') g_src++;
   V blk = read_block(0);
   free(aliased);
-  g_src = os; g_end = oe;
+  g_src = os; g_end = oe; g_src_base = ob;
   exec_top(blk, prel);
   g_vm.number_lines = onl;
+}
+
+#ifndef __wasm__  /* needs setjmp to recover from one problem and report the next */
+/* ------------------------------------------------------------- Static check (`--check`, language server)
+ * Reads, macro-expands and compiles a file without running any of it: `x = expr` compiles `expr`
+ * and binds `x` to that unrun closure. Reader errors resync at the next line starting in column 0.
+ * The result is COL data: (diagnostics symbols hover) with
+ *   diagnostic = (start end line "message" "file")  byte range in the checked file; 0 0 elsewhere
+ *   symbol     = ("name" start end kind)            top-level bindings; kind is function/variable
+ *   hover      = the desugared S-expression at byte offset `at` as a string, or nil;
+ *                on the head of a form (operator, `.`, `[`, called name) it is the whole form */
+static Cell **g_prelude_cells;  /* each symbol's global cell right after the prelude (by g_syms slot) */
+static const char *g_check_text, *g_check_path;
+static size_t g_check_len;
+static List g_diags, g_syms_out;
+
+static int is_name_char(char ch) { return isalnum((unsigned char)ch) || (ch && strchr("_?!%", ch)); }
+/* Byte range of line `line` (1-based) of the checked file, or of `name` as a whole word on it. */
+static void line_range(int line, const char *name, uint32_t *s, uint32_t *e) {
+  const char *t = g_check_text, *end = t + g_check_len, *p = t;
+  for (int l = 1; l < line && p < end; p++) if (*p == '\n') l++;
+  const char *q = p; while (q < end && *q != '\n') q++;
+  *s = (uint32_t)(p - t); *e = (uint32_t)(q - t);
+  size_t nl = name ? strlen(name) : 0;
+  for (const char *r = p; nl && r + nl <= q; r++)
+    if (!memcmp(r, name, nl) && (r == p || !is_name_char(r[-1])) && (r + nl == q || !is_name_char(r[nl]))) {
+      *s = (uint32_t)(r - t); *e = (uint32_t)(r - t + nl); return;
+    }
+}
+static void add_diag(uint32_t s, uint32_t e, int line, const char *msg, const char *file) {
+  for (V l = g_diags.first; l != EMPTY; l = TAIL(l)) {  /* one report per problem */
+    V o = HEAD(l);
+    if (NUM(list_at(o, 0)) == s && NUM(list_at(o, 1)) == e && !strcmp(TEXT(list_at(o, 3)), msg)) return;
+  }
+  V d[5] = { INT(s), INT(e), INT(line), perm_str(msg, strlen(msg)), perm_str(file, strlen(file)) };
+  plist_add(&g_diags, plist_arr(d, 5));
+}
+static void diag_from_catch(const TaskCatch *tc) {
+  const char *file = tc->file ? tc->file : g_check_path;
+  uint32_t s = 0, e = 0;
+  if (!strcmp(file, g_check_path)) {
+    line_range(tc->line, 0, &s, &e);
+    if (tc->off >= 0 && (uint32_t)tc->off >= s && (uint32_t)tc->off <= e) { s = (uint32_t)tc->off; e = s + 1; }
+  }
+  add_diag(s, e, tc->line, tc->msg, file);
+}
+/* Runs `body(arg)`; a `fail` inside becomes a diagnostic. Returns 0 if it failed. */
+static int check_try(void (*body)(void *), void *arg) {
+  TaskCatch tc, *outer = g_task_catch;
+  tc.err[0] = tc.msg[0] = 0; tc.file = 0; tc.line = 0; tc.off = -1;
+  g_task_catch = &tc;
+  if (setjmp(tc.jb)) { g_task_catch = outer; g_reading = 0; diag_from_catch(&tc); return 0; }
+  body(arg);
+  g_task_catch = outer;
+  return 1;
+}
+
+static void check_text(const char *text, size_t n, const char *path, int is_main);
+typedef struct { V stmt; uint32_t end; } ReadStmt;
+static void read_stmt_body(void *p) { ReadStmt *r = p; g_reading = 1; r->stmt = read_stmt(0, &r->end); g_reading = 0; }
+/* One top-level statement, compiled but never run (exec_top's twin). */
+static void check_stmt_body(void *p) {
+  V e = expand_form(0, *(V *)p);
+  V h = IS(e, PAIR) ? HEAD(e) : 0;
+  if (h && LEN(e)) g_vm.line = (int)LEN(e);
+  int lk = classify_let_stmt(e, 0);
+  if (lk == ST_LET_VAL) {
+    V nm = check_name(SECOND(e)); int ln = g_vm.line;
+    V f = make_closed_fn(0, EMPTY, let_val_rhs(e));
+    g_vm.line = ln; define_global(nm, f, 0, 0);
+  } else if (lk == ST_LET_FN) {
+    V nm, ps, bd; split_fn_form(e, &nm, &ps, &bd); int ln = g_vm.line;
+    V f = make_closed_fn(nm, ps, bd);
+    g_vm.line = ln; define_global(nm, f, FN_OF(f)->is_macro, 0);
+  } else if (h == s_import) {
+    if (list_len(e) != 2 || !IS(SECOND(e), STR)) FAIL("usage: import \"file.col\"");
+    const char *rel = TEXT(SECOND(e)), *slash = strrchr(g_vm.file, '/');
+    char path[4096];
+    if (rel[0] != '/' && slash) snprintf(path, sizeof path, "%.*s/%s", (int)(slash - g_vm.file), g_vm.file, rel);
+    else snprintf(path, sizeof path, "%s", rel);
+    if (!first_time_loaded(path)) return;
+    size_t n; char *text = slurp_file(path, &n);
+    if (!text) FAIL("can't open %s: %s", path, strerror(errno));
+    check_text(text, n, strdup(path), 0);
+    free(text);
+  } else {
+    make_closed_fn(0, EMPTY, h == s_defer ? deferred(e) : e);
+  }
+}
+/* Byte offset of the next line after `from` that starts a new top-level statement. */
+static const char *resync_point(const char *from) {
+  for (const char *p = from; p < g_end; p++)
+    if ((*p == '\n' || *p == SOFT_NL) && p + 1 < g_end && !in_set(p[1], " \t\r\f\v\n;}")) return p + 1;
+  return g_end;
+}
+static void check_text(const char *text, size_t n, const char *path, int is_main) {
+  const char *os = g_src, *oe = g_end, *ob = g_src_base, *of = g_vm.file;
+  int ol = g_vm.line, osp = g_spans;
+  size_t an = 0; char *al = alias_blocks(text, n, &an);
+  g_src = g_src_base = al; g_end = al + an; g_vm.line = 1; g_vm.file = path; g_spans = is_main;
+  for (;;) {
+    skip_ws(1);
+    if (g_src >= g_end) break;
+    const char *start = g_src;
+    ReadStmt r = { 0, src_off() };
+    uint32_t ss = r.end;
+    if (!check_try(read_stmt_body, &r)) {
+      g_src = resync_point(start);
+      g_vm.line = 1; for (const char *p = g_src_base; p < g_src; p++) if (*p == '\n' || *p == SOFT_NL) g_vm.line++;
+      continue;
+    }
+    if (is_main && IS(r.stmt, PAIR) && HEAD(r.stmt) == s_let && TAIL(r.stmt) != EMPTY && IS(SECOND(r.stmt), SYM)) {
+      int lk = classify_let_stmt(r.stmt, 0);
+      if (lk == ST_LET_VAL || lk == ST_LET_FN) {
+        V nm = SECOND(r.stmt);
+        V sy[4] = { perm_str(S_SYM(nm)->text, LEN(nm)), INT(ss), INT(r.end), sym(lk == ST_LET_FN ? "function" : "variable") };
+        plist_add(&g_syms_out, plist_arr(sy, 4));
+      }
+    }
+    int ln = g_vm.line;
+    check_try(check_stmt_body, &r.stmt);
+    g_vm.line = ln;
+  }
+  free(al);
+  g_src = os; g_end = oe; g_src_base = ob; g_vm.file = of; g_vm.line = ol; g_spans = osp;
+}
+/* Checks one file's text; see the comment above for the shape of the result. */
+static V check_source(const char *text, size_t n, const char *path, int64_t at) {
+  g_check_text = text; g_check_len = n; g_check_path = path;
+  g_diags = g_syms_out = (List){ EMPTY, EMPTY };
+  g_checking = 1; g_vm.number_lines = 1;
+  first_time_loaded(path);
+  check_text(text, n, path, 1);
+  for (size_t i = 0; i < g_nrefs; i++) {
+    GlobalRef *r = &g_refs[i];
+    if (r->cell->value) continue;
+    int dup = 0;
+    for (size_t k = 0; k < i && !dup; k++) dup = g_refs[k].name == r->name && g_refs[k].line == r->line && g_refs[k].file == r->file;
+    if (dup) continue;
+    char msg[600]; snprintf(msg, sizeof msg, "undefined name '%s'", S_SYM(r->name)->text);
+    uint32_t s = 0, e = 0;
+    if (r->file && !strcmp(r->file, path)) line_range(r->line, S_SYM(r->name)->text, &s, &e);
+    add_diag(s, e, r->line, msg, r->file ? r->file : path);
+  }
+  g_checking = 0;
+  V hover = NIL;
+  if (at >= 0) {
+    uint32_t best = UINT32_MAX; V cell = 0;
+    for (size_t i = 0; i < g_span_cap; i++) {
+      Span *sp = &g_span_tab[i];
+      if (sp->cell && sp->start <= at && at < sp->end && sp->end - sp->start < best) { best = sp->end - sp->start; cell = sp->cell; }
+    }
+    if (cell) {
+      /* A form's first cell *is* the form: hovering its head (an operator, `.`, `[`, a called
+       * name) shows the whole desugared form rather than just the head symbol. */
+      V shown_v = HEAD(cell);
+      for (size_t i = 0; i < g_span_cap; i++)
+        if (g_span_tab[i].cell && HEAD(g_span_tab[i].cell) == cell) { shown_v = cell; break; }
+      g_vm.blen = 0; show_val(shown_v, 1); hover = perm_str(buf_text(), g_vm.blen);
+    }
+  }
+  V res[3] = { g_diags.first, g_syms_out.first, hover };
+  return plist_arr(res, 3);
+}
+#endif
+/* analyze(text path at): check_source in a forked child, so neither its definitions nor its
+ * memory (Fn ids, perm space) reach the caller, and a checker crash is only a diagnostic. */
+static V rt_analyze(const V *a, const char *f, int ln, V *fp) {
+  NEED(IS(a[0], STR), "analyze expects source text, got %s", shown(a[0]));
+  NEED(IS(a[1], STR), "analyze expects a path string, got %s", shown(a[1]));
+  NEED(IS_INT(a[2]), "analyze expects a byte offset (or -1), got %s", shown(a[2]));
+#ifdef __wasm__
+  BAD("analyze is not available on wasm");
+  return NIL;
+#else
+  int pfd[2];
+  if (pipe(pfd) < 0) BAD("analyze: pipe: %s", strerror(errno));
+  fflush(stdout); fflush(stderr);
+  pid_t pid = fork();
+  if (pid < 0) BAD("analyze: fork: %s", strerror(errno));
+  if (pid == 0) {
+    close(pfd[0]);
+    for (int i = 0; i < 65536; i++) {  /* a fresh world: exactly the prelude's definitions */
+      V v = atomic_load(&g_syms[i]);
+      if (v) S_SYM(v)->cell = g_prelude_cells ? g_prelude_cells[i] : 0;
+    }
+    for (size_t i = 0; i < g_vm.nloaded; i++) free(g_vm.loaded[i]);
+    g_vm.nloaded = 0;
+    V res = check_source(TEXT(a[0]), LEN(a[0]), strdup(TEXT(a[1])), NUM(a[2]));
+    g_vm.blen = 0; show_data(res, f, ln, fp);
+    for (size_t o = 0; o < g_vm.blen;) { ssize_t w = write(pfd[1], g_vm.buf + o, g_vm.blen - o); if (w <= 0) break; o += (size_t)w; }
+    _exit(0);
+  }
+  close(pfd[1]);
+  char *out = 0; size_t len = 0, cap = 0;
+  for (;;) {
+    if (len + 4096 > cap) { cap = cap ? 2 * cap : 65536; out = realloc(out, cap); }
+    ssize_t r = read(pfd[0], out + len, cap - len);
+    if (r < 0 && errno == EINTR) continue;
+    if (r <= 0) break;
+    len += (size_t)r;
+  }
+  close(pfd[0]);
+  int st = 0; while (waitpid(pid, &st, 0) < 0 && errno == EINTR) {}
+  if (!WIFEXITED(st) || WEXITSTATUS(st) != 0 || !len) {
+    free(out);
+    char msg[128]; snprintf(msg, sizeof msg, "checker crashed (%s %d)", WIFSIGNALED(st) ? "signal" : "status", WIFSIGNALED(st) ? WTERMSIG(st) : WEXITSTATUS(st));
+    V d[5] = { INT(0), INT(0), INT(1), str_a(msg, strlen(msg)), a[1] };
+    V dl = cons_a(cons_a(d[0], cons_a(d[1], cons_a(d[2], cons_a(d[3], cons_a(d[4], EMPTY))))), EMPTY);
+    return cons_a(dl, cons_a(EMPTY, cons_a(NIL, EMPTY)));
+  }
+  DReader dr = { out, out, out + len };
+  V v = dr_datum(&dr, f, ln, fp);
+  free(out);
+  return v;
+#endif
 }
 
 static const char g_prelude[] =
@@ -5767,6 +6097,10 @@ static int col_boot(const ColConfig *cfg) {
   g_has_jmpbuf = 1;
 #endif
   load_source(g_prelude, sizeof g_prelude - 1, 1);
+#ifndef __wasm__
+  free(g_prelude_cells); g_prelude_cells = calloc(65536, sizeof *g_prelude_cells);
+  for (int i = 0; i < 65536; i++) { V v = atomic_load(&g_syms[i]); if (v) g_prelude_cells[i] = S_SYM(v)->cell; }
+#endif
   g_actor_perm = main_actor_perm_lo;
   g_boot_vm = g_vm;
   g_boot_vm.buf = 0; g_boot_vm.blen = g_boot_vm.bcap = 0;
@@ -6115,11 +6449,12 @@ void col_print(ColVal v) {
 
 #ifndef COL_NO_MAIN
 int main(int argc, char **argv) {
-  int show_stats = 0;
+  int show_stats = 0, check = 0;
   const char *program = 0;
   ColConfig cfg; memset(&cfg, 0, sizeof cfg);
   for (int i = 1; i < argc; i++) {
     if (!strcmp(argv[i], "--stats"))         show_stats = 1;
+    else if (!strcmp(argv[i], "--check"))    check = 1;
     else if (!strcmp(argv[i], "--no-jit"))   cfg.flags |= COL_CFG_NO_JIT;
     else if (!strcmp(argv[i], "--threaded")) cfg.flags |= COL_CFG_THREADED;
     else if (!strcmp(argv[i], "--no-loops")) cfg.flags |= COL_CFG_NO_FUSE;
@@ -6130,7 +6465,7 @@ int main(int argc, char **argv) {
     } else program = argv[i];
   }
   if (!program) {
-    fprintf(stderr, "usage: %s [--stats] [--loops] [--no-loops] [--threaded] [--no-jit] [--hot N] program.col\n", argv[0]);
+    fprintf(stderr, "usage: %s [--check] [--stats] [--loops] [--no-loops] [--threaded] [--no-jit] [--hot N] program.col\n", argv[0]);
     return 1;
   }
   size_t n; char *text = slurp_file(program, &n);
@@ -6152,6 +6487,26 @@ int main(int argc, char **argv) {
   g_col.open = 1;
 
   g_vm.file = program;
+#ifdef __wasm__
+  if (check) { fputs("--check is not available on wasm\n", stderr); return 2; }
+#else
+  if (check) {  /* file:line:col: message, one per problem; exit status 1 if there are any */
+    V res = check_source(text, n, program, -1);
+    int nd = 0;
+    for (V l = HEAD(res); l != EMPTY; l = TAIL(l), nd++) {
+      V d = HEAD(l);
+      const char *file = TEXT(list_at(d, 4));
+      int line = (int)NUM(list_at(d, 2)), col = 1;
+      if (!strcmp(file, program)) {
+        int64_t s = NUM(list_at(d, 0));
+        for (int64_t k = s - 1; k >= 0 && text[k] != '\n'; k--) col++;
+      }
+      printf("%s:%d:%d: %s\n", file, line, col, TEXT(list_at(d, 3)));
+    }
+    free(text);
+    return nd ? 1 : 0;
+  }
+#endif
   load_source(text, n, 0);
   task_drain();
   while (g_vm.ndefers) run_closure(g_vm.defers[--g_vm.ndefers], EMPTY, 0);

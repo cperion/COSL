@@ -1,0 +1,242 @@
+; lsp.col — the COL language server, written in COL
+;
+;   col tools/lsp.col        (speaks LSP over stdin/stdout)
+;
+; Every analysis is one call to the `analyze` primitive: it checks a document in a forked child
+; process (so nothing it defines or allocates reaches this server) and returns plain data:
+;   (diagnostics symbols hover)
+;   diagnostic = (start end line "message" "file")   byte offsets into the document
+;   symbol     = ("name" start end kind)
+;   hover      = the desugared S-expression under the cursor, as a string
+; This file only translates between that data and LSP's JSON messages.
+
+import "json.col"
+
+; ---- framing: "Content-Length: N" headers, a blank line, then N bytes of JSON
+
+digits_of (s i acc) = {
+  if i > len(s) { acc } {
+    c = s[i]
+    digits_of s i + 1 (if c >= 48 and c <= 57 { acc * 10 + c - 48 } { acc })
+  }
+}
+
+read_headers (n) = {
+  line = io.read_line(io.stdin)
+  choose {
+    line == nil  nil
+    line == "\r" or line == ""  n  ; read_line drops the "\n" but keeps a "\r"
+    slice(line 1 15) == "Content-Length:"  read_headers digits_of(line 16 0)
+    read_headers n
+  }
+}
+
+read_body (n acc) = {
+  if len(acc) >= n { acc } {
+    part = read(io.stdin n - len(acc))
+    if part == nil or part == "" { nil } { read_body n acc .. part }
+  }
+}
+
+read_message () = {
+  n = read_headers(0)
+  if n == nil { nil } {
+    body = read_body(n "")
+    if body == nil { nil } { json_read(body) }
+  }
+}
+
+write_all (s) = {
+  w = write(io.stdout s)
+  if w == nil or w >= len(s) { nil } { write_all slice(s w + 1 len(s) - w) }
+}
+
+send (msg) = {
+  body = json_write(msg)
+  write_all "Content-Length: " .. str(len(body)) .. "\r\n\r\n" .. body
+}
+respond (id result) = { send jobj(list("jsonrpc" "2.0") list("id" id) list("result" result)) }
+respond_error (id code message) = {
+  send jobj(list("jsonrpc" "2.0") list("id" id) list("error" jobj(list("code" code) list("message" message))))
+}
+notify (method params) = { send jobj(list("jsonrpc" "2.0") list("method" method) list("params" params)) }
+
+; ---- positions: LSP wants (line, character); `analyze` speaks byte offsets
+
+line_starts (s i acc) = {
+  if i > len(s) { acc } { line_starts s i + 1 (if s[i] == 10 { grow(acc i) } { acc }) }
+}
+
+; index (1-based) of the last line start <= off
+line_index (starts off lo hi) = {
+  if lo >= hi { lo } {
+    mid = div(lo + hi + 1 2)
+    if starts[mid] <= off { line_index starts off mid hi } { line_index starts off lo mid - 1 }
+  }
+}
+
+; UTF-16 code units in bytes [from, to) of s (0-based offsets)
+utf16_units (s i to n) = {
+  if i >= to { n } {
+    c = s[i + 1]
+    utf16_units s i + 1 to n + (if c >= 240 { 2 } { if c >= 128 and c < 192 { 0 } { 1 } })
+  }
+}
+
+; byte offset reached after `ch` UTF-16 units from `i`, stopping at the end of the line
+utf16_skip (s i ch) = {
+  if ch <= 0 or i >= len(s) or s[i + 1] == 10 { i } {
+    c = s[i + 1]
+    w = if c >= 240 { 4 } { if c >= 224 { 3 } { if c >= 192 { 2 } { 1 } } }
+    utf16_skip s i + w ch - (if c >= 240 { 2 } { 1 })
+  }
+}
+
+position (doc off) = {
+  starts = doc.starts
+  li = line_index(starts off 1 len(starts))
+  ls = starts[li]
+  ch = if doc.utf8 { off - ls } { utf16_units(doc.text ls off 0) }
+  jobj(list("line" li - 1) list("character" ch))
+}
+
+offset (doc pos) = {
+  starts = doc.starts
+  li = jget(pos "line") + 1
+  if li > len(starts) { len(doc.text) } {
+    ls = starts[li]
+    if doc.utf8 { ls + jget(pos "character") } { utf16_skip doc.text ls jget(pos "character") }
+  }
+}
+
+range (doc s e) = { jobj(list("start" position(doc s)) list("end" position(doc e))) }
+
+; ---- documents
+
+uri_path (uri) = {
+  p = if slice(uri 1 7) == "file://" { slice(uri 8 len(uri) - 7) } { uri }
+  percent_decode p 1 1 ""
+}
+percent_decode (s i run acc) = {
+  if i > len(s) { acc .. slice(s run i - run) } {
+    if s[i] == 37 and i + 2 <= len(s) {
+      ch = json_u_char(hex_val(s[i + 1]) * 16 + hex_val(s[i + 2]))
+      percent_decode s i + 3 i + 3 acc .. slice(s run i - run) .. ch
+    } {
+      percent_decode s i + 1 run acc
+    }
+  }
+}
+
+make_doc (uri text utf8) = {
+  .uri
+  .text
+  .utf8
+  path = uri_path(uri)
+  starts = line_starts(text 1 [0])
+  result = analyze(text path -1)
+}
+
+find_doc (docs uri) = {
+  if empty?(docs) { nil } { if head(docs).uri == uri { head(docs) } { find_doc tail(docs) uri } }
+}
+drop_doc (docs uri) = { filter(docs (= (d) { d.uri != uri })) }
+
+publish (doc) = {
+  diags = filter(head(doc.result) (= (d) { nth(d 5) == doc.path }))
+  items = map(diags (= (d) {
+    jobj(list("range" range(doc nth(d 1) nth(d 2))) list("severity" 1) list("source" "col") list("message" nth(d 4)))
+  }))
+  notify "textDocument/publishDiagnostics" jobj(list("uri" doc.uri) list("diagnostics" reduce(items (= (v x) { grow(v x) }) [])))
+}
+
+; ---- requests and notifications
+
+capabilities (utf8) = {
+  jobj(
+    list("positionEncoding" (if utf8 { "utf-8" } { "utf-16" }))
+    list("textDocumentSync" 1)
+    list("hoverProvider" true)
+    list("documentSymbolProvider" true))
+}
+
+offers_utf8 (encs i) = {
+  if encs == nil or i > len(encs) { false } { if encs[i] == "utf-8" { true } { offers_utf8 encs i + 1 } }
+}
+
+symbol_json (doc s) = {
+  r = range(doc nth(s 2) nth(s 3))
+  jobj(list("name" head(s)) list("kind" (if nth(s 4) == quote(function) { 12 } { 13 }))
+       list("range" r) list("selectionRange" r))
+}
+
+; returns the new state; `state` is { docs  utf8  done }
+handle (state msg) = {
+  method = jget(msg "method")
+  id = jget(msg "id")
+  params = jget(msg "params")
+  td = if params == nil { nil } { jget(params "textDocument") }
+  choose {
+    method == "initialize" {
+      gen = jget(jget(params "capabilities") "general")
+      utf8 = offers_utf8((if gen == nil { nil } { jget(gen "positionEncodings") }) 1)
+      respond id jobj(list("capabilities" capabilities(utf8)) list("serverInfo" jobj(list("name" "col-lsp"))))
+      new_state state.docs utf8 false
+    }
+    method == "textDocument/didOpen" {
+      doc = make_doc(jget(td "uri") jget(td "text") state.utf8)
+      publish doc
+      new_state cons(doc drop_doc(state.docs doc.uri)) state.utf8 false
+    }
+    method == "textDocument/didChange" {
+      changes = jget(params "contentChanges")
+      doc = make_doc(jget(td "uri") jget(changes[len(changes)] "text") state.utf8)
+      publish doc
+      new_state cons(doc drop_doc(state.docs doc.uri)) state.utf8 false
+    }
+    method == "textDocument/didClose" {
+      notify "textDocument/publishDiagnostics" jobj(list("uri" jget(td "uri")) list("diagnostics" []))
+      new_state drop_doc(state.docs jget(td "uri")) state.utf8 false
+    }
+    method == "textDocument/hover" {
+      doc = find_doc(state.docs jget(td "uri"))
+      h = if doc == nil { nil } { nth(analyze(doc.text doc.path offset(doc jget(params "position"))) 3) }
+      respond id (if h == nil { nil } {
+        jobj(list("contents" jobj(list("kind" "markdown") list("value" "```lisp\n" .. h .. "\n```"))))
+      })
+      state
+    }
+    method == "textDocument/documentSymbol" {
+      doc = find_doc(state.docs jget(td "uri"))
+      syms = if doc == nil { list() } { nth(doc.result 2) }
+      respond id reduce(map(syms (= (s) { symbol_json(doc s) })) (= (v x) { grow(v x) }) [])
+      state
+    }
+    method == "shutdown" {
+      respond id nil
+      state
+    }
+    method == "exit" { new_state state.docs state.utf8 true }
+    id != nil {
+      respond_error id -32601 "method not found: " .. str(method)
+      state
+    }
+    state
+  }
+}
+
+new_state (docs utf8 done) = {
+  .docs
+  .utf8
+  .done
+}
+
+serve (state) = {
+  msg = read_message()
+  if msg == nil { nil } {
+    next = handle(state msg)
+    if next.done { nil } { serve next }
+  }
+}
+
+serve new_state(list() false false)

@@ -1218,26 +1218,28 @@ check "packed-vec-roundtrip" (load_string (show pv_t)) pv_t
 check "read-pipe-map" ["1" "2" "3"]:map(load_string):reduce(+ 0) 6
 check "show-pipe" "(1 2)":load_string():show() "(1 2)"
 
-; 14. QoL: `= .x` self-export, `..` string/table concat, `{ ..t }` splice, unified lexical shadow rule
+; 14. QoL: `.x` self-export (the `.` stands in for `x = x`), `..` string/table concat, `{ ..t }` splice, unified lexical shadow rule
 V3q (x y) = {
-  = .x
-  = .y
+  .x
+  .y
   sum () = { x + y }
 }
 v3 = V3q(3 4)
 check "eq-dot-export" [v3.x v3.y v3.sum()] [3 4 7]
 check "eq-dot-keys" keys(v3) quote((x y sum))
 alias_q (a) = {
-  = .a
+  .a
   a = a * 10
   a
 }
 check "eq-dot-alias-shadow" alias_q(7) 70
 check "eq-dot-block" {
   z = 5
-  = .z
+  .z
   z + 1
 } 6
+V3one (x y z) = { .x .y .z }
+check "dot-export-one-line" keys(V3one(1 2 3)) quote((x y z))
 check "concat-str" ("hello" .. " " .. "world") "hello world"
 check "concat-str-glued" ("a" .. "b" .. "c") "abc"
 check "concat-prec-min" ("a" .. "b" == "ab") true

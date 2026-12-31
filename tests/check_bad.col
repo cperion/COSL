@@ -1,0 +1,11 @@
+; Deliberate mistakes for `col --check` (expected output: check_bad.expected).
+f (x) = { x + y }
+g (a) = { a ) }
+h (n) = { n * 2 }
+h (n) = { n }
+k (n) = {
+  if n > 0 { "pos" }
+  else { nope(n) }
+}
+print f(1) h(2) k(3)
+broken = (if true { 1 } {

@@ -180,7 +180,7 @@ In COL, there is no `def`, `define`, `fun`, `lambda`, `struct`, `class`, `record
 | **`x = val`** | `(= x val...)` | **3+ parts**, symbol `x` | Eager immutable value binding (delivers `val` if last in block) |
 | **`(a b) = { ... }`** | `(= (a b) body...)` | **3+ parts**, list `(a b)` | Anonymous closure (`()` for 0 args, `(a & xs)` for variadic) |
 | **`f (a b) = { ... }`** | `(= f (a b) body...)` | **4+ parts**, symbol + list | Named self-recursive closure (statement, field, or expression!) |
-| **`= .x`** | `(= x x)` | **2 parts**, symbol `.x` | Binding sugar: binds `x` to the enclosing `x` (self-export in `{ }` blocks, lexical alias in value blocks) |
+| **`.x`** | `(= x x)` | symbol `.x` as a statement | Binding sugar: the prefix `.` stands in for `x = x`, binding `x` to the enclosing `x` (self-export in `{ }` blocks, lexical alias in value blocks). Several on one line: `{ .x .y .z }` |
 
 And inside any closure parameter list `(p_1 p_2 ...)`, **three parameter shapes** unify ordinary functions, typed functions, and compile-time syntax macros with **zero** extra syntax rules:
 
@@ -311,20 +311,39 @@ b.norm.x        ; => 3
 Public from the record's point of view, transparent to the debugger — consistent with the rest of COL's *everything is inspectable* uniformity.
 
 
-#### F. `= .x`, `..` Concat/Merge, `{ ..t }` Splice & the Unified Lexical Shadow Rule
+#### F. `.x`, `..` Concat/Merge, `{ ..t }` Splice & the Unified Lexical Shadow Rule
 
 Three small rules, one model (**a closure environment is an ordered lexical scope**):
 
-- **`= .x` ≡ `x = x`** — binding sugar (valid in `{ ... }` namespace blocks and value blocks): self-export an enclosing `x` as field `x` with no repeated name; in a value block it is a lexical alias.
+- **`.x` ≡ `x = x`** — binding sugar (valid in `{ ... }` namespace blocks and value blocks): `.x` already names the field, so the prefix `.` stands in for the whole binding — self-export an enclosing `x` as field `x` with no repeated name; in a value block it is a lexical alias. A line of only `.x` names exports each one: `Vec3 (x y z) = { .x .y .z }`.
 - **`..` is binary infix concat/merge** (`a .. b`, glued `a..b`, precedence 5 like `+`/`-`): on two strings it concatenates (`"a" .. "b" == "ab"`); on two closures it merges their ordered environments (`(.. t1 t2)`), producing a `{ ... }`-style namespace closure whose layout is `t1`'s fields followed by `t2`'s.
 - **`{ ..t }` splices** at block level (`..t` glued, `.. t` on its own line, or `..(expr)` for arbitrary expressions): a `{ ... }` block containing splices desugars into `{ segment } .. t .. { segment } ...`, so each segment keeps the static zero-cost closure layout and segments concatenate in order at runtime. Blocks without splices are untouched (still a single static closure). Callable objects (`{ ... ; (args) = ... }`) cannot be combined with splices (the merged result is a lookup table, not a callable).
+
+**One meaning of `.`: a slot in an environment.** A closure's environment *is* its namespace, and a namespace is just a closure whose captures have names. So reading a field, capturing a variable and exporting a field are the same operation seen from three sides — *`x` is a slot in this environment*:
+
+| You write | It means | In the implementation |
+|---|---|---|
+| `o.x` | the slot `x` of `o`'s environment | `get` scans `o`'s `env_names` for `x` and reads `UPVAL(o, i)` |
+| `x` used inside a closure, bound outside | capture: `x` becomes a slot of the closure's environment | `resolve_ref` kind 2: `x` joins the closure's `caps`, read as an `upval` |
+| `.x` | the slot `x` of *this* environment, filled from the enclosing `x` | `x = x`: the captured `x` lands in a slot exported through `env_names` |
+
+```lisp
+Counter (n) = {
+  .n                      ; capture n, and name the slot: a field
+  next () = { Counter(n + 1) }
+}
+c = Counter(41).next()
+c.n                       ; => 42 — reading the slot from outside
+```
+
+`o.x` asks *another* environment for `x`; `.x` means *this* environment's `x`. The prefix `.` is not a separate feature that happens to look like field access — it is field access, pointed at the current namespace. (One practical consequence: in the language server, "go to definition" for `o.x`, for `.x` and for a captured `x` is one query — find the binding that fills slot `x`.)
 
 **The unified lexical shadow rule**: wherever a name is bound twice in one lexical environment — `=` statements in a block, namespace fields, or `..`-merged/`..`-spliced tables — order decides: **the last binding wins**, exactly like `=` shadowing in nested scopes. There is no override/dedupe pass: `get`/`.field` scans `env_names` from the end (and PE/JIT field folding picks the last matching slot), while `keys(obj)` still reports every slot in order (a repeated name means the later slot shadows the earlier one — the shadowed binding stays inspectable, consistent with §4.1C/E).
 
 ```lisp
 Vec2 (x y) = {
-  = .x                         ; field x <- enclosing x
-  = .y
+  .x                           ; field x <- enclosing x
+  .y
   norm () = { x * x + y * y }
 }
 base = {
@@ -1008,3 +1027,61 @@ print reduce((= (acc t) acc + await(t)) 0 workers)  ; parallel JIT loops
 ```
 
 **Design invariant**: every asynchronous construct is a closure handle with the same shape `(Fn*, env)` / immediate id, every wait is a park/wake on a wait queue, and task state lives in reusable arena slices (zero GC). That keeps the language surface small while making actors, promises, tasks, channels, timers and file-descriptor readiness one system.
+
+## 15. Tooling: `--check` and the Language Server
+
+In most languages a language server is a second compiler front end that drifts from the real one. In COL the reader, the macro expander and the scope resolver are part of the runtime, so **the language is its own language server**: the tooling asks COL itself, through one primitive, and the server is an ordinary COL program.
+
+### 15.1 `col --check file.col`
+
+Reads, macro-expands and compiles a file **without running any of it**, and prints every problem as `file:line:col: message` (exit status 1 if there are any):
+
+```
+tests/check_bad.col:3:13: unexpected ')'
+tests/check_bad.col:5:1: 'h' is already defined
+tests/check_bad.col:2:15: undefined name 'y'
+```
+
+- **Nothing runs.** Functions compile; `x = expr` compiles `expr` and binds `x` to that unrun closure; imports are checked recursively. Macro expansion does run, because expanding *is* the meaning of a macro use. A consequence: a macro that only exists after running code (`m = make_macro()`) is unknown to the checker.
+- **Undefined names** are found statically: the lowerer binds globals late, so the checker collects every global reference and reports the ones no definition, import or prelude provides.
+- **Recovery**: a reader error skips to the next line that starts in column 0 (where top-level definitions begin), so one broken brace does not hide the rest of the file. Unclosed `(`, `[`, `{` and `"` point at the opener.
+- Native builds only (recovering from one problem to report the next needs `setjmp`).
+
+### 15.2 Spans: where every form came from
+
+The reader is lossy on purpose (infix, `.field`, `{ }`, `else` all vanish into S-expressions), so the checker records **spans** while reading, only when checking (normal runs pay nothing):
+
+- **Atoms have no identity** — symbols are interned, numbers are immediates — so a span lives on the cons cell that *holds* an element: **span(cell) = byte range of `HEAD(cell)`**. That gives a distinct range to each occurrence of `x`, and to every nested form through the cell holding it.
+- `alias_blocks` keeps the text's length byte for byte (`else` becomes 4 spaces; a folded line break becomes a soft newline that counts as a line but does not end one), so **every reader offset is a source-file offset**.
+
+### 15.3 `analyze(text path at)`
+
+The one primitive the tooling needs. It checks `text` as if it were the file at `path` and returns plain data:
+
+```
+(diagnostics symbols hover)
+  diagnostic = (start end line "message" "file")   byte offsets into text
+  symbol     = ("name" start end kind)              top-level bindings; kind is function / variable
+  hover      = the desugared S-expression at byte offset `at`, or nil (pass -1 to skip)
+```
+
+It runs the check in a **forked child process**, which starts from exactly the prelude's definitions. So nothing the checked file defines reaches the caller, nothing it allocates outlives the call (compiling never frees `Fn` ids or perm space), and a checker crash on half-typed code comes back as one diagnostic instead of killing the editor's server.
+
+### 15.4 The server: `tools/lsp.col`
+
+```bash
+./col tools/lsp.col     # LSP over stdin/stdout
+make test-lsp           # end-to-end protocol test (python3)
+```
+
+Written in COL (~250 lines plus `tools/json.col`): `Content-Length` framing, JSON in and out, and translation between `analyze`'s byte offsets and LSP positions (UTF-8 when the client offers it, UTF-16 otherwise). It supports full-document sync, diagnostics, document symbols, and **hover that shows the desugared form** — hover `x == 0` and see `(== x 0)`, hover a `+` and see the whole `(+ (sq 3) w)` — a way to learn the reader laws while editing.
+
+Point your editor at it as a stdio language server for `*.col` files, e.g. Neovim:
+
+```lua
+vim.lsp.start({ name = "col", cmd = { "/path/to/col", "/path/to/tools/lsp.col" } })
+```
+
+Known limit: in JSON input, `\uXXXX` escapes outside ASCII decode as `?` (COL can't yet build a string from byte values). Editors send non-ASCII text as raw UTF-8, which works.
+
+Next stages: go-to-definition, find references and rename (the lowerer already classifies every name; it needs to report the cell each name came from), then completion, then a live mode that evaluates forms in a running image.

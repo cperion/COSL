@@ -6,7 +6,7 @@ HEADERS = col.h jit.h stencils.h
 
 WASM_CFLAGS ?= --target=wasm32-wasi -Wno-deprecated --sysroot=/usr/wasm32-wasi -nodefaultlibs -lc -D_WASI_EMULATED_MMAN -std=gnu11 -O2 -Wall -Wextra -Werror
 
-.PHONY: all stencils wasm test test-wasm test-embed embed bench clean
+.PHONY: all stencils wasm test test-wasm test-embed test-lsp embed bench clean
 
 all: col
 
@@ -73,6 +73,16 @@ test: col col_poison embed_test
 	@echo "ALL COL (.col) TESTS PASSED BIT-EXACT ACROSS ALL 9 RUNS!"
 	@echo "=== [7/7] C embedding API (col.h: open/eval/register/call/close) ==="
 	./embed_test
+	@echo "=== [8/8] Static checker (col --check): no false positives, exact diagnostics ==="
+	./col --check tests/test.col
+	./col --check tools/lsp.col
+	./col --check tests/check_bad.col > /tmp/col_check.txt || true
+	diff -u tests/check_bad.expected /tmp/col_check.txt
+	@rm -f /tmp/col_check.txt
+	@echo "CHECKER PASSED"
+
+test-lsp: col
+	python3 tests/lsp_test.py
 
 bench: col
 	./col --stats tests/bench.col
