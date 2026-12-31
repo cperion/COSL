@@ -1,0 +1,231 @@
+; scene_svg.col — Staged Curry Builders, Composite Scene Graph & Multi-Block SVG/HTML DSL in COL
+;
+; Showcases:
+;   1. `{ ... }` structs & 2D affine matrix algebra (`Vec2`, `Mat2`, `BBox`)
+;   2. `{ ... }` curry chains (`Paint(fill)(stroke)(width)`) — simultaneously inspectable data & callable styler!
+;   3. Composite Pattern (`Circle`, `Rect`, `Star5`, `Group`) built immutably with stack-tip `grow`
+;   4. Cedric's device (`activity html-report`) + `also` multi-block DSL generating a complete styled HTML+SVG document
+
+min2 (a b) = { if a < b { a } else { b } }
+max2 (a b) = { if a > b { a } else { b } }
+
+; --- 1. 2D Vectors, Bounding Boxes, & Integer-Scaled Affine Transforms (fixed-point 1000 = 1.0) ---
+Vec2 (x y) = {
+    x = x
+    y = y
+    add (o) = { Vec2 x + o.x y + o.y }
+    sub (o) = { Vec2 (- x o.x) (- y o.y) }
+    dot (o) = { (x * o.x) + (y * o.y) }
+}
+
+BBox (x0 y0 x1 y1) = {
+    x0 = x0
+    y0 = y0
+    x1 = x1
+    y1 = y1
+    width () = { - x1 x0 }
+    height () = { - y1 y0 }
+    union (o) = {
+      BBox min2(x0 o.x0) min2(y0 o.y0) max2(x1 o.x1) max2(y1 o.y1)
+    }
+}
+
+; 2x3 affine matrix in 1/1000 fixed-point: [a b tx; c d ty]
+Mat2 (a b tx c d ty) = {
+    a = a
+    b = b
+    tx = tx
+    c = c
+    d = d
+    ty = ty
+    apply (p) = {
+      Vec2 div((a * p.x) + (b * p.y) 1000) + tx div((c * p.x) + (d * p.y) 1000) + ty
+    }
+    then (m) = {
+      ; m * self
+      Mat2 div((m.a * a) + (m.b * c) 1000) div((m.a * b) + (m.b * d) 1000) (div((m.a * tx) + (m.b * ty) 1000) + m.tx) div((m.c * a) + (m.d * c) 1000) div((m.c * b) + (m.d * d) 1000) (div((m.c * tx) + (m.d * ty) 1000) + m.ty)
+    }
+}
+
+translate (dx dy) = { Mat2 1000 0 dx 0 1000 dy }
+scale_pct (sx sy) = { Mat2 sx * 10 0 0 0 sy * 10 0 }
+
+; --- 2. `{ ... }` Curry Chain: `Paint(fill)(stroke)(width)` ---
+; Every partial application stage is BOTH an inspectable struct AND a callable function!
+Paint (fill) = {
+    fill = fill
+    (stroke) = {
+        fill = fill
+        stroke = stroke
+        (width) = {
+            fill = fill
+            stroke = stroke
+            width = width
+            svg_attrs () = {
+              str "fill=\"" fill "\" stroke=\"" stroke "\" stroke-width=\"" width "\""
+            }
+            (shape) = { shape.with_paint(fill stroke width) }
+        }
+    }
+}
+
+DefaultPaint = Paint("#3a86ff")("#0b132b")(2)
+
+; --- 3. Composite Scene Graph (`Circle`, `Rect`, `Group` with `grow`) ---
+Circle (center r paint) = {
+    kind = quote(circle)
+    center = center
+    r = r
+    paint = paint
+    with_paint (f s w) = { Circle center r Paint(f)(s)(w) }
+    count () = { 1 }
+    area () = { div(314 * (r * r) 100) }
+    bounds () = { BBox (- center.x r) (- center.y r) center.x + r center.y + r }
+    transform (m) = {
+      nc = m.apply(center)
+      edge = m.apply(Vec2(center.x + r center.y))
+      dx = (if edge.x >= nc.x (- edge.x nc.x) (- nc.x edge.x))
+      Circle nc dx paint
+    }
+    to_svg () = {
+      str "<circle cx=\"" center.x "\" cy=\"" center.y "\" r=\"" r "\" " paint.svg_attrs() "/>"
+    }
+}
+
+Rect (pos w h paint) = {
+    kind = quote(rect)
+    pos = pos
+    w = w
+    h = h
+    paint = paint
+    with_paint (f s sw) = { Rect pos w h Paint(f)(s)(sw) }
+    count () = { 1 }
+    area () = { w * h }
+    bounds () = { BBox pos.x pos.y pos.x + w pos.y + h }
+    transform (m) = {
+      p0 = m.apply(pos)
+      p1 = m.apply(Vec2(pos.x + w pos.y + h))
+      x0 = min2(p0.x p1.x)
+      y0 = min2(p0.y p1.y)
+      Rect Vec2(x0 y0) (max2(p0.x p1.x) - x0) (max2(p0.y p1.y) - y0) paint
+    }
+    to_svg () = {
+      str "<rect x=\"" pos.x "\" y=\"" pos.y "\" width=\"" w "\" height=\"" h "\" " paint.svg_attrs() "/>"
+    }
+}
+
+Group (children) = {
+    kind = quote(group)
+    children = children
+    add (ch) = { Group grow(children ch) }
+    with_paint (f s w) = {
+      loop (i n out) = {
+        if i > n { Group(out) } else { loop i + 1 n grow(out children[i].with_paint(f s w)) }
+      }
+      loop 1 len(children) []
+    }
+    count () = {
+      loop (i n acc) = {
+        if i > n { acc } else { loop i + 1 n acc + children[i].count() }
+      }
+      loop 1 len(children) 0
+    }
+    area () = {
+      loop (i n acc) = {
+        if i > n { acc } else { loop i + 1 n acc + children[i].area() }
+      }
+      loop 1 len(children) 0
+    }
+    bounds () = {
+      loop (i n bb) = {
+        if i > n { bb } else { loop i + 1 n bb.union(children[i].bounds()) }
+      }
+      if len(children) == 0 { BBox(0 0 0 0) } else { loop 2 len(children) children[1].bounds() }
+    }
+    transform (m) = {
+      loop (i n out) = {
+        if i > n { Group(out) } else { loop i + 1 n grow(out children[i].transform(m)) }
+      }
+      loop 1 len(children) []
+    }
+    to_svg () = {
+      loop (i n acc) = {
+        if i > n { str("<g>" acc "</g>") } else { loop i + 1 n str(acc children[i].to_svg()) }
+      }
+      loop 1 len(children) ""
+    }
+}
+
+; Build a hierarchical solar/gear cluster using curried `Paint` stages + `grow`
+GoldBase = Paint("#f4d35e")
+GoldDark = GoldBase("#0b132b")
+SunStyle = GoldDark(3)
+CoralStyle = Paint("#ee964b")("#0b132b")(2)
+CyanStyle = Paint("#00bbf9")("#0b132b")(1)
+
+make_satellite (idx) = {
+  ox = (idx * 35) - 140
+  oy = ((idx % 3) * 40) - 40
+  pod = Group([]).add(Rect(Vec2(ox - 12 oy - 12) 24 24 CoralStyle)).add(Circle(Vec2(ox oy) 8 CyanStyle))
+  pod
+}
+
+add_satellites (i n grp) = {
+  if i > n { grp } else { add_satellites i + 1 n grp.add(make_satellite(i)) }
+}
+
+base_cluster = add_satellites(1 8 Group([]).add(Circle(Vec2(0 0) 30 SunStyle)))
+
+; Stamp 25 transformed copies across a 5x5 grid (25 * 17 = 425 leaf shapes!)
+build_grid (r c grp) = {
+  choose {
+    r > 5  grp
+    c > 5  build_grid r + 1 1 grp
+    {
+      xf = scale_pct(50 50).then(translate(c * 160 r * 120))
+      cell = (if ((r + c) % 2) == 0 base_cluster.transform(xf) SunStyle(base_cluster.transform(xf)))
+      build_grid r c + 1 grp.add(cell)
+    }
+  }
+}
+
+world = build_grid(1 1 Group([]))
+bb = world.bounds()
+
+; --- 4. Cedric's Device (`activity`): HTML + CSS + SVG Report DSL ---
+activity report_page (title) {
+  style_tag (rules) = { str "<style>" rules "</style>" }
+  rule (sel decls) = { str sel " { " decls " } " }
+  prop (k v) = { str k ":" v ";" }
+  h1 (txt) = { str "<h1>" txt "</h1>" }
+  metric (label val) = { str "<div class=\"metric\"><b>" label ":</b> " val "</div>" }
+  svg_canvas (w h inner) = {
+    str "<svg width=\"" w "\" height=\"" h "\">" inner "</svg>"
+  }
+}
+
+build_report (scene box) = {
+  report_page "COL Scene Report" {
+    str(
+      style_tag(str(
+        rule("body" str(prop("background" "#0b132b") prop("color" "#e0e1dd")))
+        rule(".metric" prop("margin" "4px 0"))
+      ))
+      h1(title)
+      metric("Leaf Shapes" scene.count())
+      metric("Total Area" scene.area())
+      metric("Bounding Box" [box.x0 box.y0 box.x1 box.y1])
+      svg_canvas(960 720 scene.to_svg())
+    )
+  }
+}
+
+; Note: `report-page` evaluates its blocks in order and returns the last block (`also` body);
+; let's also test a two-block collector function combined with Cedric's device!
+html_out = build_report(world bb)
+
+print "curried paint stages:" [GoldBase.fill GoldDark.stroke SunStyle.width]
+print "scene leaf count:" world.count()
+print "scene total area:" world.area()
+print "scene bounds [x0 y0 x1 y1 w h]:" [bb.x0 bb.y0 bb.x1 bb.y1 bb.width() bb.height()]
+print "rendered svg+html bytes:" len(html_out)

@@ -1,7 +1,7 @@
 /* jit.h: Homoiconic Single-IR SBBV + Stitch/PE Fusion + Post-PE Regalloc
- *        + Direct 3-Category Copy-and-Patch x86-64 JIT for Cedric's Lisp. */
-#ifndef CLISP_JIT_H
-#define CLISP_JIT_H
+ *        + Direct 3-Category Copy-and-Patch x86-64 JIT for COL. */
+#ifndef COL_JIT_H
+#define COL_JIT_H
 
 #define MAX_VERSIONS         256
 #define MAX_PROMOTE_VERSIONS 4096
@@ -116,10 +116,6 @@ typedef struct { Version **vers; int16_t *nvers; void ***ret_rows; } FnJit;
 
 static int32_t g_main_counters[MAX_COUNTERS];
 static double  g_main_fconst[4096];
-#if CL_HAS_THREADS
-static int32_t g_actor_counters[MAX_ACTOR_SLOTS][ACTOR_MAX_CNT];
-static double  g_actor_fconst[MAX_ACTOR_SLOTS][ACTOR_MAX_FC];
-#endif
 
 static CL_TLS FnJit   *g_fn_jit;
 static CL_TLS int32_t *g_counters;
@@ -133,18 +129,11 @@ static CL_TLS int32_t  g_nexits, g_cap_exits;
 static CL_TLS KeyFacts *g_call_kfs;
 static CL_TLS int32_t  g_ncall_kfs, g_cap_call_kfs;
 
-static inline void ensure_jit_tls(void) {
-  if (g_counters) return;
-#if CL_HAS_THREADS
-  if (g_cur_actor_slot >= 0) {
-    g_counters = g_actor_counters[g_cur_actor_slot]; g_max_cnt = ACTOR_MAX_CNT;
-    g_fconst   = g_actor_fconst[g_cur_actor_slot];   g_max_fc  = ACTOR_MAX_FC;
-    return;
-  }
-#endif
-  g_counters = g_main_counters; g_max_cnt = MAX_COUNTERS;
-  g_fconst   = g_main_fconst;   g_max_fc  = 4096;
-}
+static void jit_thread_init(void);
+/* May this thread bake addresses on the bound Vm's stacks into its (thread-lifetime) code?
+ * Only if it owns them for life: main on its own stacks, or an actor thread on its slot.
+ * Not a worker or an inline-run task, whose slot is reused by the next task. */
+static inline int thread_owns_stacks(void) { return g_cur_actor_slot < 0 || g_cur_actor_slot == g_actor_thread_slot; }
 
 static inline FnJit *fn_jit(const Fn *fn) {
   if (!g_fn_jit) g_fn_jit = calloc(MAX_FNS, sizeof(FnJit));
@@ -158,7 +147,7 @@ static inline FnJit *fn_jit(const Fn *fn) {
 }
 
 static int32_t intern_fconst(double d) {
-  ensure_jit_tls();
+  jit_thread_init();
   uint64_t b; memcpy(&b, &d, 8);
   for (int32_t i = 0; i < g_nfconst; i++) {
     uint64_t e; memcpy(&e, &g_fconst[i], 8);
@@ -237,7 +226,7 @@ static int key_eq(const KeyFacts *a, const KeyFacts *b) {
 }
 
 static Version *version_for(Fn *fn, int16_t pt, const KeyFacts *req) {
-  ensure_jit_tls();
+  jit_thread_init();
   FnJit *fj = fn_jit(fn);
   KeyFacts kf = *req;
   if (fj->nvers[pt] >= MAX_VERSIONS) {
@@ -250,7 +239,7 @@ static Version *version_for(Fn *fn, int16_t pt, const KeyFacts *req) {
 
   Version *v = calloc(1, sizeof(Version));
   v->fn = fn; v->point = pt; v->key = kf;
-  v->id = (int32_t)(++g_vm.nversions);
+  v->id = (int32_t)(++g_ts.nversions);
   if (v->id >= g_cap_vers) {
     g_cap_vers = g_cap_vers ? 2 * g_cap_vers : 512;
     g_vers = realloc(g_vers, (size_t)g_cap_vers * sizeof(Version *));
@@ -354,7 +343,7 @@ static int ast_has_live_alloc_or_call(V e) {
          h == s_cons || h == s_cons_b || h == s_cons_chk || h == s_cons_chk_b ||
          h == s_vec || h == s_vec_b || h == s_grow || h == s_grow_b || h == s_grow_f64 || h == s_grow_f64_b ||
          h == s_clos || h == s_clos_b || h == s_box_flt || h == s_box_flt_b ||
-         h == s_apply_many || h == s_defer_push;
+         h == s_apply_many || h == s_defer_push || h == s_host_call;
 }
 
 static int32_t pe_new_slot(PECtx *P, Fact **p_uf, Fact f) {
@@ -734,6 +723,12 @@ static V pe_rhs(PECtx *P, Stitch *S, Fn *fn, V rhs, V *fmap, Fact **p_uf,
     *out_f = fact_any();
     return plist4(h, SECOND(rhs), m, FOURTH(rhs));
   }
+  if (h == s_host_call) {
+    V m = pe_mat(P, p_uf, pre, map_atom(fmap, THIRD(rhs)));
+    P->has_alloc = 1;
+    *out_f = fact_any();
+    return plist3(h, SECOND(rhs), m);
+  }
 
   /* Arithmetic `(op a b line)` */
   int pr = S_SYM(h)->prim;
@@ -1036,11 +1031,17 @@ static V pe_rhs(PECtx *P, Stitch *S, Fn *fn, V rhs, V *fmap, Fact **p_uf,
         V c = (NUM(afs[1].cval) >= 1 && l != EMPTY) ? HEAD(l) : NIL;
         *out_f = fact_const(c, 0); return make_const_atom(c, 0);
       }
+      if (afs[0].is_const && IS(afs[0].cval, STR) && afs[1].is_const && IS_INT(afs[1].cval)) {
+        int64_t i = NUM(afs[1].cval);
+        V c = (i >= 1 && (size_t)i <= LEN(afs[0].cval)) ? INT((int64_t)(unsigned char)TEXT(afs[0].cval)[i - 1]) : NIL;
+        *out_f = fact_const(c, 0); return make_const_atom(c, 0);
+      }
       V m0 = pe_mat(P, p_uf, pre, args[0]), m1 = pe_mat(P, p_uf, pre, args[1]);
       if (afs[1].is_const) m1 = make_const_atom(afs[1].cval, afs[1].promoted);
       pe_guard(p_uf, pre, m1, afs[1], F_INT, s_g_int, plist2(h, ln));
       *out_f = fact_any();
       if (afs[0].kind == F_VEC) return *out_cond = plist3(s_uvecnth, m0, m1);
+      if (afs[0].kind == F_STR) return *out_cond = plist3(s_ustrnth, m0, m1);
       P->has_alloc = 1;
       return plist4(h, ln, m0, m1);
     }
@@ -1059,7 +1060,7 @@ static V pe_rhs(PECtx *P, Stitch *S, Fn *fn, V rhs, V *fmap, Fact **p_uf,
           VObj *vo = &P->vobjs[afs[0].vobj_id - 1];
           if (vo->op == s_clos || vo->op == s_clos_b) {
             Fn *ofn = g_fns[vo->fn_id];
-            for (int i = 0; i < ofn->n_fields; i++) if (ofn->env_names[i] == ksym) {
+            for (int i = ofn->n_fields - 1; i >= 0; i--) if (ofn->env_names[i] == ksym) {
               *out_f = vo->ffacts[i];
               return vo->fields[i];
             }
@@ -1067,7 +1068,7 @@ static V pe_rhs(PECtx *P, Stitch *S, Fn *fn, V rhs, V *fmap, Fact **p_uf,
         }
         if (afs[0].is_const && IS(afs[0].cval, FN)) {
           Fn *ofn = FN_OF(afs[0].cval);
-          for (int i = 0; i < ofn->n_fields; i++) if (ofn->env_names[i] == ksym) {
+          for (int i = ofn->n_fields - 1; i >= 0; i--) if (ofn->env_names[i] == ksym) {
             V fv = UPVAL(afs[0].cval, (size_t)i);
             *out_f = fact_const(fv, 0);
             return make_const_atom(fv, 0);
@@ -1075,7 +1076,7 @@ static V pe_rhs(PECtx *P, Stitch *S, Fn *fn, V rhs, V *fmap, Fact **p_uf,
         }
         if (afs[0].kind == F_FN && afs[0].fn_id) {
           Fn *ofn = g_fns[afs[0].fn_id];
-          for (int i = 0; i < ofn->n_fields; i++) if (ofn->env_names[i] == ksym) {
+          for (int i = ofn->n_fields - 1; i >= 0; i--) if (ofn->env_names[i] == ksym) {
             V m0 = pe_mat(P, p_uf, pre, args[0]);
             uint16_t mfid = ofn->env_fn_ids ? ofn->env_fn_ids[i] : 0;
             *out_f = mfid ? (Fact){ F_FN, 0, 0, afs[0].on_b, mfid, 0, 0, 0, 0 } : fact_any();
@@ -1785,7 +1786,7 @@ static int rhs_is_pure(V rhs) {
          h == s_fadd || h == s_fsub || h == s_fmul || h == s_fdiv || h == s_idiv_f ||
          h == s_fsqrt || h == s_itof || h == s_unbox_flt ||
          h == s_uhead || h == s_utail || h == s_uempty || h == s_ufalse || h == s_utype ||
-         h == s_uveclen || h == s_ustrlen || h == s_uvecnth ||
+         h == s_uveclen || h == s_ustrlen || h == s_uvecnth || h == s_ustrnth ||
          h == s_upval || h == s_not || h == s_type;
 }
 
@@ -2029,7 +2030,7 @@ static int build_version(Version *v, int fusing, unsigned scc_id, Version *root_
 }
 
 /* ============================================================================
- * 3. Tarjan SCC Hot-Loop Detector & `--loops` Cedric's Lisp Pretty-Printer
+ * 3. Tarjan SCC Hot-Loop Detector & `--loops` COL Pretty-Printer
  * ============================================================================ */
 typedef struct {
   const Version *v;
@@ -2043,7 +2044,7 @@ static int show_is_pure_rhs(V r) {
   V h = HEAD(r);
   if (h == s_if || h == s_let || h == s_scope_o || h == s_scope_c ||
       h == s_call || h == s_tail || h == s_exit || h == s_promote || h == s_jver ||
-      h == s_defer_push || h == s_defer_pop || h == s_apply_many) return 0;
+      h == s_defer_push || h == s_defer_pop || h == s_apply_many || h == s_host_call) return 0;
   if (IS(h, SYM) && S_SYM(h)->prim >= 0 && (g_prims[S_SYM(h)->prim].flags & PF_EFFECT)) return 0;
   return 1;
 }
@@ -2136,16 +2137,16 @@ static void show_rhs(const LoopShow *L, V r, int parens) {
   } else if (h == s_clos || h == s_clos_b) {
     Fn *cfn = g_fns[NUM(SECOND(r))];
     if (cfn->is_ns) {
-      fputs("let {", stderr);
+      fputs("= {", stderr);
       int i = 0;
       for (V l = TAIL(TAIL(r)); l != EMPTY; l = TAIL(l), i++) {
         if (i) fputc(';', stderr);
-        fprintf(stderr, " let %s ", S_SYM(cfn->env_names[i])->text);
+        fprintf(stderr, " = %s ", S_SYM(cfn->env_names[i])->text);
         show_atom(L, HEAD(l));
       }
       fputs(" }", stderr);
     } else {
-      fputs("let ...", stderr);
+      fputs("= ...", stderr);
       for (V l = TAIL(TAIL(r)); l != EMPTY; l = TAIL(l)) { fputc(' ', stderr); show_atom(L, HEAD(l)); }
     }
   } else if (h == s_grow || h == s_grow_b || h == s_grow_f64 || h == s_grow_f64_b) {
@@ -2158,7 +2159,7 @@ static void show_rhs(const LoopShow *L, V r, int parens) {
     int fk = (int)NUM(THIRD(r));
     int ti = fk==F_INT ? 0 : fk==F_LIST ? 3 : fk==F_STR ? 4 : fk==F_FN ? 5 : fk==F_FLT ? 9 : 8;
     fputs("== (type ", stderr); show_atom(L, SECOND(r)); fprintf(stderr, ") \"%s\"", TEXT(g_vm.type_names[ti]));
-  } else if (h == s_uvecnth || h == s_uvecnth_f64) {
+  } else if (h == s_uvecnth || h == s_uvecnth_f64 || h == s_ustrnth) {
     fputs("nth ", stderr); show_atom(L, SECOND(r)); fputc(' ', stderr); show_atom(L, THIRD(r));
   } else if (h == s_fadd || h == s_fsub || h == s_fmul || h == s_fdiv || h == s_idiv_f) {
     const char *op = h==s_fadd ? "+" : h==s_fsub ? "-" : h==s_fmul ? "*" : "/";
@@ -2199,7 +2200,7 @@ static void show_expr(const LoopShow *L, V e, int ind) {
       if (show_can_inline(L, s)) { e = FOURTH(e); continue; }
       V rhs = THIRD(e);
       while (IS(rhs, PAIR) && HEAD(rhs) == s_guard) rhs = list_at(rhs, 4);
-      fprintf(stderr, "%*slet v%d ", ind, "", s);
+      fprintf(stderr, "%*s= v%d ", ind, "", s);
       if (IS(rhs, PAIR) && (HEAD(rhs) == s_if || HEAD(rhs) == s_let)) {
         fprintf(stderr, "{\n"); show_expr(L, rhs, ind + 2); fprintf(stderr, "%*s}\n", ind, "");
       } else {
@@ -2272,7 +2273,7 @@ static void show_fused_loop(const Version *root, const Version *lv, int scc_n) {
     uint8_t fk = root->key.slots[i].kind; V nm = fn->slot_names[cp->live[i]];
     if (fk && nm) fprintf(stderr, ", %s is %s", S_SYM(nm)->text, fw[fk]);
   }
-  fprintf(stderr, "\nlet %s_loop (", fn->name ? S_SYM(fn->name)->text : "fn");
+  fprintf(stderr, "\n= %s_loop (", fn->name ? S_SYM(fn->name)->text : "fn");
   int self_us = -1;
   for (int16_t e = 0; e < root->n_entry; e++) {
     if (e) fputc(' ', stderr);
@@ -2361,14 +2362,14 @@ static inline void fuse_hot_loop(Version *hot) {
   memcpy(lv->entry_fslots, root->entry_fslots, (size_t)root->n_entry * sizeof(int16_t));
   if (!build_version(lv, 1, T.id, root, 0)) { free(lv->entry_fslots); free(lv); free(T.stk); return; }
 
-  lv->id = (int32_t)(++g_vm.nversions);
+  lv->id = (int32_t)(++g_ts.nversions);
   if (lv->id >= g_cap_vers) { g_cap_vers = 2 * g_cap_vers; g_vers = realloc(g_vers, (size_t)g_cap_vers * sizeof(Version *)); }
   g_vers[lv->id] = lv;
   lv->compiled = lv->hot_seen = 1;
   if (g_vm.show_loops) show_fused_loop(root, lv, n);
   emit_version_native(lv);
 
-  root->fused_count++; g_vm.nfused++;
+  root->fused_count++; g_ts.nfused++;
   for (int i = 0; i < n; i++) T.stk[i]->inside = root;
   if (root->instead) root->instead->for_ver = 0;
   root->instead = lv; lv->for_ver = root;
@@ -2384,15 +2385,25 @@ CL_SLOW_CC uint64_t cl_jit_rt(Vm *S, int64_t op, int64_t aux);
 #include "stencils.h"
 
 static char g_main_code[MAIN_HOT_CAP + MAIN_RARE_CAP] __attribute__((aligned(65536)));
-#if CL_HAS_THREADS
-static char g_actor_codes[MAX_ACTOR_SLOTS][ACTOR_HOT_CAP + ACTOR_RARE_CAP] __attribute__((aligned(65536)));
-static int  g_actor_code_prot[MAX_ACTOR_SLOTS];
-#endif
 static int g_main_code_prot;
+#if CL_HAS_THREADS
+/* JIT resources of one non-main thread. Static (not malloc'd) so stencils can reach the
+ * counters and constants with rel32 displacements from the code. */
+typedef struct {
+  char code[ACTOR_HOT_CAP + ACTOR_RARE_CAP];
+  int32_t counters[ACTOR_MAX_CNT];
+  double fconst[ACTOR_MAX_FC];
+  int prot;
+} __attribute__((aligned(65536))) JitHome;
+static JitHome g_actor_homes[MAX_ACTOR_SLOTS];  /* one per dedicated actor thread (by slot) */
+static JitHome g_worker_homes[TASK_WORKERS];    /* one per task worker thread */
+#endif
 
 static CL_TLS char  *g_code;
 static CL_TLS size_t g_hot_cap, g_rare_cap;
 static CL_TLS int    g_code_ok;
+static CL_TLS int   *g_code_prot;  /* this buffer's one-time mprotect flag */
+static CL_TLS int    g_worker_idx = -1;
 
 typedef CL_CC uint64_t (*JitFn)(Vm *S, V *fp, V *a, V *b,
   uint64_t r0, uint64_t r1, uint64_t r2, uint64_t r3, uint64_t r4, uint64_t x, uint64_t y,
@@ -2479,6 +2490,13 @@ CL_SLOW_CC uint64_t cl_jit_rt(Vm *S, int64_t op, int64_t aux) {
       res = rt_prim(sym(g_prims[s->aux].name), av, n, fl, s->line, S->fp);
       break;
     }
+    case RT_HOST_CALL: {
+      uint16_t hfid = (uint16_t)s->aux;
+      uint16_t nfns = atomic_load_explicit(&g_nfns, memory_order_acquire);
+      Fn *hf = (hfid && hfid <= nfns) ? g_fns[hfid] : 0;
+      res = rt_host_call(hf, S->stage[0], S->fp, s->nargs);
+      break;
+    }
     default:
       res = rt_prim(s->op, (const V *)S->stage, s->nargs, fl, s->line, S->fp);
       break;
@@ -2489,29 +2507,38 @@ CL_SLOW_CC uint64_t cl_jit_rt(Vm *S, int64_t op, int64_t aux) {
 
 static inline uint64_t flt_bits(double d) { uint64_t b; memcpy(&b, &d, 8); return b; }
 
-static int ensure_code_room(void) {
-  ensure_jit_tls();
-  if (!g_code) {
+/* Each OS thread owns its JIT state outright: code buffer, hot counters and float constants
+ * (and, in g_ts, the version ids and code offsets that index into them). The owner is picked
+ * by *thread* identity -- main, task worker i, or the dedicated thread of actor slot s --
+ * never by the Vm currently bound, because tasks swap Vms in and out of the same thread. */
+static void jit_thread_init(void) {
+  if (g_code) return;
+  g_code = g_main_code; g_hot_cap = MAIN_HOT_CAP; g_rare_cap = MAIN_RARE_CAP;
+  g_code_prot = &g_main_code_prot;
+  g_counters = g_main_counters; g_max_cnt = MAX_COUNTERS;
+  g_fconst = g_main_fconst; g_max_fc = 4096;
 #if CL_HAS_THREADS
-    if (g_cur_actor_slot >= 0) {
-      g_code = g_actor_codes[g_cur_actor_slot];
-      g_hot_cap = ACTOR_HOT_CAP; g_rare_cap = ACTOR_RARE_CAP;
-    } else
-#endif
-    { g_code = g_main_code; g_hot_cap = MAIN_HOT_CAP; g_rare_cap = MAIN_RARE_CAP; }
+  JitHome *h = g_worker_idx >= 0 ? &g_worker_homes[g_worker_idx]
+            : g_actor_thread_slot >= 0 ? &g_actor_homes[g_actor_thread_slot] : 0;
+  if (h) {
+    g_code = h->code; g_hot_cap = ACTOR_HOT_CAP; g_rare_cap = ACTOR_RARE_CAP; g_code_prot = &h->prot;
+    g_counters = h->counters; g_max_cnt = ACTOR_MAX_CNT;
+    g_fconst = h->fconst; g_max_fc = ACTOR_MAX_FC;
   }
+#endif
+}
+
+static int ensure_code_room(void) {
+  jit_thread_init();
   if (!g_vm.threaded) {
 #if CL_HAS_NATIVE_JIT
     if (g_code_ok == 0) {
-      int *pflag = &g_main_code_prot;
-#if CL_HAS_THREADS
-      if (g_cur_actor_slot >= 0) pflag = &g_actor_code_prot[g_cur_actor_slot];
-#endif
+      int *pflag = g_code_prot;
       if (!*pflag) {
         if (!mprotect(g_code, g_hot_cap + g_rare_cap, PROT_READ | PROT_WRITE | PROT_EXEC)) *pflag = 1;
       }
       g_code_ok = *pflag ? 1 : -1;
-      if (g_code_ok < 0 && g_vm.native_bytes == 0 && g_vm.rare_bytes == 0) {
+      if (g_code_ok < 0 && g_ts.native_bytes == 0 && g_ts.rare_bytes == 0) {
         g_vm.threaded = 1; g_vm.nregs = CL_TH_NREGS;
       }
     }
@@ -2520,7 +2547,7 @@ static int ensure_code_room(void) {
     g_vm.threaded = 1; g_vm.nregs = CL_TH_NREGS;
 #endif
   }
-  return g_vm.native_bytes < (g_hot_cap - (256<<10)) && g_vm.rare_bytes < (g_rare_cap - (256<<10));
+  return g_ts.native_bytes < (g_hot_cap - (256<<10)) && g_ts.rare_bytes < (g_rare_cap - (256<<10));
 }
 #if CL_HAS_NATIVE_JIT
 static inline void patch_rel32_raw(char *at, const char *to) { int32_t r = (int32_t)(to - (at + 4)); memcpy(at, &r, 4); }
@@ -2660,9 +2687,9 @@ static char *emit_raw(char **pp, const Stencil *st, int32_t x, int32_t y, uint64
 #define EMIT_L(pp, st, l)      emit_raw((pp), (st), 0, 0, (uint64_t)(l), 0, 0)
 
 static char *emit_cold_raw(const Stencil *st, int32_t x) {
-  char *p = g_code + g_hot_cap + g_vm.rare_bytes, *q = p;
+  char *p = g_code + g_hot_cap + g_ts.rare_bytes, *q = p;
   EMIT_X(&q, st, x);
-  g_vm.rare_bytes = (size_t)(q - (g_code + g_hot_cap));
+  g_ts.rare_bytes = (size_t)(q - (g_code + g_hot_cap));
   return p;
 }
 
@@ -3206,6 +3233,12 @@ static void emit_rhs_into(char **hp, const Version *v, Home dst, V rhs) {
     emit_store_fx(hp, dst);
     return;
   }
+  if (h == s_ustrnth) {
+    emit_atom_x(hp, v, SECOND(rhs)); emit_atom_y(hp, v, THIRD(rhs));
+    EMIT(hp, &st_str_at);
+    emit_store_x(hp, dst);
+    return;
+  }
   if (h == s_uvecnth) {
     V a0 = SECOND(rhs), a1 = THIRD(rhs), cv; int gr;
     if (dst.kind == H_REG && IS_SLOT(a0) && v->homes[SLOT_ID(a0)].kind == H_REG &&
@@ -3214,13 +3247,13 @@ static void emit_rhs_into(char **hp, const Version *v, Home dst, V rhs) {
       int32_t idx = (int32_t)NUM(cv);
       int rs = v->homes[SLOT_ID(a0)].loc;
       char *sh = EMIT_X(hp, tbl_vec_at_ci[dst.loc][rs], idx);
-      char *cold = g_code + g_hot_cap + g_vm.rare_bytes, *q = cold;
+      char *cold = g_code + g_hot_cap + g_ts.rare_bytes, *q = cold;
       EMIT(&q, tbl_get_x[rs]); EMIT_X(&q, &st_stage_x, 0);
       EMIT_XY(&q, &st_rt_call, RT_VEC_AT, idx);
       EMIT(&q, tbl_put_x[dst.loc]);
       char *retj = EMIT(&q, &st_jump);
       patch_rel32(retj, *hp);
-      g_vm.rare_bytes = (size_t)(q - (g_code + g_hot_cap));
+      g_ts.rare_bytes = (size_t)(q - (g_code + g_hot_cap));
       patch_rel32(sh, cold);
       return;
     }
@@ -3363,6 +3396,13 @@ static void emit_rhs_into(char **hp, const Version *v, Home dst, V rhs) {
     emit_store_x(hp, dst);
     return;
   }
+  if (h == s_host_call) {
+    int16_t room = v->frame_slots > 32767 ? 32767 : (int16_t)v->frame_slots;
+    emit_atom_x(hp, v, THIRD(rhs)); EMIT_X(hp, &st_stage_x, 0);
+    EMIT_XY(hp, &st_rt_call, RT_HOST_CALL, new_rts(h, v->fn->id, room, v->fn->line, NUM(SECOND(rhs))));
+    emit_store_x(hp, dst);
+    return;
+  }
   if (h == s_apply_many) {
     emit_atom_x(hp, v, THIRD(rhs)); EMIT_X(hp, &st_stage_x, 0);
     EMIT_XY(hp, &st_rt_call, RT_APPLY_MANY, new_rts(h, v->fn->id, 1, (int32_t)NUM(FOURTH(rhs)), NUM(SECOND(rhs))));
@@ -3498,7 +3538,7 @@ static void emit_term_ast(char **hp, Version *v, const char *loop_top, V e) {
 
 static void emit_version_native(Version *v) {
   if (!ensure_code_room()) FAIL("JIT code buffer exhausted");
-  char *hot_start = g_code + g_vm.native_bytes, *hp = hot_start;
+  char *hot_start = g_code + g_ts.native_bytes, *hp = hot_start;
 
   /* 1. Post-call return prologue (`v->ret_native`, only for `v->point > 0`) */
   if (v->point > 0) {
@@ -3538,7 +3578,7 @@ static void emit_version_native(Version *v) {
   /* 3. Emit specialized AST directly! */
   emit_term_ast(&hp, v, loop_top, v->ast);
 
-  g_vm.native_bytes = (size_t)(hp - g_code);
+  g_ts.native_bytes = (size_t)(hp - g_code);
   v->native = main_entry;
   v->ret_native = (v->point > 0) ? hot_start : main_entry;
 }
@@ -3831,7 +3871,7 @@ static V jit_run_closure(V closure, const V *init_args, int nargs) {
         int can_g = !php || (IS_PTR(pval) && KIND(pval) == SYM) ||
                     (php >= g_arena && php < g_shared_perm_limit) ||
                     (php >= g_vm.perm_base && php < g_vm.perm) ||
-                    (php >= g_vm.stack_b && php < g_vm.top_b);
+                    (php >= g_vm.stack_b && php < g_vm.top_b && thread_owns_stacks());
         KeyFacts kfp; memset(&kfp, 0, sizeof kfp); kfp.n = cp->n_live;
         V ev[256]; int16_t ei = 0;
         for (int16_t k = 0; k < cp->n_live; k++) {
@@ -3863,7 +3903,7 @@ static V jit_run_closure(V closure, const V *init_args, int nargs) { return inte
 
 #if CL_HAS_THREADS
 static void jit_free_thread(void) {
-  for (uint32_t i = 1; i <= g_vm.nversions && i < (uint32_t)g_cap_vers; i++) {
+  for (uint32_t i = 1; i <= g_ts.nversions && i < (uint32_t)g_cap_vers; i++) {
     Version *v = g_vers[i];
     if (!v) continue;
     for (PatchSite *p = v->sites, *nx; p; p = nx) { nx = p->next; free(p); }
@@ -3890,7 +3930,8 @@ static void jit_free_thread(void) {
     free(g_fn_jit); g_fn_jit = 0;
   }
   g_code = 0; g_code_ok = 0; g_counters = 0; g_fconst = 0; g_nfconst = 0;
+  g_ts.nversions = g_ts.nfused = 0; g_ts.native_bytes = g_ts.rare_bytes = 0;
   g_halt_stub = g_halt_stub_f = 0;
 }
 #endif
-#endif /* CLISP_JIT_H */
+#endif /* COL_JIT_H */

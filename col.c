@@ -1,9 +1,9 @@
-/* lisp.c: COL (Cedric's Own Lisp, nicknamed Jules) — Homoiconic Single-IR SBBV + BBVBT Fusion JIT
+/* col.c: COL (Cedric's Own Lisp) — Homoiconic Single-IR SBBV + BBVBT Fusion JIT
  *         on Dual GC-Free Stacks (`a` scratch, `b` results).
  *
- *   lua clisp/mkstencils.lua
- *   clang -std=gnu11 -O2 -Wall -Wextra -Werror -o clisp/jules clisp/lisp.c
- *   ./clisp/jules [--stats] [--loops] [--no-loops] [--threaded] [--no-jit] [--hot N] program.jul
+ *   lua mkstencils.lua
+ *   clang -std=gnu11 -O2 -Wall -Wextra -Werror -o col col.c
+ *   ./col [--stats] [--loops] [--no-loops] [--threaded] [--no-jit] [--hot N] program.col
  */
 #define _GNU_SOURCE
 #include <ctype.h>
@@ -16,15 +16,33 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
-#if !defined(__wasm__) || defined(_REENTRANT)
+#include <time.h>
+#include <fcntl.h>
+#include <dirent.h>
+#include <sys/stat.h>
+#include "col.h"
+/* Two concurrency builds. Native: actors on their own pthreads, tasks on a pool of stackful
+ * (ucontext) worker threads. Wasm: one thread; tasks run inline when awaited. */
+#ifndef __wasm__
 #include <pthread.h>
+#include <ucontext.h>
+#include <poll.h>
 #define CL_HAS_THREADS  1
 #define CL_TLS          _Thread_local
 #define MAX_ACTOR_SLOTS 128
+#define TASK_WORKERS    4
+#if defined(__linux__)
+#include <sys/epoll.h>
+#include <sys/eventfd.h>
+#define CL_HAS_EPOLL 1
+#else
+#define CL_HAS_EPOLL 0
+#endif
 #else
 #define CL_HAS_THREADS  0
 #define CL_TLS
-#define MAX_ACTOR_SLOTS 16
+#define MAX_ACTOR_SLOTS 32  /* nested awaited tasks run inline, one slot per level */
+#define CL_HAS_EPOLL    0
 #endif
 #ifdef __wasm__
 #include <math.h>
@@ -67,6 +85,7 @@
 #define CL_TAIL           return
 #endif
 #define SLOW        __attribute__((noinline, cold))
+#define SOME_BUILDS __attribute__((unused))  /* used only by some build variants (e.g. not wasm) */
 #define LIKELY(e)   __builtin_expect(!!(e), 1)
 #define UNLIKELY(e) __builtin_expect(!!(e), 0)
 
@@ -93,7 +112,7 @@ enum { ON_A = 0, ON_B = 1, RETURN = 2 };
 enum {
   RT_PRIM = 0, RT_GLOBAL = 1, RT_VEC = 2, RT_CLOS = 3, RT_TIDY = 4,
   RT_DEFER_PUSH = 5, RT_DEFER_POP = 6, RT_APPLY_MANY = 7,
-  RT_GROW = 8, RT_CSTR = 9, RT_GROW_F64 = 10, RT_VEC_AT = 11, RT_PROMOTE_AB = 12
+  RT_GROW = 8, RT_CSTR = 9, RT_GROW_F64 = 10, RT_VEC_AT = 11, RT_PROMOTE_AB = 12, RT_HOST_CALL = 13
 };
 
 #define CHUNK       8192
@@ -160,6 +179,13 @@ typedef struct {
   uint8_t args[14];
 } FfiSig;
 
+enum { FD_OS = 0, FD_NULL, FD_ZERO, FD_CONS };
+typedef struct Fd {
+  int in_use, kind, os_fd, close_os, rw;   /* rw: 1 = read, 2 = write */
+  char *rbuf;
+  size_t rcap, rpos, rlen;
+} Fd;
+
 typedef struct Fn {
   uint16_t id, shape_id;
   V name, params, body, closure_perm, keys_list_perm;
@@ -173,6 +199,8 @@ typedef struct Fn {
   int16_t ncuts, cap_cuts;
   uint8_t is_opaque, can_alloc, needs_swap, is_ns, is_macro;
   FfiSig *ffi;
+  ColHostFn host_cb;   /* non-NULL: C host function (col_register); body is `%host-call` */
+  void *host_ud;
 } Fn;
 
 typedef struct Vm {
@@ -184,8 +212,9 @@ typedef struct Vm {
   V *stack, *stack_a, *stack_b, *top_b, *out_b, *perm, *perm_base, *perm_limit, *spare_a;
   V *defers;
   size_t ndefers;
-  FILE **files;
-  size_t nfiles;
+  Fd *fds;
+  size_t nfds, cap_fds;
+  char io_err[256];
   char *buf;
   size_t blen, bcap;
   char **loaded;
@@ -195,10 +224,16 @@ typedef struct Vm {
   V type_names[11];
 
   int use_jit, threaded, nregs, fuse_loops, show_loops, hot_threshold;
-  uint64_t moved_words, tidies;
-  unsigned nversions, nfused;
-  size_t native_bytes, rare_bytes;
 } Vm;
+
+/* Per-OS-thread counters. They live outside `Vm` on purpose: a task's Vm is swapped in and
+ * out of a worker thread, but the JIT code buffer and version table these index into belong
+ * to the thread itself (see jit_thread_init). */
+typedef struct {
+  uint64_t moved_words, tidies;     /* --stats: dual-stack traffic */
+  unsigned nversions, nfused;       /* JIT version ids (index g_vers) and fused loops */
+  size_t native_bytes, rare_bytes;  /* fill of this thread's hot / cold code buffer */
+} ThreadStats;
 
 #if CL_HAS_THREADS
 typedef pthread_mutex_t ClMu;
@@ -211,6 +246,7 @@ static inline void mu_unlock(ClMu *m) { pthread_mutex_unlock(m); }
 static inline void cv_wait(ClCv *c, ClMu *m) { pthread_cond_wait(c, m); }
 static inline void cv_signal(ClCv *c) { pthread_cond_signal(c); }
 static inline void cv_bcast(ClCv *c)  { pthread_cond_broadcast(c); }
+static inline int cv_timedwait(ClCv *c, ClMu *m, const struct timespec *ts) { return pthread_cond_timedwait(c, m, ts); }
 #else
 typedef int ClMu;
 typedef int ClCv;
@@ -222,11 +258,21 @@ static inline void mu_unlock(ClMu *m) { (void)m; }
 static inline __attribute__((unused)) void cv_wait(ClCv *c, ClMu *m) { (void)c; (void)m; }
 static inline void cv_signal(ClCv *c) { (void)c; }
 static inline void cv_bcast(ClCv *c)  { (void)c; }
+static inline SOME_BUILDS int cv_timedwait(ClCv *c, ClMu *m, const struct timespec *ts) { (void)c; (void)m; (void)ts; return 0; }
 #endif
 
 static CL_TLS Vm g_vm;
 static CL_TLS int g_cur_actor_id;
 static CL_TLS int g_cur_actor_slot = -1;
+static CL_TLS int g_actor_thread_slot = -1; /* slot owned by this dedicated actor thread */
+static CL_TLS ThreadStats g_ts;
+#ifndef __wasm__
+/* Where a failing task body or actor turn unwinds to. It lives on that task's own C stack
+ * and is swapped in and out with the task (task_worker_run), so a parked task never unwinds
+ * into whatever ran on this worker after it. Being innermost, it wins over the col.h catch. */
+typedef struct TaskCatch { jmp_buf jb; char err[1024]; } TaskCatch;
+static CL_TLS TaskCatch *g_task_catch;
+#endif
 static Vm g_boot_vm;
 static V *g_arena, *g_shared_perm_limit, *g_actor_perm, *g_actor_perm_hi;
 static Fn *g_fns[MAX_FNS];
@@ -234,7 +280,29 @@ static _Atomic uint16_t g_nfns;
 static uint16_t g_actor_send_fid, g_become_tag_fid;
 static Fn *g_actor_send_fn, *g_become_tag_fn;
 static ClMu g_sym_mu = CL_MU_INIT, g_actor_mu = CL_MU_INIT, g_compile_mu = CL_MU_INIT;
+
+/* ---------------- Embedding state (col.h) ---------------- */
+struct Col {
+  ColConfig cfg;
+  int open, has_err;
+  char err[1024];
+  void *arena_map; size_t arena_map_len;   /* main arena (mmap) */
+  V *stack_map, *defers_map;               /* reserve_mem() blocks */
+};
+static struct Col g_col;
+static CL_TLS V *g_host_fp;   /* caller frame while a ColHostFn runs (re-entrant col_call) */
+static CL_TLS int g_host_room;
+#ifndef __wasm__
+static CL_TLS jmp_buf g_err_jmp;
+static CL_TLS int g_err_active;
+#endif
+static CL_TLS int g_api_depth;
 static _Atomic uint64_t g_agg_moved, g_agg_tidies, g_agg_vers, g_agg_fused;
+/* A finishing thread adds its --stats counters to the process totals. */
+static SOME_BUILDS void ts_flush(void) {
+  atomic_fetch_add(&g_agg_moved, g_ts.moved_words); atomic_fetch_add(&g_agg_tidies, g_ts.tidies);
+  atomic_fetch_add(&g_agg_vers, g_ts.nversions);    atomic_fetch_add(&g_agg_fused, g_ts.nfused);
+}
 #ifndef __wasm__
 static CL_TLS sigjmp_buf g_overflowed;
 static CL_TLS int g_has_jmpbuf;
@@ -243,6 +311,9 @@ static CL_TLS int g_has_jmpbuf;
 /* ------------------------------------------------------------- objects, symbols & printing */
 static SLOW void fail_at(const char *file, int line, V *fp, const char *fmt, ...);
 #define FAIL(...) fail_at(g_vm.file, g_vm.line, 0, __VA_ARGS__)
+/* In runtime helpers that carry the usual `(f, ln, fp)` call-site triple: */
+#define BAD(...) fail_at(f, ln, fp, __VA_ARGS__)
+#define NEED(ok, ...) do { if (!(ok)) BAD(__VA_ARGS__); } while (0)
 
 static inline V *perm_alloc(size_t w) {
   if (UNLIKELY(g_vm.perm_limit && g_vm.perm + w > g_vm.perm_limit)) FAIL("permanent arena exhausted");
@@ -362,6 +433,8 @@ static inline void poison_mem(V *lo, V *hi) {
 static V *reserve_mem(size_t bytes);
 static V run_closure(V f, V args, int keep);
 
+static void fd_close_all(Fd *fds, size_t nfds);
+
 static SLOW _Noreturn void vm_quit(void) {
   g_vm.busy = 1;
   if (g_cur_actor_id == 0 && g_vm.ndefers) {
@@ -373,33 +446,67 @@ static SLOW _Noreturn void vm_quit(void) {
     g_vm.top_b = g_vm.stack_a + (each / 8);
     while (g_vm.ndefers) run_closure(g_vm.defers[--g_vm.ndefers], EMPTY, 0);
   }
-  for (size_t i = 0; i < g_vm.nfiles; i++) if (g_vm.files[i]) fclose(g_vm.files[i]);
+  fd_close_all(g_vm.fds, g_vm.nfds);
+  g_vm.fds = 0; g_vm.nfds = g_vm.cap_fds = 0;
   exit(1);
 }
 
-static SLOW void fail_at(const char *file, int line, V *fp, const char *fmt, ...) {
-  va_list ap;
-  fflush(stdout);
-  if (file) {
-    fprintf(stderr, "%s:", file);
-    if (line) fprintf(stderr, "%d:", line);
-    fputc(' ', stderr);
-  }
-  va_start(ap, fmt);
-  vfprintf(stderr, fmt, ap);
+static void buf_appendf(char *buf, size_t cap, size_t *off, const char *fmt, ...) {
+  if (*off >= cap) return;
+  va_list ap; va_start(ap, fmt);
+  int n = vsnprintf(buf + *off, cap - *off, fmt, ap);
   va_end(ap);
-  fputc('\n', stderr);
+  if (n > 0) { *off += (size_t)n; if (*off >= cap) *off = cap - 1; }
+}
+
+static void fail_trace(char *buf, size_t cap, size_t *off, V *fp) {
   for (int d = 0; fp && fp[RFP] && d < 20; fp = P(fp[RFP]), d++) {
     uint16_t fid = (uint16_t)((fp[SWAP] >> 16) & 0xffff);
     int ln = (int)(fp[SWAP] >> 32);
     uint16_t nfns = atomic_load_explicit(&g_nfns, memory_order_acquire);
     Fn *fn = (fid && fid <= nfns) ? g_fns[fid] : 0;
     if (fn && (fn->name || ln)) {
-      fprintf(stderr, "  in %s", fn->name ? S_SYM(fn->name)->text : "fn");
-      if (fn->file && ln) fprintf(stderr, " (%s:%d)", fn->file, ln);
-      fputc('\n', stderr);
+      buf_appendf(buf, cap, off, "  in %s", fn->name ? S_SYM(fn->name)->text : "fn");
+      if (fn->file && ln) buf_appendf(buf, cap, off, " (%s:%d)", fn->file, ln);
+      buf_appendf(buf, cap, off, "\n");
     }
   }
+}
+
+static SLOW void fail_at(const char *file, int line, V *fp, const char *fmt, ...) {
+  char msg[1200];
+  size_t off = 0; msg[0] = 0;
+  if (file) {
+    buf_appendf(msg, sizeof msg, &off, "%s:", file);
+    if (line) buf_appendf(msg, sizeof msg, &off, "%d:", line);
+    buf_appendf(msg, sizeof msg, &off, " ");
+  }
+  va_list ap;
+  va_start(ap, fmt);
+  vsnprintf(msg + off, sizeof msg - off, fmt, ap);
+  va_end(ap);
+#ifndef __wasm__
+  if (g_task_catch) {
+    TaskCatch *tc = g_task_catch;
+    size_t eo = (size_t)snprintf(tc->err, sizeof tc->err, "%s\n", msg);
+    if (eo >= sizeof tc->err) eo = sizeof tc->err - 1;
+    fail_trace(tc->err, sizeof tc->err, &eo, fp);
+    longjmp(tc->jb, 1);
+  }
+  if (g_err_active) {
+    size_t eo = (size_t)snprintf(g_col.err, sizeof g_col.err, "%s\n", msg);
+    if (eo >= sizeof g_col.err) eo = sizeof g_col.err - 1;
+    fail_trace(g_col.err, sizeof g_col.err, &eo, fp);
+    g_col.has_err = 1;
+    longjmp(g_err_jmp, 1);
+  }
+#endif
+  fflush(stdout);
+  fputs(msg, stderr);
+  fputc('\n', stderr);
+  char tb[1024]; size_t to = 0; tb[0] = 0;
+  fail_trace(tb, sizeof tb, &to, fp);
+  if (to) fputs(tb, stderr);
   vm_quit();
 }
 
@@ -467,6 +574,7 @@ static Cell *cell_of(V name) {
   return y->cell;
 }
 
+static inline const char *buf_text(void) { return g_vm.buf ? g_vm.buf : ""; }
 static void buf_put(const char *s, size_t n) {
   if (g_vm.blen + n + 1 > g_vm.bcap) {
     while (g_vm.blen + n + 1 > (g_vm.bcap = g_vm.bcap ? 2 * g_vm.bcap : 4096)) {}
@@ -547,7 +655,7 @@ static const char *shown(V v) {
   g_vm.blen = 0; show_val(v, 1); buf_put("", 1);
   int k = idx++ & 3;
   free(ring[k]);
-  return ring[k] = strdup(g_vm.buf ? g_vm.buf : "");
+  return ring[k] = strdup(buf_text());
 }
 
 static int equal_val(V x, V y) {
@@ -647,7 +755,7 @@ static SLOW V promote_ab(V v, V *base, V *a, V *b, V *log_buf) {
   MoveCtx m = { base, a, b, log_buf, 0, 0 };
   v = move_obj(&m, v);
   while (m.log > log_buf) { V h = *--m.log; *P(*--m.log) = h; }
-  g_vm.moved_words += (uint64_t)(m.to - b);
+  g_ts.moved_words += (uint64_t)(m.to - b);
   g_vm.out_b = m.to;
   return v;
 }
@@ -683,14 +791,14 @@ static SLOW void tidy(Vm *S, int n_keep) {
   memcpy(mark, b, len * sizeof(V));
   poison_mem(b, m.to);
   poison_mem(mark + len, a);
-  g_vm.moved_words += 2 * len;
-  g_vm.tidies++;
+  g_ts.moved_words += 2 * len;
+  g_ts.tidies++;
   S->a = mark + len;
   fp[LIMIT] = (V)(uintptr_t)(mark + (3 * len > CHUNK ? 3 * len : CHUNK));
 }
 
 /* ------------------------------------------------------------- reader */
-static V s_do, s_if, s_let, s_fn, s_dot, s_quote;
+static V s_do, s_if, s_let, s_dot, s_quote;
 static V s_and, s_or, s_amp, s_defer, s_import, s_cons, s_vec, s_grow, s_promote;
 static V s_green, s_guard, s_scope_o, s_scope_c, s_jump, s_jver, s_if_cut;
 static V s_let_call, s_call, s_tail, s_again, s_ret, s_exit;
@@ -698,10 +806,10 @@ static V s_p_ab, s_upval, s_global, s_cons_b, s_vec_b, s_grow_b, s_grow_f64, s_g
 static V s_iadd, s_isub, s_imul, s_idiv, s_imod, s_ilt, s_ile, s_igt, s_ige, s_ieq, s_ine;
 static V s_fadd, s_fsub, s_fmul, s_fdiv, s_idiv_f, s_fsqrt, s_itof, s_ftoi;
 static V s_flt, s_fle, s_fgt, s_fge, s_feq, s_fne, s_box_flt, s_box_flt_b, s_unbox_flt, s_ffi;
-static V s_uhead, s_utail, s_uempty, s_ufalse, s_ustrlen, s_uveclen, s_uvecnth, s_uvecnth_f64, s_utype;
+static V s_uhead, s_utail, s_uempty, s_ufalse, s_ustrlen, s_uveclen, s_uvecnth, s_uvecnth_f64, s_utype, s_ustrnth;
 static V s_do_raw, s_cons_chk, s_cons_chk_b, s_neg, s_apply_many, s_defer_push, s_defer_pop;
 static V s_g_int, s_g_flt, s_g_cstr, s_g_ptr, s_g_list, s_g_vec;
-static V s_nth, s_get, s_the, s_fail, s_type, s_not, s_p_grow, s_p_sub, s_actor_send, s_c_fn;
+static V s_nth, s_get, s_the, s_fail, s_type, s_not, s_p_grow, s_p_sub, s_actor_send, s_c_fn, s_host_call, s_cat;
 
 enum { P_LIST = 0, P_VEC, P_CONS, P_GROW, P_FOLD, P_PLAIN, P_MANY, P_PROMOTE };
 enum { PF_ALLOC = 1, PF_MAY_A = 2, PF_OPAQUE = 4, PF_EFFECT = 8 };
@@ -710,11 +818,14 @@ enum {
   PR_ADD, PR_SUB, PR_MUL, PR_DIV_F, PR_MOD, PR_DIV, PR_FLOAT, PR_INT, PR_SQRT,
   PR_LT, PR_GT, PR_LE, PR_GE, PR_EQ, PR_NE, PR_NOT,
   PR_HEAD, PR_TAIL, PR_EMPTY_P, PR_LEN, PR_NTH, PR_GET, PR_KEYS,
-  PR_TYPE, PR_PROMOTE, PR_REPLACE, PR_SYMBOL, PR_LIKE,
-  PR_PRINT, PR_WRITE, PR_STR, PR_FAIL,
-  PR_OPEN, PR_CLOSE, PR_READ_LINE, PR_WRITE_TO,
+  PR_TYPE, PR_PROMOTE, PR_SYMBOL, PR_LIKE,
+  PR_WRITE, PR_STR, PR_FAIL,
+  PR_OPEN, PR_CLOSE, PR_READ, PR_READ_ALL, PR_READ_LINE, PR_SEEK, PR_STAT, PR_READ_DIR, PR_ERR,
   PR_C_OPEN, PR_C_FN,
-  PR_ACTOR, PR_BECOME, PR_JOIN, PR_SELF, PR_ACTOR_SEND, PR_ACTOR_SEND_LIST
+  PR_ACTOR, PR_BECOME, PR_JOIN, PR_AWAIT, PR_SPAWN, PR_SELF, PR_CHAN, PR_RECV, PR_SELECT, PR_SLEEP, PR_PIPE, PR_ACTOR_SEND, PR_ACTOR_SEND_LIST,
+  PR_LOAD_STRING, PR_LOAD_STRINGS, PR_SHOW,
+  PR_SLICE,
+  PR_CAT
 };
 static const struct { const char *name; int8_t args, kind; uint8_t flags, ret_fact; } g_prims[] = {
   [PR_LIST] = { "list", 0, P_LIST, PF_ALLOC|PF_MAY_A, F_LIST },   [PR_VEC]       = { "vec",       0, P_VEC,   PF_ALLOC|PF_MAY_A, F_VEC  },
@@ -734,19 +845,36 @@ static const struct { const char *name; int8_t args, kind; uint8_t flags, ret_fa
   [PR_LEN]  = { "len",  1, P_PLAIN, 0,                 F_INT }, [PR_NTH]  = { "nth",  2, P_PLAIN, PF_ALLOC|PF_MAY_A, F_ANY },
   [PR_GET]  = { "get",  2, P_PLAIN, PF_MAY_A, F_ANY  }, [PR_KEYS] = { "keys", 1, P_PLAIN, 0,        F_LIST },
   [PR_TYPE] = { "type", 1, P_PLAIN, 0,        F_STR  }, [PR_PROMOTE]={ "promote", 1, P_PROMOTE, 0, F_ANY },
-  [PR_REPLACE] = { "replace", 3, P_PLAIN, PF_ALLOC|PF_MAY_A, F_STR },
   [PR_SYMBOL]  = { "symbol",  1, P_PLAIN, 0,                 F_ANY },
   [PR_LIKE]    = { "%like",   2, P_PLAIN, PF_ALLOC|PF_MAY_A, F_ANY },
-  [PR_PRINT]   = { "print",   0, P_MANY,  PF_EFFECT,         F_NIL }, [PR_WRITE] = { "write", 0, P_MANY, PF_EFFECT, F_NIL },
-  [PR_STR]     = { "str",     0, P_MANY,  PF_ALLOC|PF_MAY_A, F_STR }, [PR_FAIL]  = { "fail",  0, P_MANY, PF_EFFECT, F_ANY },
+  [PR_WRITE]   = { "write",   2, P_PLAIN, PF_OPAQUE|PF_EFFECT, F_ANY },
+  [PR_STR]     = { "str",     0, P_MANY,  PF_ALLOC|PF_MAY_A, F_STR },
+  [PR_FAIL]    = { "fail",    0, P_MANY,  PF_EFFECT,         F_ANY },
   [PR_OPEN]    = { "open",    2, P_PLAIN, PF_OPAQUE|PF_EFFECT, F_ANY },
-  [PR_CLOSE]   = { "close",   1, P_PLAIN, PF_OPAQUE|PF_EFFECT, F_NIL },
-  [PR_READ_LINE] = { "read_line", 1, P_PLAIN, PF_ALLOC|PF_MAY_A|PF_EFFECT, F_ANY },
-  [PR_WRITE_TO]  = { "write_to",  0, P_MANY,  PF_OPAQUE|PF_EFFECT,         F_NIL },
-  [PR_C_OPEN]  = { "c_open",  1, P_PLAIN, PF_OPAQUE|PF_EFFECT, F_ANY }, [PR_C_FN] = { "c_fn", 4, P_PLAIN, PF_OPAQUE|PF_EFFECT, F_FN },
+  [PR_CLOSE]   = { "close",   1, P_PLAIN, PF_OPAQUE|PF_EFFECT, F_ANY },
+  [PR_READ]    = { "read",    2, P_PLAIN, PF_ALLOC|PF_MAY_A|PF_EFFECT, F_ANY },
+  [PR_READ_ALL]= { "read_all",1, P_PLAIN, PF_ALLOC|PF_MAY_A|PF_EFFECT, F_ANY },
+  [PR_READ_LINE]={ "%read_line_raw", 1, P_PLAIN, PF_ALLOC|PF_MAY_A|PF_EFFECT, F_ANY },
+  [PR_SEEK]    = { "seek",    3, P_PLAIN, PF_OPAQUE|PF_EFFECT, F_ANY },
+  [PR_STAT]    = { "stat",    1, P_PLAIN, PF_ALLOC|PF_MAY_A|PF_OPAQUE|PF_EFFECT, F_ANY },
+  [PR_READ_DIR]= { "read_dir",1, P_PLAIN, PF_ALLOC|PF_MAY_A|PF_OPAQUE|PF_EFFECT, F_ANY },
+  [PR_ERR]     = { "err",     0, P_PLAIN, PF_ALLOC|PF_MAY_A, F_STR  },
+  [PR_C_OPEN]  = { "%c_open",  1, P_PLAIN, PF_OPAQUE|PF_EFFECT, F_ANY }, [PR_C_FN] = { "%c_fn", 4, P_PLAIN, PF_OPAQUE|PF_EFFECT, F_FN },
   [PR_ACTOR]   = { "actor",   1, P_PLAIN, PF_EFFECT,           F_FN  }, [PR_BECOME]={ "become",1, P_PLAIN, PF_ALLOC|PF_MAY_A, F_FN },
   [PR_JOIN]    = { "join",    1, P_PLAIN, PF_ALLOC|PF_MAY_A|PF_EFFECT, F_ANY }, [PR_SELF] = { "self", 0, P_PLAIN, 0, F_ANY },
+  [PR_AWAIT]   = { "await",    1, P_PLAIN, PF_ALLOC|PF_MAY_A|PF_EFFECT, F_ANY },
+  [PR_SPAWN]   = { "spawn",    1, P_PLAIN, PF_EFFECT, F_FN },
+  [PR_CHAN]    = { "chan",     0, P_PLAIN, PF_EFFECT, F_FN },
+  [PR_RECV]    = { "recv",     1, P_PLAIN, PF_ALLOC|PF_MAY_A|PF_EFFECT, F_ANY },
+  [PR_SELECT]  = { "select",   0, P_MANY,  PF_ALLOC|PF_MAY_A|PF_EFFECT, F_ANY },
+  [PR_SLEEP]   = { "sleep",    1, P_PLAIN, PF_EFFECT, F_NIL },
+  [PR_PIPE]    = { "pipe",     0, P_PLAIN, PF_ALLOC|PF_MAY_A|PF_OPAQUE|PF_EFFECT, F_ANY },
   [PR_ACTOR_SEND] = { "%actor-send", 0, P_MANY, PF_EFFECT, F_FN }, [PR_ACTOR_SEND_LIST] = { "%actor-send-list", 2, P_PLAIN, PF_EFFECT, F_FN },
+  [PR_LOAD_STRING]  = { "load_string",  1, P_PLAIN, PF_ALLOC,          F_ANY  },
+  [PR_LOAD_STRINGS] = { "load_strings", 1, P_PLAIN, PF_ALLOC,          F_LIST },
+  [PR_SHOW]     = { "show",     0, P_MANY,  PF_ALLOC|PF_MAY_A, F_STR  },
+  [PR_SLICE]    = { "slice",    3, P_PLAIN, PF_ALLOC|PF_MAY_A, F_ANY  },
+  [PR_CAT]      = { "..",       2, P_PLAIN, PF_ALLOC|PF_MAY_A, F_ANY  },
 };
 #define NPRIMS ((int)(sizeof g_prims / sizeof *g_prims))
 
@@ -757,20 +885,25 @@ static V list_at(V l, int i) { while (i--) l = TAIL(l); return HEAD(l); }
 static inline int in_set(char c, const char *set) { return c != 0 && strchr(set, c) != 0; }
 
 /* Rules:
- *   1. Spaced = Lisp: a line is (...), { ... } / do ... end is (do ...), else / also is } {, [...] is (vec ...).
+ *   1. Spaced = Lisp: a line is (...), { ... } is (do ...), else / also separate adjacent blocks, [...] is (vec ...).
+ *      An else / also that starts a line continues the previous line when that line ends in `}`,
+ *      so `}` + newline + `else {` still reads as one `if`. A bare `{` on a new line stays its own line.
  *   2. Glued (no space) = Infix/Postfix: o.x is (. o x), f(a b) is (f a b), v[i] is (nth v i), a+b is (+ a b),
  *      and parenthesized glued infix (a+b)*c groups (+ a b) as a value rather than a 0-arg call.              */
 static char *alias_blocks(const char *in, size_t n, size_t *out_n) {
-  char *out = malloc(n + 1);
-  size_t o = 0, i = 0;
+  char *out = malloc(2 * n + 1);  /* a folded line break is emitted again later, at most once */
+  size_t o = 0, i = 0, held_nl = 0;  /* line breaks folded by a leading else/also, re-emitted at the next one */
+  size_t code_end = 0;                /* end of the last real token (not whitespace or comment) in `out` */
   int prev = 0, qwait = 0, qdep = 0;
   if (n > 1 && in[0] == '#' && in[1] == '!') {
     while (i < n && in[i] != '\n') out[o++] = in[i++];
   }
   while (i < n) {
     char c = in[i];
+    int code = 1;
     if (c == ';') {
       while (i < n && in[i] != '\n') out[o++] = in[i++];
+      code = 0;
     } else if (c == '"') {
       out[o++] = in[i++];
       while (i < n) {
@@ -782,6 +915,8 @@ static char *alias_blocks(const char *in, size_t n, size_t *out_n) {
       prev = 0; qwait = 0;
     } else if (in_set(c, " \t\r\f\v\n")) {
       out[o++] = in[i++];
+      if (c == '\n' && held_nl) { memset(out + o, '\n', held_nl); o += held_nl; held_nl = 0; }
+      code = 0;
     } else if (in_set(c, "()[]{}.:")) {
       out[o++] = in[i++];
       if (qdep > 0) {
@@ -798,7 +933,7 @@ static char *alias_blocks(const char *in, size_t n, size_t *out_n) {
       out[o++] = in[i++]; out[o++] = in[i++];
       prev = 0; qwait = 0;
     } else if (c == '=') {
-      out[o++] = (qdep > 0 || qwait) ? '=' : ' ';
+      out[o++] = '=';
       i++; prev = 0; qwait = 0;
     } else {
       size_t j = i;
@@ -806,22 +941,25 @@ static char *alias_blocks(const char *in, size_t n, size_t *out_n) {
              !((in[j] == '!' || in[j] == '<' || in[j] == '>') && j + 1 < n && in[j + 1] == '=')) j++;
       size_t wl = j - i;
       if (qdep == 0 && !qwait && prev != '.') {
-        if (wl == 2 && !memcmp(in + i, "do", 2) && prev != '(') { out[o++] = '{'; i = j; prev = 0; continue; }
-        if (wl == 3 && !memcmp(in + i, "end", 3))               { out[o++] = '}'; i = j; prev = 0; continue; }
         if (wl == 4 && (!memcmp(in + i, "else", 4) || !memcmp(in + i, "also", 4))) {
-          memcpy(out + o, "} {", 3); o += 3; i = j; prev = 0; continue;
+          /* Starting a line after a `}`: blank the line break(s) and any comments in between. */
+          if (code_end && out[code_end - 1] == '}' && memchr(out + code_end, '\n', o - code_end))
+            for (size_t t = code_end; t < o; t++) { if (out[t] == '\n') held_nl++; out[t] = ' '; }
+          out[o++] = ' '; i = j; prev = 0; continue;
         }
         if (wl == 5 && !memcmp(in + i, "quote", 5)) {
           memcpy(out + o, in + i, wl); o += wl;
           if (prev == '(' && (j >= n || in[j] != '(')) qdep = 1;
           else qwait = 1;
-          prev = 0; i = j; continue;
+          prev = 0; i = j; code_end = o; continue;
         }
       }
       memcpy(out + o, in + i, wl); o += wl;
       prev = 0; qwait = 0; i = j;
     }
+    if (code) code_end = o;
   }
+  memset(out + o, '\n', held_nl); o += held_nl;
   out[o] = 0;
   *out_n = o;
   return out;
@@ -839,6 +977,7 @@ static int infix_prec_str(const char *s, size_t n) {
   if (n == 3) return !memcmp(s, "and", 3) ? 2 : 0;
   if (n == 2) {
     if (!memcmp(s, "or", 2)) return 1;
+    if (s[0] == '.' && s[1] == '.') return 5;
     if ((s[0] == '=' || s[0] == '!') && s[1] == '=') return 3;
     if ((s[0] == '<' || s[0] == '>') && s[1] == '=') return 4;
     return 0;
@@ -874,6 +1013,8 @@ static size_t infix_op_at(const char *p, const char *end) {
   if (p >= end || !*p) return 0;
   if ((p[0] == '<' || p[0] == '>' || p[0] == '!' || p[0] == '=') && p + 2 < end && p[1] == '=')
     return is_infix_rhs_start(p + 2, end) ? 2 : 0;
+  if (p[0] == '.' && p + 1 < end && p[1] == '.')
+    return is_infix_rhs_start(p + 2, end) ? 2 : 0;
   if (in_set(p[0], "+-*/%<>") && p + 1 < end)
     return is_infix_rhs_start(p + 1, end) ? 1 : 0;
   return 0;
@@ -888,6 +1029,7 @@ static size_t peek_infix_op(const char *p, const char *end, size_t *out_oplen, i
   if (had_ws && q + 4 <= end && !memcmp(q, "and", 3) && in_set(q[3], " \t\r\f\v")) oplen = 3;
   else if (had_ws && q + 3 <= end && !memcmp(q, "or", 2) && in_set(q[2], " \t\r\f\v")) oplen = 2;
   else if ((q[0] == '<' || q[0] == '>' || q[0] == '!' || q[0] == '=') && q + 2 <= end && q[1] == '=') oplen = 2;
+  else if (q[0] == '.' && q + 1 < end && q[1] == '.') oplen = 2;
   else if (in_set(q[0], "+-*/%<>")) oplen = 1;
   if (!oplen) return 0;
   const char *r = q + oplen;
@@ -912,7 +1054,7 @@ static V read_base_expr(int *out_kind) { /* *out_kind: 0 = expr/num/str, 1 = sym
   int start = g_vm.line;
   if (c == ')' || c == '}' || c == ']') FAIL("unexpected '%c'", c);
   if (c == ':') FAIL("unexpected ':' (remove space before ':' to chain obj:fn(...))");
-  if (c == '{') { g_src++; *out_kind = 2; return read_block('}'); }
+  if (c == '{') { g_src++; *out_kind = 2; return with_line(plist2(s_let, read_block('}')), start); }
   if (c == '(' || c == '[') {
     char cl = (c == '(') ? ')' : ']';
     List l = { EMPTY, EMPTY };
@@ -948,7 +1090,7 @@ static V read_base_expr(int *out_kind) { /* *out_kind: 0 = expr/num/str, 1 = sym
     }
     g_src++;
     *out_kind = 0;
-    return perm_str(g_vm.buf ? g_vm.buf : "", g_vm.blen);
+    return perm_str(buf_text(), g_vm.blen);
   }
   const char *s = g_src;
   int neg_num = (s[0] == '-' && g_src + 1 < g_end && isdigit((unsigned char)s[1]));
@@ -1116,6 +1258,23 @@ static V read_expr_ex(int *was_infix) {
 
 static V read_expr(void) { int wi = 0; return read_expr_ex(&wi); }
 
+/* Infix binding sugar at line level: `x = 42`, `f (a b) = ...`, `(a b) = ...`
+ * rotate the first lone `=` token to the head of the line list (`(= x 42)` etc).
+ * Lines already starting with `=` (e.g. `= .x` self-export, or raw prefix
+ * `(= ...)` spellings) are left untouched. */
+static V line_rotate_eq(V line) {
+  int i = 0;
+  V eq = EMPTY;
+  for (V l = line; l != EMPTY; l = TAIL(l), i++)
+    if (HEAD(l) == s_let) { eq = l; break; }
+  if (eq == EMPTY || i == 0) return line;
+  List out = { EMPTY, EMPTY };
+  plist_add(&out, s_let);
+  for (V l = line; l != eq; l = TAIL(l)) plist_add(&out, HEAD(l));
+  for (V l = TAIL(eq); l != EMPTY; l = TAIL(l)) plist_add(&out, HEAD(l));
+  return out.first;
+}
+
 static V read_block(char stop) {
   int start = g_vm.line;
   List blk = { EMPTY, EMPTY };
@@ -1129,6 +1288,7 @@ static V read_block(char stop) {
     int ln = g_vm.line;
     do { plist_add(&st, read_expr()); skip_ws(0); }
     while (g_src < g_end && *g_src != '\n' && !(stop && *g_src == stop));
+    if (TAIL(st.first) != EMPTY) st.first = line_rotate_eq(st.first);
     plist_add(&blk, TAIL(st.first) == EMPTY ? HEAD(st.first) : with_line(st.first, ln));
   }
 }
@@ -1148,7 +1308,7 @@ typedef struct AScope {
 static V make_closed_fn(V name, V params, V body);
 
 static int is_reserved(V v) {
-  return v==s_do || v==s_if || v==s_let || v==s_fn || v==s_dot ||
+  return v==s_do || v==s_if || v==s_let || v==s_dot ||
          v==s_quote || v==s_and || v==s_or || v==s_amp || v==s_defer || v==s_import;
 }
 
@@ -1167,7 +1327,7 @@ static void split_fn_form(V e, V *name, V *params, V *body) {
   int n = list_len(e), named = n > 1 && IS(SECOND(e), SYM);
   if (n < 3 + named || !is_list(list_at(e, 1 + named))) {
     if (HEAD(e) == s_let)
-      FAIL("usage: let name value or let name (args) { body }");
+      FAIL("usage: = name value or = name (args) { body }");
     FAIL("usage: %s name (args) { body }", S_SYM(HEAD(e))->text);
   }
   *name = named ? check_name(SECOND(e)) : 0;
@@ -1362,6 +1522,22 @@ static Fn *make_ns_desc(const V *names, const uint16_t *fn_ids, int n) {
   return fn;
 }
 
+/* Runtime namespace merge descriptor: interned like make_ns_desc, but its body/keys
+ * are allocated in shared perm so a merge created on an actor thread stays valid. */
+static Fn *make_ns_desc_runtime(const V *names, const uint16_t *fn_ids, int n) {
+  size_t need = 64 + 3 * (size_t)n;
+  mu_lock(&g_compile_mu);
+  mu_lock(&g_sym_mu);
+  V *blk = alloc_shared_perm(need);
+  mu_unlock(&g_sym_mu);
+  V *saved_p = g_vm.perm, *saved_lim = g_vm.perm_limit;
+  g_vm.perm = blk; g_vm.perm_limit = blk + need;
+  Fn *d = make_ns_desc(names, fn_ids, n);
+  g_vm.perm = saved_p; g_vm.perm_limit = saved_lim;
+  mu_unlock(&g_compile_mu);
+  return d;
+}
+
 static Fn *compile_fn_seeded(AScope *up, V name, V params, V body,
                              const V *seed_names, const uint16_t *seed_fids, int nseed,
                              V *out_caps, int *out_ncaps);
@@ -1456,12 +1632,12 @@ enum { ST_OTHER = 0, ST_LET_VAL = 1, ST_LET_FN = 2 };
 static int classify_let_stmt(V st, int is_last) {
   if (!IS(st, PAIR)) return ST_OTHER;
   V sh = HEAD(st);
-  if (sh != s_let && sh != s_fn) return ST_OTHER;
+  if (sh != s_let) return ST_OTHER;
   int n = list_len(st);
   if (!is_last && sh == s_let && n >= 3 && IS(SECOND(st), PAIR))
-    FAIL("put a space before '(' in function definitions: let name (args) do ... end");
+    FAIL("put a space before '(' in function definitions: = name (args) { ... }");
   if (sh == s_let && n >= 3 && !is_list(SECOND(st)) && (n == 3 || !is_list(THIRD(st)))) return ST_LET_VAL;
-  if ((sh == s_let && n >= 4 && !is_anon_let_expr(st)) || (sh == s_fn && n >= 4)) return ST_LET_FN;
+  if (sh == s_let && n >= 4 && !is_anon_let_expr(st)) return ST_LET_FN;
   return ST_OTHER;
 }
 
@@ -1470,11 +1646,48 @@ static inline V quoted_macro_of(V val) {
          ? SECOND(val) : 0;
 }
 
+/* Binding sugar: `let .x` => `let x x` (self-export / lexical alias). */
+static inline V let_self_sugar(V st) {
+  if (!IS(st, PAIR) || HEAD(st) != s_let || list_len(st) != 2) return st;
+  V nm = SECOND(st);
+  if (!IS(nm, SYM) || LEN(nm) < 2 || S_SYM(nm)->text[0] != '.' || S_SYM(nm)->text[1] == '.') return st;
+  V plain = intern(S_SYM(nm)->text + 1, LEN(nm) - 1);
+  V f = plist3(s_let, plain, plain);
+  if (LEN(st)) f = with_line(f, (int)LEN(st));
+  return f;
+}
+
+/* Statement kinds for the unified block `{ ... }` == `(= (do ...))` rule:
+ * 0 = value statement, 1 = named binding / self-export / splice, 2 = anonymous closure binding. */
+static int block_stmt_kind(V st, AScope *s) {
+  if (IS(st, SYM)) {
+    const char *t = S_SYM(st)->text;
+    return (LEN(st) > 2 && t[0] == '.' && t[1] == '.') ? 1 : 0;
+  }
+  if (!IS(st, PAIR)) return 0;
+  if (HEAD(st) == s_cat && list_len(st) == 2) return 1;
+  V h = HEAD(st);
+  if (h == s_let) {
+    V r = let_self_sugar(st);
+    int n = list_len(r);
+    if (n < 3) return 0;
+    V second = SECOND(r);
+    if (IS(second, SYM)) return 1;
+    if (is_list(second)) return 2;
+    return 0;
+  }
+  if (IS(h, SYM) && macro_for(s, h)) {
+    V ex = let_self_sugar(expand_form(s, st));
+    if (ex != st && IS(ex, PAIR)) return block_stmt_kind(ex, s);
+  }
+  return 0;
+}
+
 static V lower_stmts(AScope *s, Anf *A, V items, int dest) {
   Fn *fn = s->fn;
   if (items == EMPTY) return deliver_anf(fn, A, NIL, dest, 0);
   for (V l = items; l != EMPTY; l = TAIL(l)) {
-    V st = expand_form(s, HEAD(l));
+    V st = let_self_sugar(expand_form(s, HEAD(l)));
     int last = (TAIL(l) == EMPTY);
     V sh = IS(st, PAIR) ? HEAD(st) : 0;
     if (sh && LEN(st)) g_vm.line = (int)LEN(st);
@@ -1623,19 +1836,81 @@ static V lower_anf(AScope *s, Anf *A, V e, int dest) {
   }
 
   if (h == s_let && list_len(e) == 2) {
+    /* Unified block `{ ... }` == `(= (do ...))`: if the final statement is a binding
+     * (or splice, or a trailing anonymous closure in a block with other bindings)
+     * the block's value is the namespace closure of its bindings; otherwise it is
+     * an ordinary do-block delivering the last statement's value. */
+    V raw_body = SECOND(e);
+    V raw_items = (IS(raw_body, PAIR) && HEAD(raw_body) == s_do) ? TAIL(raw_body) : plist1(raw_body);
+    V last_raw = EMPTY; int prior_binding = 0;
+    for (V l = raw_items; l != EMPTY; l = TAIL(l)) {
+      if (TAIL(l) == EMPTY) { last_raw = HEAD(l); break; }
+      if (block_stmt_kind(HEAD(l), s)) prior_binding = 1;
+    }
+    int last_kind = last_raw != EMPTY ? block_stmt_kind(last_raw, s) : 0;
+    if (!(last_kind == 1 || (last_kind == 2 && prior_binding)))
+      return lower_anf(s, A, raw_body, dest);
     V body = expand_form(s, SECOND(e));
     V items = (IS(body, PAIR) && HEAD(body) == s_do) ? TAIL(body) : plist1(body);
+
+    /* `..name` / `.. expr` splice inside `let { ... }`: merge segments in order with `..`
+     * (later fields lexically shadow earlier ones on lookup). */
+    {
+      int has_splice = 0;
+      for (V l = items; l != EMPTY; l = TAIL(l)) {
+        V raw = HEAD(l);
+        if (IS(raw, SYM)) {
+          const char *t = S_SYM(raw)->text;
+          if (LEN(raw) > 2 && t[0] == '.' && t[1] == '.') { has_splice = 1; break; }
+        } else if (IS(raw, PAIR) && HEAD(raw) == s_cat && list_len(raw) == 2) { has_splice = 1; break; }
+      }
+      if (has_splice) {
+        V ops[256]; int nops = 0;
+        List run = { EMPTY, EMPTY }; int has_run = 0;
+        for (V l = items; l != EMPTY; l = TAIL(l)) {
+          V raw = HEAD(l), sp = 0;
+          if (IS(raw, SYM)) {
+            const char *t = S_SYM(raw)->text;
+            if (LEN(raw) > 2 && t[0] == '.' && t[1] == '.') sp = intern(t + 2, LEN(raw) - 2);
+          } else if (IS(raw, PAIR) && HEAD(raw) == s_cat && list_len(raw) == 2) sp = SECOND(raw);
+          if (sp) {
+            if (has_run) {
+              V seg = plist2(s_let, pcons(s_do, run.first));
+              if (LEN(e)) seg = with_line(seg, (int)LEN(e));
+              if (nops == 256) FAIL("too many splices in a `{ ... }` block");
+              ops[nops++] = seg;
+              run.first = run.last = EMPTY; has_run = 0;
+            }
+            if (nops == 256) FAIL("too many splices in a `{ ... }` block");
+            ops[nops++] = sp;
+          } else {
+            if (IS(raw, PAIR) && is_anon_let_expr(raw))
+              FAIL("cannot combine a `..` splice with a callable `(args) = ...` in a `{ ... }` block");
+            plist_add(&run, raw); has_run = 1;
+          }
+        }
+        if (has_run) {
+          V seg = plist2(s_let, pcons(s_do, run.first));
+          if (LEN(e)) seg = with_line(seg, (int)LEN(e));
+          if (nops == 256) FAIL("too many splices in a `{ ... }` block");
+          ops[nops++] = seg;
+        }
+        V acc = ops[0];
+        for (int i = 1; i < nops; i++) acc = plist3(s_cat, acc, ops[i]);
+        return lower_anf(s, A, acc, dest);
+      }
+    }
     int sub_d = (dest == ON_A) ? ON_A : ON_B;
     int saved_n = s->n, nexp = 0;
     V exp_names[256], exp_atoms[256], call_fn_form = 0;
     uint16_t exp_fids[256];
 
     for (V l = items; l != EMPTY; l = TAIL(l)) {
-      V st = expand_form(s, HEAD(l));
+      V st = let_self_sugar(expand_form(s, HEAD(l)));
       int last = (TAIL(l) == EMPTY);
       V sh = IS(st, PAIR) ? HEAD(st) : 0;
       if (sh && LEN(st)) g_vm.line = (int)LEN(st);
-      if (last && (sh == s_let || sh == s_fn) && list_len(st) >= 3 && is_list(SECOND(st))) {
+      if (last && sh == s_let && list_len(st) >= 3 && is_list(SECOND(st))) {
         call_fn_form = st;
         continue;
       }
@@ -1644,7 +1919,6 @@ static V lower_anf(AScope *s, Anf *A, V e, int dest) {
         V nm, ps, bd;
         if (lk == ST_LET_VAL) nm = check_name(SECOND(st));
         else split_fn_form(st, &nm, &ps, &bd);
-        for (int i = 0; i < nexp; i++) if (exp_names[i] == nm) FAIL("duplicate field '%s' in let block", S_SYM(nm)->text);
         V val = lower_anf(s, A, lk == ST_LET_VAL ? let_val_rhs(st) : st, sub_d);
         uint16_t fid = (IS(val, PAIR) && HEAD(val) == s_quote && IS(SECOND(val), FN)) ? FN_OF(SECOND(val))->id : 0;
         if (!fid && IS_SLOT(val)) {
@@ -1658,7 +1932,7 @@ static V lower_anf(AScope *s, Anf *A, V e, int dest) {
         ascope_declare(s, nm, sl, quoted_macro_of(val));
         exp_names[nexp] = nm; exp_atoms[nexp] = SLOT(sl); exp_fids[nexp++] = fid;
       } else if (st != NIL || items != plist1(body)) {
-        if (sh == s_defer) FAIL("'defer' cannot be used inside 'let { ... }'");
+        if (sh == s_defer) FAIL("'defer' cannot be used inside a namespace '{ ... }' block");
         if (body != plist2(s_do, EMPTY) && items != EMPTY) lower_anf(s, A, st, ON_A);
       }
     }
@@ -1689,9 +1963,9 @@ static V lower_anf(AScope *s, Anf *A, V e, int dest) {
     return deliver_anf(fn, A, anf_bind(fn, A, nl.first, 0), dest, 0);
   }
 
-  if (h == s_let || h == s_fn) {
+  if (h == s_let) {
     if (h == s_let && list_len(e) >= 3 && !is_list(SECOND(e)) && (list_len(e) == 3 || !is_list(THIRD(e))))
-      FAIL("'let' only works as a statement in a block");
+      FAIL("'=' only works as a statement in a block");
     V nm, ps, bd, caps[256];
     int ncaps = 0;
     split_fn_form(e, &nm, &ps, &bd);
@@ -1925,7 +2199,7 @@ static Fn *compile_fn_seeded(AScope *up, V name, V params, V body,
     }
     if (is_quote_param(HEAD(p), &dm)) n_quoted++; else n_eval++;
   }
-  if (n_quoted && n_eval) FAIL("cannot mix quoted and evaluated parameters in let");
+  if (n_quoted && n_eval) FAIL("cannot mix quoted and evaluated parameters in = or fn");
   if (n_quoted) fn->is_macro = 1;
 
   AScope sc; memset(&sc, 0, sizeof sc);
@@ -1980,7 +2254,7 @@ static Fn *compile_fn_seeded(AScope *up, V name, V params, V body,
   Anf A = { {EMPTY, EMPTY} };
   V rv = lower_anf(&sc, &A, body, RETURN);
   if (fn->is_macro && sc.ncaps > 0)
-    FAIL("syntax closure '%s' cannot capture runtime local variables", name ? S_SYM(name)->text : "let");
+    FAIL("syntax closure '%s' cannot capture runtime local variables", name ? S_SYM(name)->text : "=");
   fn->body = fn->cuts[0].node = anf_flush(&A, rv);
   fn->ncaps = sc.ncaps;
   if (seed_names) set_fn_shape(fn, seed_names, seed_fids, nseed);
@@ -2075,24 +2349,24 @@ static V rt_ffi_call(const Fn *cfn, const V *av, const char *f, int ln, V *fp) {
     V v = av[i];
     switch (sig->args[i]) {
       case FFI_I32: case FFI_I64:
-        if (!IS_INT(v)) fail_at(f, ln, fp, "%s expects int for arg %d, got %s", who, i + 1, shown(v));
+        NEED(IS_INT(v), "%s expects int for arg %d, got %s", who, i + 1, shown(v));
         g[gi++] = (uint64_t)NUM(v);
         break;
       case FFI_F64:
-        if (!IS(v, FLT)) fail_at(f, ln, fp, "%s expects float for arg %d, got %s", who, i + 1, shown(v));
+        NEED(IS(v, FLT), "%s expects float for arg %d, got %s", who, i + 1, shown(v));
         d[di++] = flt_val(v);
         break;
       case FFI_CSTR:
         if (v == NIL) g[gi++] = 0;
         else if (IS(v, STR)) g[gi++] = (uint64_t)(uintptr_t)TEXT(v);
-        else fail_at(f, ln, fp, "%s expects string or nil for arg %d, got %s", who, i + 1, shown(v));
+        else BAD("%s expects string or nil for arg %d, got %s", who, i + 1, shown(v));
         break;
       case FFI_PTR:
         if (v == NIL) g[gi++] = 0;
         else if (IS(v, PTR)) g[gi++] = (uint64_t)(uintptr_t)ptr_val(v);
         else if (IS_VEC(v) && vec_sub(v) != VEC_ANY)
           g[gi++] = VEC_LEN(v) ? (uint64_t)(uintptr_t)(VEC_PTR(v) + 1) : 0;
-        else fail_at(f, ln, fp, "%s expects ptr, packed vec, or nil for arg %d, got %s", who, i + 1, shown(v));
+        else BAD("%s expects ptr, packed vec, or nil for arg %d, got %s", who, i + 1, shown(v));
         break;
     }
   }
@@ -2143,6 +2417,26 @@ unsigned __int128 __multi3(unsigned __int128 a, unsigned __int128 b) {
   uint64_t hi = p3 + (p1 >> 32) + (p2 >> 32) + (mid >> 32) + al * bh + ah * bl;
   return ((unsigned __int128)hi << 64) | lo;
 }
+/* Signed 128-bit multiply with overflow flag (wasi-libc's clock_nanosleep needs it and this
+ * toolchain ships no wasm compiler-rt). Works on magnitudes, from 64-bit limbs. */
+__int128 __muloti4(__int128 a, __int128 b, int *overflow);
+__int128 __muloti4(__int128 a, __int128 b, int *overflow) {
+  int neg = (a < 0) != (b < 0);
+  unsigned __int128 ua = a < 0 ? -(unsigned __int128)a : (unsigned __int128)a;
+  unsigned __int128 ub = b < 0 ? -(unsigned __int128)b : (unsigned __int128)b;
+  uint64_t a1 = (uint64_t)(ua >> 64), a0 = (uint64_t)ua, b1 = (uint64_t)(ub >> 64), b0 = (uint64_t)ub;
+  unsigned __int128 lim = (unsigned __int128)1 << 127, r = (unsigned __int128)a0 * b0;
+  *overflow = 0;
+  if (a1 && b1) *overflow = 1;
+  else {
+    unsigned __int128 cross = (unsigned __int128)(a1 ? a1 : b1) * (a1 ? b0 : a0);
+    unsigned __int128 sum = r + (cross << 64);
+    if ((cross >> 64) || sum < r) *overflow = 1;
+    r = sum;
+  }
+  if (!*overflow && (neg ? r > lim : r >= lim)) *overflow = 1;
+  return neg ? (__int128)-r : (__int128)r;
+}
 #define W_GEN_I(nm, body) static uint64_t nm(uint64_t g0, uint64_t g1, uint64_t g2, uint64_t g3, uint64_t g4, uint64_t g5, \
   double d0, double d1, double d2, double d3, double d4, double d5, double d6, double d7) { \
   (void)g0;(void)g1;(void)g2;(void)g3;(void)g4;(void)g5;(void)d0;(void)d1;(void)d2;(void)d3;(void)d4;(void)d5;(void)d6;(void)d7; body }
@@ -2185,17 +2479,17 @@ static int parse_vec_sub(V sym_v) {
 static void vec_write_elem(V *p, int sub, size_t idx, V item, const char *f, int ln, V *fp) {
   if (sub == VEC_ANY) { p[1 + idx] = item; return; }
   if (sub == VEC_F64) {
-    if (!IS(item, FLT)) fail_at(f, ln, fp, "f64 vector expects a float, got %s", shown(item));
+    NEED(IS(item, FLT), "f64 vector expects a float, got %s", shown(item));
     double d = flt_val(item); memcpy(p + 1 + idx, &d, 8); return;
   }
-  if (!IS_INT(item)) fail_at(f, ln, fp, "packed int vector expects an int, got %s", shown(item));
+  NEED(IS_INT(item), "packed int vector expects an int, got %s", shown(item));
   int64_t iv = NUM(item);
   if (sub == VEC_I64) { memcpy(p + 1 + idx, &iv, 8); return; }
   if (sub == VEC_I32) {
-    if (iv < INT32_MIN || iv > INT32_MAX) fail_at(f, ln, fp, "i32 value out of range: %lld", (long long)iv);
+    if (iv < INT32_MIN || iv > INT32_MAX) BAD("i32 value out of range: %lld", (long long)iv);
     int32_t v32 = (int32_t)iv; memcpy((char *)(p + 1) + idx * 4, &v32, 4); return;
   }
-  if (iv < 0 || iv > 255) fail_at(f, ln, fp, "u8 value out of range: %lld", (long long)iv);
+  if (iv < 0 || iv > 255) BAD("u8 value out of range: %lld", (long long)iv);
   ((uint8_t *)(p + 1))[idx] = (uint8_t)iv;
 }
 
@@ -2243,15 +2537,453 @@ static V rt_grow_f64(V vec, double d, int on_b, V *fp) {
 
 static V rt_actor_create(V init_fn, const char *f, int ln, V *fp);
 static V rt_actor_become(V next_fn, const char *f, int ln, V *fp);
-static V rt_actor_join(V act_v, const char *f, int ln, V *fp);
+static V rt_await_actor(V act_v, const char *who, const char *f, int ln, V *fp);
+static V rt_task_spawn(V thunk, const char *f, int ln, V *fp);
 static V rt_actor_self(void);
 static V rt_actor_send(V self_v, const V *args, int nargs, const char *f, int ln, V *fp);
+static V rt_chan_create(const char *f, int ln, V *fp);
+static V rt_chan_recv(V ch, const char *f, int ln, V *fp);
+static V rt_select_prim(const V *a, int n, const char *f, int ln, V *fp);
+static V rt_sleep_prim(V ms, const char *f, int ln, V *fp);
+static V rt_pipe_prim(const char *f, int ln, V *fp);
+static int fd_wait_fd(int os_fd, int want_write, const char *f, int ln, V *fp);
 
-static FILE *rt_file(V v, const char *who, const char *f, int ln, V *fp) {
+/* ------------------------------------------------------------- Unix / Plan 9 I/O layer: Fd table & byte streams */
+#define MAKE_FILE(i) (((V)(i) << 4) | 4ULL)
+static Fn *g_stat_desc;
+
+static void io_clear(void) { g_vm.io_err[0] = 0; }
+
+static void io_fail(const char *who, int errnum) {
+  snprintf(g_vm.io_err, sizeof g_vm.io_err, "%s: %s", who, strerror(errnum ? errnum : errno));
+}
+
+static void io_fail_msg(const char *msg) {
+  snprintf(g_vm.io_err, sizeof g_vm.io_err, "%s", msg);
+}
+
+static void fd_table_init(void) {
+  if (g_vm.fds) return;
+  g_vm.cap_fds = 8;
+  g_vm.fds = calloc(g_vm.cap_fds, sizeof *g_vm.fds);
+  g_vm.nfds = 3;
+  static const int stdrw[3] = { 1, 2, 2 };
+  for (int i = 0; i < 3; i++) {
+    Fd *f = &g_vm.fds[i];
+    f->in_use = 1; f->kind = FD_OS; f->os_fd = i; f->close_os = 0; f->rw = stdrw[i];
+  }
+  g_vm.io_err[0] = 0;
+}
+
+static V fd_alloc_slot(void) {
+  fd_table_init();
+  size_t i;
+  for (i = 0; i < g_vm.nfds; i++) if (!g_vm.fds[i].in_use) break;
+  if (i == g_vm.nfds) {
+    if (g_vm.nfds >= g_vm.cap_fds) {
+      size_t nc = g_vm.cap_fds ? g_vm.cap_fds * 2 : 8;
+      g_vm.fds = realloc(g_vm.fds, nc * sizeof *g_vm.fds);
+      memset(g_vm.fds + g_vm.cap_fds, 0, (nc - g_vm.cap_fds) * sizeof *g_vm.fds);
+      g_vm.cap_fds = nc;
+    }
+    i = g_vm.nfds++;
+  }
+  Fd *f = &g_vm.fds[i];
+  memset(f, 0, sizeof *f);
+  f->in_use = 1; f->os_fd = -1;
+  return MAKE_FILE(i);
+}
+static Fd *fd_snapshot(size_t *out_nfds, size_t *out_cap) {
+  fd_table_init();
+  errno = 0;
+  static const int stdrw[3] = { 1, 2, 2 };
+  int need = 0;
+  for (size_t i = 0; i < g_vm.nfds; i++) {
+    Fd *src = &g_vm.fds[i];
+    if (!src->in_use) continue;
+    if (i < 3 && src->kind == FD_OS && src->os_fd == (int)i && src->close_os == 0 && src->rw == stdrw[i] && !src->rbuf) continue;
+    need = 1; break;
+  }
+  if (!need) { *out_nfds = 0; *out_cap = 0; return 0; }
+  size_t n = g_vm.nfds, cap = n < 8 ? 8 : n;
+  Fd *arr = calloc(cap, sizeof *arr);
+  if (!arr) { errno = ENOMEM; return 0; }
+  for (size_t i = 0; i < n; i++) {
+    Fd *src = &g_vm.fds[i];
+    if (!src->in_use) continue;
+    Fd *dst = &arr[i];
+    dst->in_use = 1; dst->kind = src->kind; dst->rw = src->rw; dst->os_fd = -1;
+    if (src->kind == FD_OS && src->os_fd >= 0) {
+#ifndef __wasm__  /* no dup() on WASI: there inline tasks share the fd and only its owner closes it */
+      if (src->close_os) {
+        int nd = dup(src->os_fd);
+        if (nd < 0) { int e = errno; fd_close_all(arr, n); errno = e; return 0; }
+        dst->os_fd = nd; dst->close_os = 1;
+      } else
+#endif
+      { dst->os_fd = src->os_fd; dst->close_os = 0; }
+    }
+    if (src->rbuf && src->rcap) {
+      dst->rbuf = malloc(src->rcap);
+      if (!dst->rbuf) { int e = errno; fd_close_all(arr, n); errno = e; return 0; }
+      dst->rcap = src->rcap; dst->rpos = src->rpos; dst->rlen = src->rlen;
+      if (src->rlen) memcpy(dst->rbuf, src->rbuf, src->rlen);
+    }
+  }
+  *out_nfds = n; *out_cap = cap;
+  return arr;
+}
+
+static Fd *fd_slot_of(V v, const char *who, const char *file, int ln, V *fp) {
+  if (!IS_FILE(v)) fail_at(file, ln, fp, "%s expects an open file, got %s", who, shown(v));
+  fd_table_init();
   size_t i = v >> 4;
-  if (!IS_FILE(v) || i >= g_vm.nfiles || !g_vm.files[i])
-    fail_at(f, ln, fp, "%s expects an open file, got %s", who, shown(v));
-  return g_vm.files[i];
+  if (i >= g_vm.nfds || !g_vm.fds[i].in_use) { io_fail_msg("bad file descriptor"); return 0; }
+  return &g_vm.fds[i];
+}
+
+static void fd_free_buf(Fd *f) { free(f->rbuf); f->rbuf = 0; f->rcap = f->rpos = f->rlen = 0; }
+
+static void fd_close_all(Fd *fds, size_t nfds) {
+  if (!fds) return;
+  for (size_t i = 0; i < nfds; i++) {
+    Fd *f = &fds[i];
+    if (!f->in_use) continue;
+    if (f->kind == FD_OS && f->os_fd >= 0 && f->close_os) close(f->os_fd);
+    fd_free_buf(f);
+  }
+  free(fds);
+}
+
+static ssize_t fd_read_once(Fd *fd, char *dst, size_t cap, const char *who) {
+  size_t got = 0;
+  if (fd->rpos < fd->rlen) {
+    size_t take = fd->rlen - fd->rpos;
+    if (take > cap) take = cap;
+    memcpy(dst, fd->rbuf + fd->rpos, take);
+    fd->rpos += take; got = take;
+    if (got == cap) return (ssize_t)got;
+  }
+  int osfd = fd->kind == FD_CONS ? 0 : fd->os_fd;
+  ssize_t r;
+  do { r = read(osfd, dst + got, cap - got); } while (r < 0 && errno == EINTR);
+  if (r < 0) { if (errno == EAGAIN || errno == EWOULDBLOCK) return -2; io_fail(who, errno); return -1; }
+  return (ssize_t)got + r;
+}
+
+static void io_buf_reserve(size_t need) {
+  if (need + 1 <= g_vm.bcap) return;
+  size_t c = g_vm.bcap ? g_vm.bcap : 4096;
+  while (c <= need) c *= 2;
+  g_vm.buf = realloc(g_vm.buf, c);
+  g_vm.bcap = c;
+}
+
+static void parse_open_mode(V mode, int *flags_out, int *rw_out, const char *f, int ln, V *fp) {
+  if (!IS(mode, STR) || !LEN(mode)) BAD("open expects a mode string (r, w, a, rw, w+, a+), got %s", shown(mode));
+  size_t n = LEN(mode);
+  const char *s = TEXT(mode);
+  char m[8]; size_t j = 0;
+  for (size_t i = 0; i < n; i++) {
+    if (s[i] == 'b') continue;
+    if (j + 1 >= sizeof m) BAD("open: invalid mode %s", shown(mode));
+    m[j++] = s[i];
+  }
+  m[j] = 0;
+  int fl = 0, rw = 0;
+  if (!strcmp(m, "r"))       { fl = O_RDONLY; rw = 1; }
+  else if (!strcmp(m, "w"))  { fl = O_WRONLY | O_CREAT | O_TRUNC; rw = 2; }
+  else if (!strcmp(m, "a"))  { fl = O_WRONLY | O_CREAT | O_APPEND; rw = 2; }
+  else if (!strcmp(m, "rw")) { fl = O_RDWR; rw = 3; }
+  else if (!strcmp(m, "w+")) { fl = O_RDWR | O_CREAT | O_TRUNC; rw = 3; }
+  else if (!strcmp(m, "a+")) { fl = O_RDWR | O_CREAT | O_APPEND; rw = 3; }
+  else BAD("open: unknown mode %s (expected r, w, a, rw, w+, a+)", shown(mode));
+#ifdef O_CLOEXEC
+  fl |= O_CLOEXEC;
+#endif
+#ifdef O_NONBLOCK
+  fl |= O_NONBLOCK;
+#endif
+  *flags_out = fl; *rw_out = rw;
+}
+
+static void parse_whence(V w, int *out, const char *f, int ln, V *fp) {
+  const char *s = 0;
+  if (IS(w, SYM)) s = S_SYM(w)->text;
+  else if (IS(w, STR)) s = TEXT(w);
+  if (s) {
+    if (!strcmp(s, "set")) { *out = SEEK_SET; return; }
+    if (!strcmp(s, "cur")) { *out = SEEK_CUR; return; }
+    if (!strcmp(s, "end")) { *out = SEEK_END; return; }
+  }
+  BAD("seek expects whence set, cur, or end, got %s", shown(w));
+}
+
+static int cmp_str_ptr(const void *a, const void *b) {
+  return strcmp(*(const char *const *)a, *(const char *const *)b);
+}
+
+
+/* ------------------------------------------------------------- Runtime data reader & writer
+ * `load_string`/`load_strings` parse the S-expression data syntax:
+ *   datum := "(" datum* ")" | "[" datum* "]" | "string" | |symbol| | number | atom
+ * `;` starts a line comment. `show` writes data back in the same syntax; strings are
+ * quoted/escaped and symbols are |quoted| when they look numeric/reserved or contain
+ * delimiters. read/show round-trip every data value (numbers, strings, symbols, lists,
+ * vectors, nil/true/false) with no JSON layer needed.
+ */
+static int data_num_val(const char *s, size_t n, int *is_flt, int64_t *iv, double *dv) {
+  if (n == 3 && !memcmp(s, "nan", 3))  { *is_flt = 1; *dv = 0.0 / 0.0; return 1; }
+  if (n == 3 && !memcmp(s, "inf", 3))  { *is_flt = 1; *dv = 1.0 / 0.0; return 1; }
+  if (n == 4 && !memcmp(s, "-inf", 4)) { *is_flt = 1; *dv = -1.0 / 0.0; return 1; }
+  if (!n) return 0;
+  size_t i = (s[0] == '-' && n > 1), digits = 0;
+  while (i + digits < n && s[i + digits] >= '0' && s[i + digits] <= '9') digits++;
+  if (!digits) return 0;
+  if (i + digits == n) {
+    int64_t x = 0;
+    for (size_t k = i; k < n; k++)
+      if (__builtin_mul_overflow(x, 10, &x) || __builtin_add_overflow(x, s[k] - '0', &x) || (x >> 62)) return 0;
+    *is_flt = 0; *iv = s[0] == '-' ? -x : x;
+    return 1;
+  }
+  if (s[i + digits] != '.' && s[i + digits] != 'e' && s[i + digits] != 'E') return 0;
+  size_t j = i + digits;
+  int ok = 1;
+  if (s[j] == '.') {
+    j++;
+    size_t fd = 0;
+    while (j + fd < n && s[j + fd] >= '0' && s[j + fd] <= '9') fd++;
+    if (!fd) ok = 0;
+    j += fd;
+  }
+  if (ok && j < n && (s[j] == 'e' || s[j] == 'E')) {
+    j++;
+    if (j < n && (s[j] == '+' || s[j] == '-')) j++;
+    size_t ed = 0;
+    while (j + ed < n && s[j + ed] >= '0' && s[j + ed] <= '9') ed++;
+    if (!ed) ok = 0;
+    j += ed;
+  }
+  if (ok && j == n && n < 120) {
+    char fbuf[128], *ep = 0;
+    memcpy(fbuf, s, n); fbuf[n] = 0;
+    double d = strtod(fbuf, &ep);
+    if (ep == fbuf + n) { *is_flt = 1; *dv = d; return 1; }
+  }
+  return 0;
+}
+
+static int data_sym_plain(const char *s, size_t n) {
+  if (!n) return 0;
+  if ((n == 3 && !memcmp(s, "nil", 3)) || (n == 4 && !memcmp(s, "true", 4)) || (n == 5 && !memcmp(s, "false", 5))) return 0;
+  int isf = 0; int64_t iv = 0; double dv = 0;
+  if (data_num_val(s, n, &isf, &iv, &dv)) return 0;
+  for (size_t i = 0; i < n; i++) {
+    char c = s[i];
+    if (c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f' || c == '\v') return 0;
+    if (c == '(' || c == ')' || c == '[' || c == ']' || c == '"' || c == ';' || c == '|') return 0;
+  }
+  return 1;
+}
+
+static void show_data(V v, const char *f, int ln, V *fp) {
+  char tmp[64];
+  if (IS_INT(v)) { PUTS((snprintf(tmp, sizeof tmp, "%lld", (long long)NUM(v)), tmp)); return; }
+  if (v == NIL) { PUTS("nil"); return; }
+  if (v == TRUE) { PUTS("true"); return; }
+  if (v == FALSE) { PUTS("false"); return; }
+  if (v == EMPTY) { PUTS("()"); return; }
+  if (IS_VEC(v)) {
+    PUTS("[");
+    int sub = vec_sub(v);
+    for (size_t i = 0, n = VEC_LEN(v); i < n; i++) {
+      if (i) PUTS(" ");
+      _Alignas(8) V fb[2];
+      show_data(vec_peek_elem(v, sub, i, fb), f, ln, fp);
+    }
+    PUTS("]");
+    return;
+  }
+  NEED(IS_PTR(v), "show: cannot serialize %s", shown(v));
+  int k = KIND(v);
+  if (k == FLT) {
+    double d = flt_val(v);
+    if (d != d) { PUTS("nan"); return; }
+    if (d == 1.0 / 0.0) { PUTS("inf"); return; }
+    if (d == -1.0 / 0.0) { PUTS("-inf"); return; }
+    int n = snprintf(tmp, sizeof tmp, "%.15g", d);
+    if (n > 0 && !strchr(tmp, '.') && !strchr(tmp, 'e') && !strchr(tmp, 'E') && n + 2 < (int)sizeof tmp) {
+      tmp[n++] = '.'; tmp[n++] = '0'; tmp[n] = 0;
+    }
+    buf_put(tmp, (size_t)n);
+    return;
+  }
+  if (k == STR) {
+    PUTS("\"");
+    for (size_t i = 0; i < LEN(v); i++) {
+      char c = TEXT(v)[i];
+      if (c == '\n') PUTS("\\n");
+      else if (c == '\t') PUTS("\\t");
+      else if (c == '\r') PUTS("\\r");
+      else { if (c == '"' || c == '\\') PUTS("\\"); buf_put(&c, 1); }
+    }
+    PUTS("\"");
+    return;
+  }
+  if (k == SYM) {
+    const char *s = S_SYM(v)->text; size_t n = LEN(v);
+    if (data_sym_plain(s, n)) { buf_put(s, n); return; }
+    PUTS("|");
+    for (size_t i = 0; i < n; i++) {
+      char c = s[i];
+      if (c == '|' || c == '\\') PUTS("\\");
+      buf_put(&c, 1);
+    }
+    PUTS("|");
+    return;
+  }
+  if (k == PAIR) {
+    PUTS("(");
+    int first = 1;
+    for (V l = v; l != EMPTY; l = TAIL(l)) {
+      NEED(IS(l, PAIR), "show: cannot serialize improper list");
+      if (!first) PUTS(" ");
+      first = 0;
+      show_data(HEAD(l), f, ln, fp);
+    }
+    PUTS(")");
+    return;
+  }
+  BAD("show: cannot serialize %s", shown(v));
+}
+
+typedef struct { const char *base, *p, *end; } DReader;
+
+static void dr_ws(DReader *r) {
+  for (;;) {
+    while (r->p < r->end && in_set(*r->p, " \t\n\r\f\v")) r->p++;
+    if (r->p < r->end && *r->p == ';') { while (r->p < r->end && *r->p != '\n') r->p++; continue; }
+    return;
+  }
+}
+
+static V dr_datum(DReader *r, const char *f, int ln, V *fp);
+
+static V dr_vector(DReader *r, const char *f, int ln, V *fp, size_t start) {
+  V *items = 0; size_t n = 0, cap = 0;
+  for (;;) {
+    dr_ws(r);
+    if (r->p >= r->end) { free(items); BAD("load_string: unclosed '[' at byte %zu", start); }
+    if (*r->p == ']') { r->p++; break; }
+    if (n == cap) {
+      cap = cap ? 2 * cap : 8;
+      items = realloc(items, cap * sizeof(V));
+      NEED(items, "out of memory");
+    }
+    items[n++] = dr_datum(r, f, ln, fp);
+  }
+  V res = EMPTY_VEC;
+  if (n) {
+    V *p = perm_alloc(1 + n);
+    p[0] = HDR(VEC, n);
+    for (size_t i = 0; i < n; i++) p[1 + i] = items[i];
+    res = MAKE_VEC(p, n);
+  }
+  free(items);
+  return res;
+}
+
+static V dr_list(DReader *r, const char *f, int ln, V *fp, size_t start) {
+  List l = { EMPTY, EMPTY };
+  for (;;) {
+    dr_ws(r);
+    if (r->p >= r->end) BAD("load_string: unclosed '(' at byte %zu", start);
+    if (*r->p == ')') { r->p++; break; }
+    plist_add(&l, dr_datum(r, f, ln, fp));
+  }
+  return l.first;
+}
+
+static V dr_datum(DReader *r, const char *f, int ln, V *fp) {
+  dr_ws(r);
+  if (r->p >= r->end) BAD("load_string: unexpected end of input");
+  char c = *r->p;
+  size_t at = (size_t)(r->p - r->base);
+  if (c == '(') { r->p++; return dr_list(r, f, ln, fp, at); }
+  if (c == '[') { r->p++; return dr_vector(r, f, ln, fp, at); }
+  if (c == ')' || c == ']') BAD("load_string: unexpected '%c' at byte %zu", c, at);
+  if (c == '"') {
+    g_vm.blen = 0;
+    for (r->p++;; r->p++) {
+      if (r->p >= r->end) BAD("load_string: unclosed string at byte %zu", at);
+      char ch = *r->p;
+      if (ch == '"') break;
+      if (ch == '\\' && r->p + 1 < r->end) {
+        const char *from = "ntr\"\\", *k = strchr(from, *++r->p);
+        if (!k || !*k) BAD("load_string: unknown escape '\\%c'", *r->p);
+        ch = "\n\t\r\"\\"[k - from];
+      }
+      buf_put(&ch, 1);
+    }
+    r->p++;
+    return perm_str(buf_text(), g_vm.blen);
+  }
+  if (c == '|') {
+    g_vm.blen = 0;
+    for (r->p++;; r->p++) {
+      if (r->p >= r->end) BAD("load_string: unclosed '|' symbol at byte %zu", at);
+      char ch = *r->p;
+      if (ch == '|') break;
+      if (ch == '\\' && r->p + 1 < r->end) {
+        char nx = *++r->p;
+        if (nx != '|' && nx != '\\') BAD("load_string: unknown escape '\\%c' in symbol", nx);
+        ch = nx;
+      }
+      buf_put(&ch, 1);
+    }
+    r->p++;
+    NEED(g_vm.blen, "load_string: empty symbol name at byte %zu", at);
+    return intern(buf_text(), g_vm.blen);
+  }
+  const char *s = r->p;
+  while (r->p < r->end && !in_set(*r->p, " \t\n\r\f\v()[]\";|")) r->p++;
+  size_t n = (size_t)(r->p - s);
+  NEED(n, "load_string: unexpected character '%c' at byte %zu", c, at);
+  int isf = 0; int64_t iv = 0; double dv = 0;
+  if (data_num_val(s, n, &isf, &iv, &dv)) return isf ? perm_flt(dv) : INT(iv);
+  if (n == 3 && !memcmp(s, "nil", 3)) return NIL;
+  if (n == 4 && !memcmp(s, "true", 4)) return TRUE;
+  if (n == 5 && !memcmp(s, "false", 5)) return FALSE;
+  return intern(s, n);
+}
+
+/* ---- small helpers that keep each primitive down to its own logic ---- */
+/* Fresh `cnt`-element vector of kind `sub` on the a-stack; the caller fills in the data. */
+static inline V *vec_new_a(int sub, size_t cnt) {
+  size_t w = vec_total_words(sub, cnt);
+  V *dst = g_vm.a; g_vm.a += w;
+  dst[w - 1] = 0; dst[0] = HDR_EX(VEC, sub, cnt);
+  return dst;
+}
+/* The text built up in g_vm.buf (by show_val, buf_put, ...), as an a-stack string. */
+static inline V buf_str_a(void) { return str_a(buf_text(), g_vm.blen); }
+/* A path argument: a string with no NUL byte inside, since it goes to the OS as a C string. */
+static const char *want_path(V v, const char *who, const char *f, int ln, V *fp) {
+  NEED(IS(v, STR), "%s expects a path string, got %s", who, shown(v));
+  NEED(strlen(TEXT(v)) == LEN(v), "%s: path contains NUL byte", who);
+  return TEXT(v);
+}
+/* A file argument opened for `rw` (1 = read, 2 = write, 0 = either). Clears err(); returns
+ * NULL with err() set if the file is closed or was opened in the other mode. */
+static Fd *want_fd(V v, const char *who, int rw, const char *f, int ln, V *fp) {
+  io_clear();
+  Fd *fd = fd_slot_of(v, who, f, ln, fp);
+  if (fd && rw && !(fd->rw & rw)) {
+    snprintf(g_vm.io_err, sizeof g_vm.io_err, "%s: file not open for %s", who, rw == 1 ? "reading" : "writing");
+    return 0;
+  }
+  return fd;
 }
 
 static V rt_prim(V op, const V *a, int n, const char *f, int ln, V *fp) {
@@ -2259,7 +2991,7 @@ static V rt_prim(V op, const V *a, int n, const char *f, int ln, V *fp) {
   if (op == s_neg) {
     if (IS_INT(a[0])) return (V)(2ULL - (uint64_t)a[0]);
     if (IS(a[0], FLT)) return flt_a(-flt_val(a[0]));
-    fail_at(f, ln, fp, "- expects a number, got %s", shown(a[0]));
+    BAD("- expects a number, got %s", shown(a[0]));
   }
   int pr = S_SYM(op)->prim;
   switch (pr) {
@@ -2274,12 +3006,12 @@ static V rt_prim(V op, const V *a, int n, const char *f, int ln, V *fp) {
         if (pr == PR_SUB)   return (V)((uint64_t)a[0] - (uint64_t)a[1] + 1ULL);
         return (V)((uint64_t)((int64_t)a[0] >> 1) * ((uint64_t)a[1] - 1ULL) + 1ULL);
       }
-      fail_at(f, ln, fp, "%s expects two ints or two floats, got %s and %s", nm, shown(a[0]), shown(a[1]));
+      BAD("%s expects two ints or two floats, got %s and %s", nm, shown(a[0]), shown(a[1]));
     case PR_DIV: case PR_MOD: {
       if (!IS_INT(a[0]) || !IS_INT(a[1]))
-        fail_at(f, ln, fp, "%s expects two ints, got %s and %s", nm, shown(a[0]), shown(a[1]));
+        BAD("%s expects two ints, got %s and %s", nm, shown(a[0]), shown(a[1]));
       int64_t x = NUM(a[0]), y = NUM(a[1]), r = 0;
-      if (!y) fail_at(f, ln, fp, "division by zero");
+      NEED(y, "division by zero");
       if (pr == PR_DIV) r = (x == -(1LL<<62) && y == -1) ? -(1LL<<62) : (x / y - (x % y && (x < 0) != (y < 0)));
       else { r = x % y; if (r && (r < 0) != (y < 0)) r += y; }
       return INT(r);
@@ -2287,17 +3019,17 @@ static V rt_prim(V op, const V *a, int n, const char *f, int ln, V *fp) {
     case PR_FLOAT:
       if (IS(a[0], FLT)) return a[0];
       if (IS_INT(a[0]))  return flt_a((double)NUM(a[0]));
-      fail_at(f, ln, fp, "float expects a number, got %s", shown(a[0]));
+      BAD("float expects a number, got %s", shown(a[0]));
     case PR_INT:
       if (IS_INT(a[0])) return a[0];
       if (IS(a[0], FLT)) {
         double d = flt_val(a[0]);
-        if (!flt_fits_i63(d)) fail_at(f, ln, fp, "float out of int range: %s", shown(a[0]));
+        NEED(flt_fits_i63(d), "float out of int range: %s", shown(a[0]));
         return INT((int64_t)d);
       }
-      fail_at(f, ln, fp, "int expects a number, got %s", shown(a[0]));
+      BAD("int expects a number, got %s", shown(a[0]));
     case PR_SQRT:
-      if (!IS(a[0], FLT)) fail_at(f, ln, fp, "sqrt expects a float, got %s", shown(a[0]));
+      NEED(IS(a[0], FLT), "sqrt expects a float, got %s", shown(a[0]));
       return flt_a(cl_sqrt(flt_val(a[0])));
     case PR_LT: case PR_LE: case PR_GT: case PR_GE: {
       if (IS(a[0], FLT) && IS(a[1], FLT)) {
@@ -2310,7 +3042,7 @@ static V rt_prim(V op, const V *a, int n, const char *f, int ln, V *fp) {
         size_t m = LEN(a[0]) < LEN(a[1]) ? LEN(a[0]) : LEN(a[1]);
         c = memcmp(TEXT(a[0]), TEXT(a[1]), m);
         if (!c) c = (LEN(a[0]) > LEN(a[1])) - (LEN(a[0]) < LEN(a[1]));
-      } else fail_at(f, ln, fp, "%s expects two ints, two floats or two strings, got %s and %s", nm, shown(a[0]), shown(a[1]));
+      } else BAD("%s expects two ints, two floats or two strings, got %s and %s", nm, shown(a[0]), shown(a[1]));
       return BOOL(pr == PR_LT ? c < 0 : pr == PR_LE ? c <= 0 : pr == PR_GT ? c > 0 : c >= 0);
     }
     case PR_EQ: return BOOL(equal_val(a[0], a[1]));
@@ -2318,76 +3050,111 @@ static V rt_prim(V op, const V *a, int n, const char *f, int ln, V *fp) {
     case PR_NOT: return BOOL(!TRUTHY(a[0]));
     case PR_EMPTY_P:
       if (IS_VEC(a[0])) return BOOL(VEC_LEN(a[0]) == 0);
-      if (!is_list(a[0])) fail_at(f, ln, fp, "empty? expects a list or vector, got %s", shown(a[0]));
+      if (IS(a[0], STR)) return BOOL(LEN(a[0]) == 0);
+      NEED(is_list(a[0]), "empty? expects a list, vector or string, got %s", shown(a[0]));
       return BOOL(a[0] == EMPTY);
     case PR_HEAD:
       if (IS_VEC(a[0])) return VEC_LEN(a[0]) ? vec_read_elem(a[0], 0) : NIL;
       if (a[0] == EMPTY) return NIL;
-      if (!IS(a[0], PAIR)) fail_at(f, ln, fp, "head expects a list or vector, got %s", shown(a[0]));
+      NEED(IS(a[0], PAIR), "head expects a list or vector, got %s", shown(a[0]));
       return HEAD(a[0]);
     case PR_TAIL:
       if (IS_VEC(a[0])) {
         int sub = vec_sub(a[0]);
         size_t vl = VEC_LEN(a[0]);
         if (vl <= 1) return EMPTY_VEC_SUB(sub);
-        size_t cnt = vl - 1, w = vec_total_words(sub, cnt), esz = (size_t)vec_elem_sz(sub);
-        V *src = VEC_PTR(a[0]), *dst = g_vm.a; g_vm.a += w;
-        dst[w - 1] = 0; dst[0] = HDR_EX(VEC, sub, cnt);
-        memcpy(dst + 1, (const char *)(src + 1) + esz, cnt * esz);
+        size_t cnt = vl - 1, esz = (size_t)vec_elem_sz(sub);
+        V *dst = vec_new_a(sub, cnt);
+        memcpy(dst + 1, (const char *)(VEC_PTR(a[0]) + 1) + esz, cnt * esz);
         return MAKE_VEC(dst, cnt);
       }
       if (a[0] == EMPTY) return EMPTY;
-      if (!IS(a[0], PAIR)) fail_at(f, ln, fp, "tail expects a list or vector, got %s", shown(a[0]));
+      NEED(IS(a[0], PAIR), "tail expects a list or vector, got %s", shown(a[0]));
       return TAIL(a[0]);
     case PR_LEN: {
       if (IS_VEC(a[0]))  return INT((int64_t)VEC_LEN(a[0]));
       if (IS(a[0], STR)) return INT((int64_t)LEN(a[0]));
-      if (!is_list(a[0])) fail_at(f, ln, fp, "len expects a list, vector or string, got %s", shown(a[0]));
+      NEED(is_list(a[0]), "len expects a list, vector or string, got %s", shown(a[0]));
       int64_t c = 0; for (V l = a[0]; l != EMPTY; l = TAIL(l)) c++; return INT(c);
     }
     case PR_VEC_OF: {
-      if (n < 1) fail_at(f, ln, fp, "vec_of expects a type symbol (any/f64/i64/i32/u8)");
+      if (n < 1) BAD("vec_of expects a type symbol (any/f64/i64/i32/u8)");
       int sub = parse_vec_sub(a[0]);
-      if (sub < 0) fail_at(f, ln, fp, "vec_of unknown element type %s (expected any/f64/i64/i32/u8)", shown(a[0]));
+      if (sub < 0) BAD("vec_of unknown element type %s (expected any/f64/i64/i32/u8)", shown(a[0]));
       size_t cnt = (size_t)(n - 1);
       if (cnt == 0) return EMPTY_VEC_SUB(sub);
-      size_t w = vec_total_words(sub, cnt);
-      V *dst = g_vm.a; g_vm.a += w;
-      dst[w - 1] = 0; dst[0] = HDR_EX(VEC, sub, cnt);
+      V *dst = vec_new_a(sub, cnt);
       for (size_t i = 0; i < cnt; i++) vec_write_elem(dst, sub, i, a[1 + i], f, ln, fp);
       return MAKE_VEC(dst, cnt);
     }
     case PR_VEC_ZEROS: {
       int sub = parse_vec_sub(a[0]);
-      if (sub < 0) fail_at(f, ln, fp, "vec_zeros unknown element type %s (expected any/f64/i64/i32/u8)", shown(a[0]));
-      if (!IS_INT(a[1]) || NUM(a[1]) < 0) fail_at(f, ln, fp, "vec_zeros expects a non-negative int length, got %s", shown(a[1]));
+      if (sub < 0) BAD("vec_zeros unknown element type %s (expected any/f64/i64/i32/u8)", shown(a[0]));
+      if (!IS_INT(a[1]) || NUM(a[1]) < 0) BAD("vec_zeros expects a non-negative int length, got %s", shown(a[1]));
       size_t cnt = (size_t)NUM(a[1]);
       if (cnt == 0) return EMPTY_VEC_SUB(sub);
-      size_t w = vec_total_words(sub, cnt);
-      V *dst = g_vm.a; g_vm.a += w;
-      dst[0] = HDR_EX(VEC, sub, cnt);
+      V *dst = vec_new_a(sub, cnt);
       if (sub == VEC_ANY) { for (size_t i = 0; i < cnt; i++) dst[1 + i] = NIL; }
-      else memset(dst + 1, 0, (w - 1) * sizeof(V));
+      else memset(dst + 1, 0, vec_data_words(sub, cnt) * sizeof(V));
       return MAKE_VEC(dst, cnt);
     }
     case PR_NTH: {
-      if (!IS_INT(a[1])) fail_at(f, ln, fp, "nth expects a number, got %s", shown(a[1]));
+      NEED(IS_INT(a[1]), "nth expects a number, got %s", shown(a[1]));
       int64_t i = NUM(a[1]);
       if (IS_VEC(a[0])) return (i >= 1 && (size_t)i <= VEC_LEN(a[0])) ? vec_read_elem(a[0], (size_t)(i - 1)) : NIL;
-      if (!is_list(a[0])) fail_at(f, ln, fp, "nth expects a list or vector, got %s", shown(a[0]));
+      if (IS(a[0], STR)) return (i >= 1 && (size_t)i <= LEN(a[0])) ? INT((int64_t)(unsigned char)TEXT(a[0])[i - 1]) : NIL;
+      NEED(is_list(a[0]), "nth expects a list, vector or string, got %s", shown(a[0]));
       if (i < 1) return NIL;
       V l = a[0]; while (l != EMPTY && --i > 0) l = TAIL(l);
       return l == EMPTY ? NIL : HEAD(l);
     }
+    case PR_SLICE: {
+      if (!IS_INT(a[1]) || !IS_INT(a[2])) BAD("slice expects integer start and length");
+      int64_t st = NUM(a[1]), cnt = NUM(a[2]);
+      if (cnt <= 0) {
+        if (IS_VEC(a[0])) return EMPTY_VEC_SUB(vec_sub(a[0]));
+        if (IS(a[0], STR)) return str_a("", 0);
+        if (is_list(a[0])) return EMPTY;
+        BAD("slice expects a string, vector or list, got %s", shown(a[0]));
+      }
+      if (st < 1) st = 1;
+      if (IS(a[0], STR)) {
+        size_t n = LEN(a[0]), off = (size_t)(st - 1);
+        if (off >= n) return str_a("", 0);
+        size_t k = (size_t)cnt;
+        if (k > n - off) k = n - off;
+        return str_a(TEXT(a[0]) + off, k);
+      }
+      if (IS_VEC(a[0])) {
+        size_t n = VEC_LEN(a[0]), off = (size_t)(st - 1);
+        int sub = vec_sub(a[0]);
+        if (off >= n) return EMPTY_VEC_SUB(sub);
+        size_t k = (size_t)cnt;
+        if (k > n - off) k = n - off;
+        size_t esz = (size_t)vec_elem_sz(sub);
+        V *dst = vec_new_a(sub, k);
+        memcpy((char *)(dst + 1), (const char *)(VEC_PTR(a[0]) + 1) + off * esz, k * esz);
+        return MAKE_VEC(dst, k);
+      }
+      if (is_list(a[0])) {
+        V l = a[0];
+        while (l != EMPTY && st > 1) { l = TAIL(l); st--; }
+        List out = { EMPTY, EMPTY };
+        for (int64_t i = 0; i < cnt && l != EMPTY; i++, l = TAIL(l)) list_add_a(&out, HEAD(l));
+        return out.first;
+      }
+      BAD("slice expects a string, vector or list, got %s", shown(a[0]));
+      return NIL;
+    }
     case PR_GET: {
-      if (!IS(a[1], SYM)) fail_at(f, ln, fp, "get expects a symbol key, got %s", shown(a[1]));
-      if (!IS(a[0], FN))  fail_at(f, ln, fp, "get expects a function, got %s", shown(a[0]));
+      NEED(IS(a[1], SYM), "get expects a symbol key, got %s", shown(a[1]));
+      if (!IS(a[0], FN))  BAD("get expects a function, got %s", shown(a[0]));
       Fn *ofn = FN_OF(a[0]);
-      for (int i = 0; i < ofn->n_fields; i++) if (ofn->env_names[i] == a[1]) return UPVAL(a[0], i);
-      fail_at(f, ln, fp, "%s has no field '%s'", shown(a[0]), S_SYM(a[1])->text);
+      for (int i = ofn->n_fields - 1; i >= 0; i--) if (ofn->env_names[i] == a[1]) return UPVAL(a[0], i);
+      BAD("%s has no field '%s'", shown(a[0]), S_SYM(a[1])->text);
     }
     case PR_KEYS:
-      if (!IS(a[0], FN)) fail_at(f, ln, fp, "keys expects a function, got %s", shown(a[0]));
+      NEED(IS(a[0], FN), "keys expects a function, got %s", shown(a[0]));
       return FN_OF(a[0])->keys_list_perm;
     case PR_TYPE: {
       V v = a[0];
@@ -2399,7 +3166,7 @@ static V rt_prim(V op, const V *a, int n, const char *f, int ln, V *fp) {
     case PR_APPEND: {
       if (is_list(a[0])) {
         if (!is_list(a[1]) && !IS_VEC(a[1]))
-          fail_at(f, ln, fp, "append expects lists or vectors, got %s and %s", shown(a[0]), shown(a[1]));
+          BAD("append expects lists or vectors, got %s and %s", shown(a[0]), shown(a[1]));
         if (is_list(a[1])) {
           if (a[0] == EMPTY) return a[1];
           List out = { EMPTY, EMPTY };
@@ -2416,14 +3183,13 @@ static V rt_prim(V op, const V *a, int n, const char *f, int ln, V *fp) {
       }
       if (IS_VEC(a[0])) {
         if (!IS_VEC(a[1]) && !is_list(a[1]))
-          fail_at(f, ln, fp, "append expects lists or vectors, got %s and %s", shown(a[0]), shown(a[1]));
+          BAD("append expects lists or vectors, got %s and %s", shown(a[0]), shown(a[1]));
         int sub = vec_sub(a[0]);
         size_t na = VEC_LEN(a[0]), nb = IS_VEC(a[1]) ? VEC_LEN(a[1]) : (size_t)list_len(a[1]);
         if (nb == 0) return a[0];
         if (na == 0 && IS_VEC(a[1]) && vec_sub(a[1]) == sub) return a[1];
-        size_t cnt = na + nb, w = vec_total_words(sub, cnt), esz = (size_t)vec_elem_sz(sub);
-        V *dst = g_vm.a; g_vm.a += w;
-        dst[w - 1] = 0; dst[0] = HDR_EX(VEC, sub, cnt);
+        size_t cnt = na + nb, esz = (size_t)vec_elem_sz(sub);
+        V *dst = vec_new_a(sub, cnt);
         if (na) memcpy(dst + 1, VEC_PTR(a[0]) + 1, na * esz);
         if (IS_VEC(a[1]) && vec_sub(a[1]) == sub) {
           memcpy((char *)(dst + 1) + na * esz, VEC_PTR(a[1]) + 1, nb * esz);
@@ -2438,72 +3204,243 @@ static V rt_prim(V op, const V *a, int n, const char *f, int ln, V *fp) {
         }
         return MAKE_VEC(dst, cnt);
       }
-      fail_at(f, ln, fp, "append expects lists or vectors, got %s and %s", shown(a[0]), shown(a[1]));
+      BAD("append expects lists or vectors, got %s and %s", shown(a[0]), shown(a[1]));
       return NIL;
     }
-    case PR_REPLACE: {
-      if (!IS(a[0], STR) || !IS(a[1], STR) || !IS(a[2], STR)) fail_at(f, ln, fp, "replace expects three strings");
-      if (!LEN(a[1])) fail_at(f, ln, fp, "replace can't search for an empty string");
-      g_vm.blen = 0;
-      for (size_t i = 0; i < LEN(a[0]);) {
-        if (i + LEN(a[1]) <= LEN(a[0]) && !memcmp(TEXT(a[0]) + i, TEXT(a[1]), LEN(a[1]))) {
-          buf_put(TEXT(a[2]), LEN(a[2])); i += LEN(a[1]);
-        } else buf_put(TEXT(a[0]) + i++, 1);
-      }
-      return str_a(g_vm.buf ? g_vm.buf : "", g_vm.blen);
-    }
     case PR_SYMBOL:
-      if (!IS(a[0], STR) || !LEN(a[0])) fail_at(f, ln, fp, "symbol expects a string, got %s", shown(a[0]));
+      if (!IS(a[0], STR) || !LEN(a[0])) BAD("symbol expects a string, got %s", shown(a[0]));
       return intern(TEXT(a[0]), LEN(a[0]));
     case PR_LIKE:
       if (IS(a[1], PAIR) && IS(a[0], PAIR)) { V r = cons_a(HEAD(a[1]), TAIL(a[1])); P(r)[0] = P(a[0])[0]; return r; }
       return a[1];
     case PR_OPEN: {
-      if (!IS(a[0], STR)) fail_at(f, ln, fp, "open expects a path, got %s", shown(a[0]));
-      if (!IS(a[1], STR) || LEN(a[1]) != 1 || !in_set(*TEXT(a[1]), "rwa"))
-        fail_at(f, ln, fp, "open expects \"r\", \"w\" or \"a\", got %s", shown(a[1]));
-      FILE *fl = fopen(TEXT(a[0]), TEXT(a[1]));
-      if (!fl) fail_at(f, ln, fp, "can't open %s: %s", TEXT(a[0]), strerror(errno));
-      if (!(g_vm.nfiles & (g_vm.nfiles - 1)))
-        g_vm.files = realloc(g_vm.files, (g_vm.nfiles ? 2 * g_vm.nfiles : 1) * sizeof *g_vm.files);
-      g_vm.files[g_vm.nfiles] = fl;
-      return ((V)g_vm.nfiles++ << 4) | 4ULL;
+      const char *path = want_path(a[0], "open", f, ln, fp);
+      int flags, rw;
+      parse_open_mode(a[1], &flags, &rw, f, ln, fp);
+      io_clear();
+      /* Plan 9-style virtual devices first; anything else is a real file we own and close. */
+      int kind = FD_OS, osfd = -1, own = 0;
+      if (!strcmp(path, "/dev/null"))        kind = FD_NULL;
+      else if (!strcmp(path, "/dev/zero"))   kind = FD_ZERO;
+      else if (!strcmp(path, "/dev/cons"))   kind = FD_CONS;
+      else if (!strcmp(path, "/dev/stdin"))  osfd = 0;
+      else if (!strcmp(path, "/dev/stdout")) osfd = 1;
+      else if (!strcmp(path, "/dev/stderr")) osfd = 2;
+      else {
+        if ((osfd = open(path, flags, 0666)) < 0) { io_fail("open", errno); return NIL; }
+        own = 1;
+      }
+      V h = fd_alloc_slot();
+      Fd *fd = &g_vm.fds[h >> 4];
+      fd->kind = kind; fd->os_fd = osfd; fd->close_os = own; fd->rw = rw;
+      return h;
     }
     case PR_CLOSE: {
-      FILE *fl = rt_file(a[0], "close", f, ln, fp);
-      g_vm.files[a[0] >> 4] = 0;
-      if (fclose(fl)) fail_at(f, ln, fp, "can't finish writing: %s", strerror(errno));
-      return NIL;
+      Fd *fd = want_fd(a[0], "close", 0, f, ln, fp);
+      if (!fd) return NIL;
+      int bad = 0, e = 0;
+      if (fd->kind == FD_OS && fd->os_fd >= 0 && fd->close_os) {
+        if (close(fd->os_fd) < 0) { bad = 1; e = errno; }
+      }
+      fd_free_buf(fd);
+      memset(fd, 0, sizeof *fd);
+      if (bad) { io_fail("close", e); return NIL; }
+      return TRUE;
+    }
+    case PR_READ: {
+      NEED(IS_INT(a[1]), "read expects a byte count, got %s", shown(a[1]));
+      int64_t want = NUM(a[1]);
+      if (want < 0) BAD("read expects a non-negative count, got %lld", (long long)want);
+      Fd *fd = want_fd(a[0], "read", 1, f, ln, fp);
+      if (!fd) return NIL;
+      if (want == 0) return str_a("", 0);
+      if (fd->kind == FD_NULL) return str_a("", 0);
+      size_t wn = (size_t)want;
+      if (fd->kind == FD_ZERO) { io_buf_reserve(wn); memset(g_vm.buf, 0, wn); return str_a(g_vm.buf, wn); }
+      io_buf_reserve(wn);
+      for (;;) {
+        ssize_t r = fd_read_once(fd, g_vm.buf, wn, "read");
+        if (r == -2) {
+          if (!fd_wait_fd(fd->kind == FD_CONS ? 0 : fd->os_fd, 0, f, ln, fp)) return NIL;
+          continue;
+        }
+        if (r < 0) return NIL;
+        if (r == 0) return str_a("", 0);
+        return str_a(g_vm.buf, (size_t)r);
+      }
+    }
+    case PR_READ_ALL: {
+      Fd *fd = want_fd(a[0], "read_all", 1, f, ln, fp);
+      if (!fd) return NIL;
+      if (fd->kind == FD_NULL) return str_a("", 0);
+      if (fd->kind == FD_ZERO) { io_fail_msg("read_all: /dev/zero is infinite"); return NIL; }
+      char *out = 0; size_t len = 0, cap = 0;
+      for (;;) {
+        if (len + 65537 > cap) {
+          size_t nc = cap ? cap * 2 : 65536;
+          while (nc < len + 65537) nc *= 2;
+          char *no = realloc(out, nc);
+          if (!no) { free(out); io_fail_msg("read_all: out of memory"); return NIL; }
+          out = no; cap = nc;
+        }
+        ssize_t r = fd_read_once(fd, out + len, 65536, "read_all");
+        if (r == -2) {
+          if (!fd_wait_fd(fd->kind == FD_CONS ? 0 : fd->os_fd, 0, f, ln, fp)) { free(out); return NIL; }
+          continue;
+        }
+        if (r < 0) { free(out); return NIL; }
+        if (r == 0) break;
+        len += (size_t)r;
+      }
+      V res = str_a(out ? out : "", len);
+      free(out);
+      return res;
+    }
+    case PR_WRITE: {
+      if (!IS(a[1], STR) && !(IS_VEC(a[1]) && vec_sub(a[1]) == VEC_U8))
+        BAD("write expects a string or u8 vector, got %s", shown(a[1]));
+      Fd *fd = want_fd(a[0], "write", 2, f, ln, fp);
+      if (!fd) return NIL;
+      const char *ptr; size_t len;
+      if (IS(a[1], STR)) { ptr = TEXT(a[1]); len = LEN(a[1]); }
+      else { len = VEC_LEN(a[1]); ptr = len ? (const char *)(VEC_PTR(a[1]) + 1) : ""; }
+      if (fd->kind == FD_NULL || fd->kind == FD_ZERO) return INT((int64_t)len);
+      if (fd->kind == FD_OS && fd->rpos < fd->rlen) {
+        size_t unread = fd->rlen - fd->rpos;
+        if (lseek(fd->os_fd, -(off_t)unread, SEEK_CUR) != (off_t)-1) fd->rpos = fd->rlen = 0;
+      }
+      int osfd = fd->kind == FD_CONS ? 1 : fd->os_fd;
+      ssize_t r;
+      for (;;) {
+        do { r = write(osfd, ptr, len); } while (r < 0 && errno == EINTR);
+        if (r < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
+          if (!fd_wait_fd(osfd, 1, f, ln, fp)) return NIL;
+          continue;
+        }
+        break;
+      }
+      if (r < 0) { io_fail("write", errno); return NIL; }
+      return INT((int64_t)r);
     }
     case PR_READ_LINE: {
-      FILE *fl = rt_file(a[0], "read_line", f, ln, fp);
-      int c; g_vm.blen = 0;
-      while ((c = getc(fl)) != EOF && c != '\n') { char ch = (char)c; buf_put(&ch, 1); }
-      if (c == EOF && !g_vm.blen) return NIL;
-      return str_a(g_vm.buf ? g_vm.buf : "", g_vm.blen);
+      Fd *fd = want_fd(a[0], "read_line", 1, f, ln, fp);
+      if (!fd) return NIL;
+      if (fd->kind == FD_NULL) return str_a("", 0);
+      if (fd->kind == FD_ZERO) { io_fail_msg("read_line: /dev/zero is infinite"); return NIL; }
+      int osfd = fd->kind == FD_CONS ? 0 : fd->os_fd;
+      g_vm.blen = 0;
+      for (;;) {
+        while (fd->rpos < fd->rlen) {
+          char ch = fd->rbuf[fd->rpos++];
+          buf_put(&ch, 1);
+          if (ch == '\n') return buf_str_a();
+        }
+        if (!fd->rbuf) { fd->rcap = 4096; fd->rbuf = malloc(fd->rcap); }
+        ssize_t r;
+        do { r = read(osfd, fd->rbuf, fd->rcap); } while (r < 0 && errno == EINTR);
+        if (r < 0) {
+          if (errno == EAGAIN || errno == EWOULDBLOCK) {
+            if (!fd_wait_fd(osfd, 0, f, ln, fp)) return NIL;
+            continue;
+          }
+          io_fail("read_line", errno); return NIL;
+        }
+        if (r == 0) {
+          if (g_vm.blen == 0) return str_a("", 0);
+          return buf_str_a();
+        }
+        fd->rpos = 0; fd->rlen = (size_t)r;
+      }
     }
+    case PR_SEEK: {
+      NEED(IS_INT(a[1]), "seek expects an integer offset, got %s", shown(a[1]));
+      int whence;
+      parse_whence(a[2], &whence, f, ln, fp);
+      Fd *fd = want_fd(a[0], "seek", 0, f, ln, fp);
+      if (!fd) return NIL;
+      if (fd->kind != FD_OS || fd->os_fd < 0) { io_fail_msg("seek: not seekable"); return NIL; }
+      off_t off = (off_t)NUM(a[1]);
+      if (fd->rpos < fd->rlen) {
+        size_t unread = fd->rlen - fd->rpos;
+        if (whence == SEEK_CUR) off -= (off_t)unread;
+        fd->rpos = fd->rlen = 0;
+      }
+      off_t r = lseek(fd->os_fd, off, whence);
+      if (r == (off_t)-1) { io_fail("seek", errno); return NIL; }
+      return INT((int64_t)r);
+    }
+    case PR_STAT: {
+      const char *path = want_path(a[0], "stat", f, ln, fp);
+      io_clear();
+      struct stat st;
+      if (stat(path, &st) != 0) { io_fail("stat", errno); return NIL; }
+      const char *base = strrchr(path, '/');
+      base = base ? base + 1 : path;
+      if (!*base) base = path;
+      V name = str_a(base, strlen(base));
+      if (!g_stat_desc) {
+        V sn[3] = { sym("name"), sym("size"), sym("is_dir") };
+        uint16_t sf[3] = { 0, 0, 0 };
+        g_stat_desc = make_ns_desc_runtime(sn, sf, 3);
+      }
+      V *o = g_vm.a; g_vm.a += 5;
+      o[0] = HDR(FN, 3); o[1] = (V)(uintptr_t)g_stat_desc;
+      o[2] = name; o[3] = INT((int64_t)st.st_size); o[4] = BOOL(S_ISDIR(st.st_mode));
+      return (V)(uintptr_t)o;
+    }
+    case PR_READ_DIR: {
+      const char *path = want_path(a[0], "read_dir", f, ln, fp);
+      io_clear();
+      DIR *d = opendir(path);
+      if (!d) { io_fail("read_dir", errno); return NIL; }
+      char **names = 0; size_t nn = 0, cap = 0;
+      errno = 0;
+      struct dirent *e;
+      while ((e = readdir(d)) != 0) {
+        if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) { errno = 0; continue; }
+        if (nn == cap) { cap = cap ? cap * 2 : 16; names = realloc(names, cap * sizeof *names); }
+        names[nn++] = strdup(e->d_name);
+        errno = 0;
+      }
+      int saved = errno;
+      closedir(d);
+      if (saved) {
+        for (size_t i = 0; i < nn; i++) free(names[i]);
+        free(names);
+        io_fail("read_dir", saved);
+        return NIL;
+      }
+      if (nn > 1) qsort(names, nn, sizeof *names, cmp_str_ptr);
+      V acc = EMPTY;
+      for (size_t i = nn; i-- > 0;) {
+        V sv = str_a(names[i], strlen(names[i]));
+        acc = cons_a(sv, acc);
+      }
+      for (size_t i = 0; i < nn; i++) free(names[i]);
+      free(names);
+      return acc;
+    }
+    case PR_ERR:
+      return str_a(g_vm.io_err, strlen(g_vm.io_err));
     case PR_FAIL: {
       g_vm.blen = 0;
       for (int i = 0; i < n; i++) show_val(a[i], 0);
       buf_put("", 1);
-      fail_at(f, ln, fp, "%s", strdup(g_vm.buf ? g_vm.buf : "failed"));
+      BAD("%s", strdup(g_vm.buf ? g_vm.buf : "failed"));
       return NIL;
     }
-    case PR_PRINT: case PR_WRITE: case PR_STR:
+    case PR_STR:
       g_vm.blen = 0;
-      for (int i = 0; i < n; i++) { if (i && pr == PR_PRINT) PUTS(" "); show_val(a[i], 0); }
-      if (pr == PR_STR) return str_a(g_vm.buf ? g_vm.buf : "", g_vm.blen);
-      if (pr == PR_PRINT) PUTS("\n");
-      fwrite(g_vm.buf, 1, g_vm.blen, stdout);
-      return NIL;
+      for (int i = 0; i < n; i++) show_val(a[i], 0);
+      return buf_str_a();
     case PR_C_OPEN: {
       if (a[0] != NIL && !IS(a[0], STR))
-        fail_at(f, ln, fp, "c_open expects a string or nil, got %s", shown(a[0]));
+        BAD("ffi.open expects a string or nil, got %s", shown(a[0]));
 #ifdef __wasm__
       return shared_perm_ptr((void *)(uintptr_t)16);
 #else
       void *h = dlopen(a[0] == NIL ? 0 : TEXT(a[0]), RTLD_LAZY);
-      if (!h) fail_at(f, ln, fp, "c_open failed: %s", dlerror());
+      NEED(h, "ffi.open failed: %s", dlerror());
       return shared_perm_ptr(h);
 #endif
     }
@@ -2512,58 +3449,110 @@ static V rt_prim(V op, const V *a, int n, const char *f, int ln, V *fp) {
       void *h = RTLD_DEFAULT;
 #endif
       if (a[0] != NIL) {
-        if (!IS(a[0], PTR)) fail_at(f, ln, fp, "c_fn expects a library ptr or nil, got %s", shown(a[0]));
+        NEED(IS(a[0], PTR), "ffi.fn expects a library ptr or nil, got %s", shown(a[0]));
 #ifndef __wasm__
         h = ptr_val(a[0]);
 #endif
       }
-      if (!IS(a[1], STR) || !LEN(a[1])) fail_at(f, ln, fp, "c_fn expects a symbol name string, got %s", shown(a[1]));
+      if (!IS(a[1], STR) || !LEN(a[1])) BAD("ffi.fn expects a symbol name string, got %s", shown(a[1]));
       int rt = parse_ffi_type(a[2], 1);
-      if (rt < 0) fail_at(f, ln, fp, "c_fn unknown return type %s (expected void/i32/i64/f64/cstr/ptr)", shown(a[2]));
-      if (!is_list(a[3])) fail_at(f, ln, fp, "c_fn expects a list of argument types, got %s", shown(a[3]));
+      if (rt < 0) BAD("ffi.fn unknown return type %s (expected void/i32/i64/f64/cstr/ptr)", shown(a[2]));
+      NEED(is_list(a[3]), "ffi.fn expects a list of argument types, got %s", shown(a[3]));
       FfiSig sig; memset(&sig, 0, sizeof sig);
       sig.ret = (uint8_t)rt;
       for (V l = a[3]; l != EMPTY; l = TAIL(l)) {
         int at = parse_ffi_type(HEAD(l), 0);
-        if (at < 0) fail_at(f, ln, fp, "c_fn unknown arg type %s (expected i32/i64/f64/cstr/ptr)", shown(HEAD(l)));
-        if (at == FFI_F64) { if (++sig.n_xmm > 8) fail_at(f, ln, fp, "c_fn supports at most 8 f64 arguments"); }
-        else { if (++sig.n_gpr > 6) fail_at(f, ln, fp, "c_fn supports at most 6 int/ptr/cstr arguments"); }
+        if (at < 0) BAD("ffi.fn unknown arg type %s (expected i32/i64/f64/cstr/ptr)", shown(HEAD(l)));
+        if (at == FFI_F64) { if (++sig.n_xmm > 8) BAD("ffi.fn supports at most 8 f64 arguments"); }
+        else { if (++sig.n_gpr > 6) BAD("ffi.fn supports at most 6 int/ptr/cstr arguments"); }
         sig.args[sig.nargs++] = (uint8_t)at;
       }
 #ifdef __wasm__
       sig.addr = wasm_dlsym(TEXT(a[1]));
-      if (!sig.addr) fail_at(f, ln, fp, "c_fn cannot find '%s' in wasm builtin table", TEXT(a[1]));
+      NEED(sig.addr, "ffi.fn cannot find '%s' in wasm builtin table", TEXT(a[1]));
 #else
       dlerror();
       sig.addr = dlsym(h, TEXT(a[1]));
       const char *err = dlerror();
-      if (err || !sig.addr) fail_at(f, ln, fp, "c_fn cannot find '%s': %s", TEXT(a[1]), err ? err : "not found");
+      if (err || !sig.addr) BAD("ffi.fn cannot find '%s': %s", TEXT(a[1]), err ? err : "not found");
 #endif
       return compile_ffi_fn(a[1], sig, f, ln);
     }
     case PR_ACTOR:  return rt_actor_create(a[0], f, ln, fp);
     case PR_BECOME: return rt_actor_become(a[0], f, ln, fp);
-    case PR_JOIN:   return rt_actor_join(a[0], f, ln, fp);
+    case PR_JOIN:   return rt_await_actor(a[0], "join", f, ln, fp);
+    case PR_AWAIT:  return rt_await_actor(a[0], "await", f, ln, fp);
+    case PR_SPAWN:  return rt_task_spawn(a[0], f, ln, fp);
+    case PR_CHAN:   return rt_chan_create(f, ln, fp);
+    case PR_RECV:   return rt_chan_recv(a[0], f, ln, fp);
+    case PR_SELECT: return rt_select_prim(a, n, f, ln, fp);
+    case PR_SLEEP:  return rt_sleep_prim(a[0], f, ln, fp);
+    case PR_PIPE:   return rt_pipe_prim(f, ln, fp);
     case PR_SELF:   return rt_actor_self();
     case PR_ACTOR_SEND:
-      if (n < 1) fail_at(f, ln, fp, "internal %%actor-send missing target");
+      if (n < 1) BAD("internal %%actor-send missing target");
       return rt_actor_send(a[0], a + 1, n - 1, f, ln, fp);
     case PR_ACTOR_SEND_LIST: {
       V av[256]; int na = 0;
       for (V l = a[1]; l != EMPTY; l = TAIL(l)) {
-        if (na >= 255) fail_at(f, ln, fp, "too many arguments to actor (at most 254)");
+        if (na >= 255) BAD("too many arguments to actor (at most 254)");
         av[na++] = HEAD(l);
       }
       return rt_actor_send(a[0], av, na, f, ln, fp);
     }
-    case PR_WRITE_TO: {
-      if (n < 1) fail_at(f, ln, fp, "write_to expects an open file");
-      FILE *fl = rt_file(a[0], "write_to", f, ln, fp);
+    case PR_CAT: {
+      if (IS(a[0], STR) && IS(a[1], STR)) {
+        size_t la = LEN(a[0]), lb = LEN(a[1]);
+        g_vm.blen = 0;
+        if (la) buf_put(TEXT(a[0]), la);
+        if (lb) buf_put(TEXT(a[1]), lb);
+        return buf_str_a();
+      }
+      if (IS(a[0], FN) && IS(a[1], FN)) {
+        Fn *f0 = FN_OF(a[0]), *f1 = FN_OF(a[1]);
+        int n0 = f0->n_fields, n1 = f1->n_fields;
+        if (n0 + n1 > 250) BAD(".. merge has too many fields (max 250)");
+        V names[256]; uint16_t fids[256];
+        for (int i = 0; i < n0; i++) { names[i] = f0->env_names[i]; fids[i] = f0->env_fn_ids ? f0->env_fn_ids[i] : 0; }
+        for (int i = 0; i < n1; i++) { names[n0 + i] = f1->env_names[i]; fids[n0 + i] = f1->env_fn_ids ? f1->env_fn_ids[i] : 0; }
+        Fn *desc = make_ns_desc_runtime(names, fids, n0 + n1);
+        int tot = n0 + n1;
+        V *p = g_vm.a; g_vm.a += 2 + (size_t)tot;
+        p[0] = HDR(FN, (size_t)tot);
+        p[1] = (V)(uintptr_t)desc;
+        for (int i = 0; i < n0; i++) p[2 + i] = UPVAL(a[0], (size_t)i);
+        for (int i = 0; i < n1; i++) p[2 + n0 + i] = UPVAL(a[1], (size_t)i);
+        return (V)(uintptr_t)p;
+      }
+      BAD(".. expects two strings or two tables, got %s and %s", shown(a[0]), shown(a[1]));
+    }
+    case PR_LOAD_STRING: {
+      if (n != 1) BAD("load_string expects 1 argument, got %d", n);
+      NEED(IS(a[0], STR), "load_string expects a string, got %s", shown(a[0]));
+      DReader r = { TEXT(a[0]), TEXT(a[0]), TEXT(a[0]) + LEN(a[0]) };
+      dr_ws(&r);
+      if (r.p >= r.end) BAD("load_string: empty input");
+      V v = dr_datum(&r, f, ln, fp);
+      dr_ws(&r);
+      if (r.p < r.end) BAD("load_string: trailing input at byte %zu", (size_t)(r.p - r.base));
+      return v;
+    }
+    case PR_LOAD_STRINGS: {
+      if (n != 1) BAD("load_strings expects 1 argument, got %d", n);
+      NEED(IS(a[0], STR), "load_strings expects a string, got %s", shown(a[0]));
+      DReader r = { TEXT(a[0]), TEXT(a[0]), TEXT(a[0]) + LEN(a[0]) };
+      List l = { EMPTY, EMPTY };
+      for (;;) {
+        dr_ws(&r);
+        if (r.p >= r.end) break;
+        plist_add(&l, dr_datum(&r, f, ln, fp));
+      }
+      return l.first;
+    }
+    case PR_SHOW: {
       g_vm.blen = 0;
-      for (int i = 1; i < n; i++) show_val(a[i], 0);
-      if (g_vm.blen && fwrite(g_vm.buf, 1, g_vm.blen, fl) != g_vm.blen)
-        fail_at(f, ln, fp, "can't write: %s", strerror(errno));
-      return NIL;
+      for (int i = 0; i < n; i++) { if (i) PUTS(" "); show_data(a[i], f, ln, fp); }
+      return buf_str_a();
     }
     default: return NIL;
   }
@@ -2589,6 +3578,20 @@ static V eval_atom(const V *env, V a) {
   if (IS_SLOT(a)) return env[SLOT_ID(a)];
   if (IS(a, PAIR) && (HEAD(a) == s_quote || HEAD(a) == s_green)) return SECOND(a);
   return a;
+}
+
+static V rt_host_call(Fn *hf, V xs, V *fp, int room) {
+  if (!hf || !hf->host_cb) fail_at(hf ? hf->file : 0, hf ? hf->line : 0, fp, "invalid host function");
+  V av[256]; int n = 0;
+  for (V l = xs; l != EMPTY; l = TAIL(l)) {
+    if (n == 256) fail_at(hf->file, hf->line, fp, "too many arguments to host function");
+    av[n++] = HEAD(l);
+  }
+  V *ofp = g_host_fp; int oroom = g_host_room;
+  g_host_fp = fp; g_host_room = room;
+  V rv = hf->host_cb(&g_col, hf->host_ud, n, av);
+  g_host_fp = ofp; g_host_room = oroom;
+  return rv;
 }
 
 static V eval_rhs(Fn *fn, V *fp, V *env, V rhs) {
@@ -2683,6 +3686,10 @@ static V eval_rhs(Fn *fn, V *fp, V *env, V rhs) {
     V av[16]; int i = 0;
     for (V l = TAIL(TAIL(rhs)); l != EMPTY; l = TAIL(l)) av[i++] = eval_atom(env, HEAD(l));
     return rt_ffi_call(cfn, av, fn->file, fn->line, fp);
+  }
+  if (h == s_host_call) {
+    Fn *hf = g_fns[NUM(SECOND(rhs))];
+    return rt_host_call(hf, eval_atom(env, THIRD(rhs)), fp, 256);
   }
   if (h == s_apply_many) {
     int p = (int)NUM(SECOND(rhs)), ln = (int)NUM(FOURTH(rhs)), n = 0;
@@ -2815,14 +3822,29 @@ typedef struct Msg {
 typedef struct {
   V *perm_base, *state_bank[2], *stack_a, *stack_b, *end;
   V *vm_stack, *vm_defers;
+  Fd *fds; size_t nfds, cap_fds; char io_err[256];
+  Vm vm; int has_vm;
 } ActorSlot;
 
+struct Actor;
+typedef struct Waiter { struct Waiter *next; struct Actor *task; struct Actor *target; int fired; } Waiter;
+struct TaskLive;
 typedef struct Actor {
-  int id, slot_idx, bank, done;
+  int id, slot_idx, bank;
+  int is_channel;
+  _Atomic int done, failed;
+  int is_task, task_state;
+  struct Waiter *wait_head, *wait_tail;
+  struct TaskLive *live;
+  int worker, in_runq, parked;
+  struct Actor *task_next;
   V send_clos, cur_fn;
   V *state_hi;
   Msg *q_head, *q_tail;
   MsgSlab *init_slab, *result_slab;
+  Fd *task_fds; size_t task_nfds, task_cap_fds;
+  char *err;
+  struct TaskCatch *catch;  /* this task's armed catch while it is parked */
   ClMu mu;
   ClCv q_cv, done_cv;
 } Actor;
@@ -2833,11 +3855,58 @@ static int       g_nfree_slots;
 static ClCv      g_slot_cv;
 static Actor   **g_actors;
 static int       g_nactors, g_cap_actors;
+enum { TASK_QUEUED = 0, TASK_RUNNING = 1, TASK_DONE = 2 };
+#if !CL_HAS_THREADS
+static Actor *g_task_head, *g_task_tail;
+#endif
+static ClMu g_task_mu;
+static int g_task_active;  /* spawned tasks not yet done (under g_task_mu) */
+static ClCv g_task_cv;
+#if CL_HAS_THREADS
+#define TASK_CSTACK (512 << 10)
+typedef struct TaskLive {
+  ucontext_t ctx;
+  char *cstack;
+  struct TaskLive *free_next;
+} TaskLive;
+typedef struct TaskWorker {
+  ucontext_t sched;
+  int idx;
+  pthread_t th;
+  Actor *q_head, *q_tail;
+  TaskLive *live_free;  /* this worker's pool of task C stacks (tasks never change workers) */
+  /* The worker's own perm arena, lent to every task it runs: JIT IR and promoted constants
+   * outlive any one task, so they must not live in the task's (reusable) actor slot. */
+  int perm_slot;
+  V *perm, *perm_limit;
+} TaskWorker;
+static TaskWorker g_workers[TASK_WORKERS];
+static int g_worker_count, g_workers_started, g_next_worker;
+static _Atomic int g_worker_shutdown;
+static CL_TLS TaskWorker *g_cur_worker;
+static CL_TLS Actor *g_current_task;
+typedef struct TaskTimer { struct TaskTimer *next; uint64_t deadline_ms; Actor *task; } TaskTimer;
+static TaskTimer *g_timers;
+static ClMu g_timer_mu;
+static ClCv g_timer_cv;
+static pthread_t g_timer_th;
+static int g_timer_started;
+static _Atomic int g_timer_stop;
+typedef struct FdWait { struct FdWait *next; Actor *task; int os_fd; int want_write; int fired; } FdWait;
+static FdWait *g_fd_waits;
+#if CL_HAS_EPOLL
+static int g_epoll_fd = -1, g_poll_event_fd = -1;
+static pthread_t g_poll_th;
+static int g_poller_started;
+static _Atomic int g_poller_stop;
+#endif
+#endif
 
 typedef struct {
   V *log; size_t nlog, cap_log;
   size_t total_words;
   const char *err;
+  int allow_files;
 } PackCtx;
 
 static void pack_log_add(PackCtx *P, V *o) {
@@ -2854,7 +3923,7 @@ static void pack_unroll(PackCtx *P) {
 
 static void pack_measure(PackCtx *P, V v) {
   if (P->err) return;
-  if (IS_FILE(v)) { P->err = "cannot send an open file across actors"; return; }
+  if (IS_FILE(v)) { if (P->allow_files) return; P->err = "cannot send an open file across actors"; return; }
   V *o = heap_ptr(v);
   if (!o) return;
   if (IS(v, PTR)) { P->err = "cannot send raw FFI ptr across actors (use a packed vector instead)"; return; }
@@ -2889,11 +3958,11 @@ static void pack_measure(PackCtx *P, V v) {
   }
 }
 
-static MsgSlab *slab_pack(const V *roots, int nroots, const char *f, int ln, V *fp) {
-  PackCtx P; memset(&P, 0, sizeof P);
+static MsgSlab *slab_pack_opt(const V *roots, int nroots, const char *f, int ln, V *fp, int allow_files) {
+  PackCtx P; memset(&P, 0, sizeof P); P.allow_files = allow_files;
   for (int i = 0; i < nroots; i++) pack_measure(&P, roots[i]);
   pack_unroll(&P);
-  if (P.err) { free(P.log); fail_at(f, ln, fp, "%s", P.err); }
+  if (P.err) { free(P.log); BAD("%s", P.err); }
   MsgSlab *s = malloc(sizeof(MsgSlab) + (size_t)nroots * sizeof(V));
   s->nroots = nroots; s->nwords = P.total_words;
   if (!P.total_words) {
@@ -2908,6 +3977,9 @@ static MsgSlab *slab_pack(const V *roots, int nroots, const char *f, int ln, V *
   while (m.log > P.log) { V h = *--m.log; *P(*--m.log) = h; }
   free(P.log);
   return s;
+}
+static MsgSlab *slab_pack(const V *roots, int nroots, const char *f, int ln, V *fp) {
+  return slab_pack_opt(roots, nroots, f, ln, fp, 0);
 }
 
 static void slab_unpack(const MsgSlab *s, V *out_roots, V **dst_top) {
@@ -2969,6 +4041,38 @@ static void release_actor_slot(int idx) {
   cv_signal(&g_slot_cv);
   mu_unlock(&g_actor_mu);
 }
+#if CL_HAS_THREADS
+static void task_enqueue_locked(Actor *t) {
+  TaskWorker *w = &g_workers[t->worker];
+  t->task_next = 0;
+  if (w->q_tail) w->q_tail->task_next = t; else w->q_head = t;
+  w->q_tail = t;
+  t->in_runq = 1;
+}
+static void wake_waiters_locked(Actor *target) {
+  Waiter *w = target->wait_head;
+  target->wait_head = target->wait_tail = 0;
+  while (w) {
+    Waiter *nx = w->next;
+    w->next = 0; w->fired = 1; w->target = 0;
+    Actor *t = w->task;
+    if (t && t->parked) {
+      t->parked = 0;
+      if (!t->in_runq) task_enqueue_locked(t);
+    }
+    w = nx;
+  }
+}
+static void wake_waiters(Actor *target) {
+  mu_lock(&g_task_mu);
+  wake_waiters_locked(target);
+  cv_bcast(&g_task_cv);
+  mu_unlock(&g_task_mu);
+}
+#else
+static void wake_waiters_locked(Actor *target) { (void)target; }
+static void wake_waiters(Actor *target) { (void)target; }
+#endif
 
 static void actor_bind_vm(Actor *ac) {
   ActorSlot *sl = &g_actor_slots[ac->slot_idx];
@@ -2980,6 +4084,9 @@ static void actor_bind_vm(Actor *ac) {
   g_vm.stack_b = g_vm.top_b = sl->stack_b;
   g_vm.stack   = sl->vm_stack;
   g_vm.defers  = sl->vm_defers;
+  g_vm.ndefers = 0;
+  g_vm.fds = sl->fds; g_vm.nfds = sl->nfds; g_vm.cap_fds = sl->cap_fds;
+  memcpy(g_vm.io_err, sl->io_err, sizeof g_vm.io_err);
   g_vm.ndefers = 0;
   g_cur_actor_id = ac->id;
   g_cur_actor_slot = ac->slot_idx;
@@ -3005,7 +4112,7 @@ static int actor_step_msg(Actor *ac, Msg *msg) {
     V *bank_hi = (nb == 0) ? sl->state_bank[1] : sl->stack_a;
     MoveCtx m = { sl->state_bank[0], sl->end, sl->state_bank[nb], 0, bank_hi, 0 };
     ac->cur_fn = move_obj(&m, next_fn);
-    g_vm.moved_words += (uint64_t)(m.to - sl->state_bank[nb]);
+    g_ts.moved_words += (uint64_t)(m.to - sl->state_bank[nb]);
     poison_mem(sl->state_bank[ac->bank], ac->state_hi);
     poison_mem(sl->stack_a, a_hi > sl->stack_a ? a_hi : sl->stack_a);
     poison_mem(sl->stack_b, b_hi > sl->stack_b ? b_hi : sl->stack_b);
@@ -3026,7 +4133,50 @@ static int actor_step_msg(Actor *ac, Msg *msg) {
   cv_bcast(&ac->done_cv);
   mu_unlock(&ac->mu);
   while (rem) { Msg *nx = rem->next; slab_free(rem->slab); free(rem); rem = nx; }
+  wake_waiters(ac);
   return 1;
+}
+
+static SOME_BUILDS void actor_fail_finish(Actor *ac) {
+  ac->failed = 1;
+  mu_lock(&ac->mu);
+  ac->done = 1;
+  Msg *rem = ac->q_head; ac->q_head = ac->q_tail = 0;
+  cv_bcast(&ac->done_cv);
+  mu_unlock(&ac->mu);
+  while (rem) { Msg *nx = rem->next; slab_free(rem->slab); free(rem); rem = nx; }
+  wake_waiters(ac);
+}
+
+/* Runs `body(arg)` with a TaskCatch armed. Returns 1 on success; on `fail` returns 0 with
+ * the message + traceback strdup'd into *err. The previous catch is restored either way. */
+static int catch_run(void (*body)(void *), void *arg, char **err) {
+#ifndef __wasm__
+  TaskCatch tc, *outer = g_task_catch;
+  tc.err[0] = 0; g_task_catch = &tc;
+  if (setjmp(tc.jb)) { g_task_catch = outer; *err = strdup(tc.err); return 0; }
+  body(arg);
+  g_task_catch = outer;
+#else
+  (void)err; body(arg);
+#endif
+  return 1;
+}
+
+typedef struct { Actor *ac; Msg *msg; V res; int halted; } TaskRun;
+static SOME_BUILDS void actor_turn_body(void *p) { TaskRun *r = p; r->halted = actor_step_msg(r->ac, r->msg); }
+static void task_thunk_body(void *p) {
+  TaskRun *r = p;
+  r->res = (g_vm.use_jit && CL_HAS_JIT) ? jit_run_closure(r->ac->cur_fn, 0, 0) : interp_call(r->ac->cur_fn, 0, 0, 0, 0);
+  while (g_vm.ndefers) run_closure(g_vm.defers[--g_vm.ndefers], EMPTY, 0);
+}
+/* Runs a task's thunk to completion: packs its result into ac->result_slab, or on `fail`
+ * sets ac->failed and ac->err (message + traceback). */
+static void task_run_body(Actor *ac) {
+  TaskRun r = { ac, 0, NIL, 0 };
+  if (!catch_run(task_thunk_body, &r, &ac->err)) { ac->failed = 1; return; }
+  Fn *cf = IS(ac->cur_fn, FN) ? FN_OF(ac->cur_fn) : 0;
+  ac->result_slab = slab_pack(&r.res, 1, cf && cf->file ? cf->file : g_vm.file, cf ? cf->line : 0, 0);
 }
 
 #if CL_HAS_THREADS
@@ -3034,7 +4184,7 @@ static void *actor_thread_main(void *arg) {
   Actor *ac = (Actor *)arg;
   g_vm = g_boot_vm;
   g_cur_actor_id = ac->id;
-  ac->slot_idx = acquire_actor_slot();
+  ac->slot_idx = g_actor_thread_slot = acquire_actor_slot();
   actor_bind_vm(ac);
   ActorSlot *sl = &g_actor_slots[ac->slot_idx];
   ac->bank = 0;
@@ -3049,14 +4199,19 @@ static void *actor_thread_main(void *arg) {
     ac->q_head = msg->next;
     if (!ac->q_head) ac->q_tail = 0;
     mu_unlock(&ac->mu);
-    if (actor_step_msg(ac, msg)) break;
+    TaskRun r = { ac, msg, NIL, 0 };
+    char *err = 0;
+    if (!catch_run(actor_turn_body, &r, &err)) {
+      free(ac->err); ac->err = err;
+      actor_fail_finish(ac);
+      break;
+    }
+    if (r.halted) break;
   }
 
-  atomic_fetch_add(&g_agg_moved,  g_vm.moved_words);
-  atomic_fetch_add(&g_agg_tidies, g_vm.tidies);
-  atomic_fetch_add(&g_agg_vers,   g_vm.nversions);
-  atomic_fetch_add(&g_agg_fused,  g_vm.nfused);
+  ts_flush();
   free(g_vm.buf); g_vm.buf = 0;
+  fd_close_all(g_vm.fds, g_vm.nfds); g_vm.fds = 0; g_vm.nfds = g_vm.cap_fds = 0;
   jit_free_thread();
   int sidx = ac->slot_idx; ac->slot_idx = -1;
   release_actor_slot(sidx);
@@ -3064,26 +4219,26 @@ static void *actor_thread_main(void *arg) {
 }
 #endif
 
-static Actor *actor_of_val(V v, const char *who, const char *f, int ln, V *fp) {
-  if (!IS(v, FN) || FN_OF(v)->id != g_actor_send_fid)
-    fail_at(f, ln, fp, "%s expects an actor closure, got %s", who, shown(v));
-  int id = (int)NUM(UPVAL(v, 0));
+/* g_actors is realloc'd as it grows, so every lookup must hold g_actor_mu. */
+static Actor *actor_by_id(int id) {
   mu_lock(&g_actor_mu);
   Actor *ac = (id > 0 && id <= g_nactors) ? g_actors[id] : 0;
   mu_unlock(&g_actor_mu);
-  if (!ac) fail_at(f, ln, fp, "invalid actor handle");
   return ac;
 }
 
-static V rt_actor_create(V init_fn, const char *f, int ln, V *fp) {
-  if (!IS(init_fn, FN) || FN_OF(init_fn)->id == g_become_tag_fid)
-    fail_at(f, ln, fp, "actor expects a closure, got %s", shown(init_fn));
-  MsgSlab *islab = slab_pack(&init_fn, 1, f, ln, fp);
+static Actor *actor_of_val(V v, const char *who, const char *f, int ln, V *fp) {
+  if (!IS(v, FN) || FN_OF(v)->id != g_actor_send_fid)
+    BAD("%s expects an actor closure, got %s", who, shown(v));
+  Actor *ac = actor_by_id((int)NUM(UPVAL(v, 0)));
+  NEED(ac, "invalid actor handle");
+  return ac;
+}
+
+static Actor *actor_new_shell(void) {
   Actor *ac = calloc(1, sizeof(Actor));
   ac->slot_idx = -1;
-  ac->init_slab = islab;
   mu_init(&ac->mu); cv_init(&ac->q_cv); cv_init(&ac->done_cv);
-
   mu_lock(&g_actor_mu);
   int id = ++g_nactors;
   if (id >= g_cap_actors) {
@@ -3098,6 +4253,320 @@ static V rt_actor_create(V init_fn, const char *f, int ln, V *fp) {
   cl[0] = HDR(FN, 1); cl[1] = (V)(uintptr_t)g_actor_send_fn; cl[2] = INT(id);
   ac->send_clos = (V)(uintptr_t)cl;
   mu_unlock(&g_actor_mu);
+  return ac;
+}
+
+/* ---- One task lifecycle, shared by worker threads, inline runs on main, and wasm ---- */
+/* First run: take a slot, bind its stacks and the spawner's fd snapshot, unpack the thunk.
+ * Each task gets its own import registry (sharing the caller's would dangle on realloc). */
+static ActorSlot *task_slot_start(Actor *ac) {
+  ac->slot_idx = acquire_actor_slot();
+  actor_bind_vm(ac);
+  g_vm.fds = ac->task_fds; g_vm.nfds = ac->task_nfds; g_vm.cap_fds = ac->task_cap_fds;
+  ac->task_fds = 0; ac->task_nfds = ac->task_cap_fds = 0;
+  ActorSlot *sl = &g_actor_slots[ac->slot_idx];
+  g_vm.a = sl->stack_a; g_vm.b = sl->stack_b;
+  g_vm.buf = 0; g_vm.blen = g_vm.bcap = 0;
+  g_vm.loaded = 0; g_vm.nloaded = 0;
+  slab_unpack(ac->init_slab, &ac->cur_fn, &g_vm.a);
+  slab_free(ac->init_slab); ac->init_slab = 0;
+  ac->failed = 0; ac->err = 0;
+  return sl;
+}
+/* Finished: poison its dead stacks (-DPOISON), close its fds, free its buffers, give the slot back. */
+static void task_slot_finish(Actor *ac) {
+  ActorSlot *sl = &g_actor_slots[ac->slot_idx];
+  V *a_hi = g_vm.a, *b_hi = g_vm.out_b;
+  poison_mem(sl->stack_a, a_hi > sl->stack_a ? a_hi : sl->stack_a);
+  poison_mem(sl->stack_b, b_hi > sl->stack_b ? b_hi : sl->stack_b);
+  fd_close_all(g_vm.fds, g_vm.nfds);
+  g_vm.fds = 0; g_vm.nfds = g_vm.cap_fds = 0;
+  sl->fds = 0; sl->nfds = sl->cap_fds = 0; sl->io_err[0] = 0; sl->has_vm = 0;
+  free(g_vm.buf); g_vm.buf = 0;
+  for (size_t i = 0; i < g_vm.nloaded; i++) free(g_vm.loaded[i]);
+  free(g_vm.loaded); g_vm.loaded = 0; g_vm.nloaded = 0;
+  int si = ac->slot_idx; ac->slot_idx = -1; release_actor_slot(si);
+}
+/* Mark done and wake everyone awaiting it: parked tasks via wait queues, threads via g_task_cv. */
+static void task_mark_done(Actor *ac) {
+  mu_lock(&g_task_mu);
+  ac->task_state = TASK_DONE;
+  g_task_active--;
+  wake_waiters_locked(ac);
+  cv_bcast(&g_task_cv);
+  mu_unlock(&g_task_mu);
+}
+/* Runs a not-yet-started task to completion right here, then restores the caller's Vm: used
+ * when the main thread awaits a queued task, and for every task on wasm. The task borrows the
+ * caller's perm arena, since JIT IR made while it runs outlives its slot (see TaskWorker.perm). */
+static void task_run_here(Actor *ac) {
+  Vm saved_vm = g_vm;
+  int saved_id = g_cur_actor_id, saved_sl = g_cur_actor_slot;
+  task_slot_start(ac);
+  g_vm.perm = saved_vm.perm; g_vm.perm_base = saved_vm.perm_base; g_vm.perm_limit = saved_vm.perm_limit;
+  task_run_body(ac);
+  saved_vm.perm = g_vm.perm;
+  task_slot_finish(ac);
+  g_vm = saved_vm; g_cur_actor_id = saved_id; g_cur_actor_slot = saved_sl;
+  task_mark_done(ac);
+}
+
+#if CL_HAS_THREADS
+static void *task_worker_main(void *arg);
+static void task_workers_start(void) {
+  mu_lock(&g_task_mu);
+  if (g_workers_started) { mu_unlock(&g_task_mu); return; }
+  long nc = sysconf(_SC_NPROCESSORS_ONLN);
+  if (nc < 1) nc = 1;
+  if (nc > TASK_WORKERS) nc = TASK_WORKERS;
+  g_worker_count = (int)nc;
+  atomic_store(&g_worker_shutdown, 0);
+  for (int i = 0; i < g_worker_count; i++) {
+    g_workers[i].idx = i;
+    g_workers[i].q_head = g_workers[i].q_tail = 0;
+    int ps = g_workers[i].perm_slot = acquire_actor_slot();
+    g_workers[i].perm = g_actor_slots[ps].perm_base;
+    g_workers[i].perm_limit = g_actor_slots[ps].state_bank[0];
+    pthread_attr_t attr;
+    pthread_attr_init(&attr);
+    pthread_attr_setstacksize(&attr, (size_t)2 << 20);
+    if (pthread_create(&g_workers[i].th, &attr, task_worker_main, &g_workers[i]) != 0) {
+      pthread_attr_destroy(&attr);
+      mu_unlock(&g_task_mu);
+      fail_at(0, 0, 0, "failed to spawn task worker thread");
+    }
+    pthread_attr_destroy(&attr);
+  }
+  g_workers_started = 1;
+  mu_unlock(&g_task_mu);
+}
+static TaskLive *task_live_get(TaskWorker *w) {
+  TaskLive *lv = w->live_free;
+  if (lv) { w->live_free = lv->free_next; memset(&lv->ctx, 0, sizeof lv->ctx); return lv; }
+  lv = calloc(1, sizeof *lv);
+  lv->cstack = malloc(TASK_CSTACK);
+  if (!lv->cstack) fail_at(0, 0, 0, "out of memory allocating task C stack");
+  return lv;
+}
+static void task_live_put(TaskWorker *w, TaskLive *lv) { lv->free_next = w->live_free; w->live_free = lv; }
+static void task_trampoline(void) {
+  Actor *t = g_current_task;
+  task_run_body(t);
+  task_mark_done(t);
+  swapcontext(&t->live->ctx, &g_cur_worker->sched);
+}
+static void task_worker_run(TaskWorker *w, Actor *t) {
+  ActorSlot *sl;
+  g_worker_idx = w->idx;
+  g_cur_worker = w;
+  g_current_task = t;
+  if (!t->live) {
+    t->live = task_live_get(w);
+    sl = task_slot_start(t);
+    sl->vm = g_vm; sl->has_vm = 1;
+    getcontext(&t->live->ctx);
+    t->live->ctx.uc_stack.ss_sp = t->live->cstack;
+    t->live->ctx.uc_stack.ss_size = TASK_CSTACK;
+    t->live->ctx.uc_link = 0;
+    makecontext(&t->live->ctx, task_trampoline, 0);
+  } else {
+    sl = &g_actor_slots[t->slot_idx];
+    g_vm = sl->vm;
+    g_cur_actor_id = t->id; g_cur_actor_slot = t->slot_idx;
+  }
+  g_vm.perm = g_vm.perm_base = w->perm; g_vm.perm_limit = w->perm_limit;
+  TaskCatch *own = g_task_catch;
+  g_task_catch = t->catch;
+  swapcontext(&w->sched, &t->live->ctx);
+  t->catch = g_task_catch; g_task_catch = own;
+  w->perm = g_vm.perm;
+  sl = &g_actor_slots[t->slot_idx];
+  sl->vm = g_vm; sl->has_vm = 1;
+  if (t->task_state == TASK_DONE) {
+    task_slot_finish(t);
+    TaskLive *lv = t->live; t->live = 0; task_live_put(w, lv);
+  }
+  g_vm = g_boot_vm;
+  g_cur_actor_id = 0; g_cur_actor_slot = -1;
+  g_current_task = 0;
+}
+static void *task_worker_main(void *arg) {
+  TaskWorker *w = (TaskWorker *)arg;
+  g_worker_idx = w->idx;
+  g_cur_worker = w;
+  g_vm = g_boot_vm;
+  getcontext(&w->sched);
+  for (;;) {
+    mu_lock(&g_task_mu);
+    while (!w->q_head && !atomic_load(&g_worker_shutdown)) cv_wait(&g_task_cv, &g_task_mu);
+    if (atomic_load(&g_worker_shutdown) && !w->q_head) { mu_unlock(&g_task_mu); break; }
+    Actor *t = w->q_head;
+    w->q_head = t->task_next;
+    if (!w->q_head) w->q_tail = 0;
+    t->task_next = 0; t->in_runq = 0;
+    if (t->task_state == TASK_QUEUED) t->task_state = TASK_RUNNING;
+    mu_unlock(&g_task_mu);
+    if (t->task_state == TASK_DONE) continue;
+    task_worker_run(w, t);
+  }
+  ts_flush();
+  g_current_task = 0; g_cur_worker = 0;
+  jit_free_thread();
+  return 0;
+}
+static void task_workers_stop(void) {
+  if (!g_workers_started) return;
+  mu_lock(&g_task_mu);
+  while (g_task_active > 0) cv_wait(&g_task_cv, &g_task_mu);
+  atomic_store(&g_worker_shutdown, 1);
+  cv_bcast(&g_task_cv);
+  mu_unlock(&g_task_mu);
+  for (int i = 0; i < g_worker_count; i++) {
+    TaskWorker *w = &g_workers[i];
+    pthread_join(w->th, 0);
+    while (w->live_free) { TaskLive *lv = w->live_free; w->live_free = lv->free_next; free(lv->cstack); free(lv); }
+    release_actor_slot(w->perm_slot); w->perm_slot = -1;
+  }
+  g_workers_started = 0; g_worker_count = 0; g_next_worker = 0;
+}
+static void task_drain(void) {
+  mu_lock(&g_task_mu);
+  while (g_task_active > 0) cv_wait(&g_task_cv, &g_task_mu);
+  mu_unlock(&g_task_mu);
+}
+static V rt_task_spawn(V thunk, const char *f, int ln, V *fp) {
+  if (!IS(thunk, FN) || FN_OF(thunk)->id == g_become_tag_fid)
+    BAD("spawn expects a closure, got %s", shown(thunk));
+  MsgSlab *islab = slab_pack_opt(&thunk, 1, f, ln, fp, 1);
+  size_t snap_n = 0, snap_cap = 0;
+  Fd *snap = fd_snapshot(&snap_n, &snap_cap);
+  if (!snap && errno) { slab_free(islab); BAD("spawn: cannot snapshot file descriptors: %s", strerror(errno)); }
+  task_workers_start();
+  Actor *ac = actor_new_shell();
+  ac->is_task = 1;
+  ac->task_state = TASK_QUEUED;
+  ac->init_slab = islab;
+  ac->task_fds = snap; ac->task_nfds = snap_n; ac->task_cap_fds = snap_cap;
+  mu_lock(&g_task_mu);
+  ac->worker = g_next_worker; /* round-robin; spawns race from many threads, so under the lock */
+  g_next_worker = (g_next_worker + 1) % g_worker_count;
+  ac->wait_head = ac->wait_tail = 0;
+  ac->in_runq = 0; ac->parked = 0;
+  task_enqueue_locked(ac);
+  g_task_active++;
+  cv_bcast(&g_task_cv);
+  mu_unlock(&g_task_mu);
+  return ac->send_clos;
+}
+static void task_unlink_worker_locked(Actor *ac) {
+  if (!ac->in_runq) return;
+  TaskWorker *w = &g_workers[ac->worker];
+  Actor **pp = &w->q_head, *prev = 0;
+  while (*pp) {
+    if (*pp == ac) {
+      *pp = ac->task_next;
+      if (w->q_tail == ac) w->q_tail = prev;
+      ac->task_next = 0; ac->in_runq = 0;
+      return;
+    }
+    prev = *pp; pp = &(*pp)->task_next;
+  }
+  ac->in_runq = 0;
+}
+static void task_wait_on(Actor *target) {
+  Actor *self = g_current_task;
+  for (;;) {
+    mu_lock(&g_task_mu);
+    int done = target->is_task ? (target->task_state == TASK_DONE) : (int)atomic_load(&target->done);
+    if (done) { mu_unlock(&g_task_mu); return; }
+    Waiter w; w.next = 0; w.task = self; w.target = target; w.fired = 0;
+    if (target->wait_tail) target->wait_tail->next = &w; else target->wait_head = &w;
+    target->wait_tail = &w;
+    self->parked = 1;
+    mu_unlock(&g_task_mu);
+    ActorSlot *sl = &g_actor_slots[self->slot_idx];
+    sl->vm = g_vm; sl->has_vm = 1;
+    swapcontext(&self->live->ctx, &g_cur_worker->sched);
+  }
+}
+#else
+static void task_unlink_locked(Actor *ac) {
+  Actor **pp = &g_task_head, *prev = 0;
+  while (*pp) {
+    if (*pp == ac) {
+      *pp = ac->task_next;
+      if (g_task_tail == ac) g_task_tail = prev;
+      ac->task_next = 0;
+      return;
+    }
+    prev = *pp;
+    pp = &(*pp)->task_next;
+  }
+}
+
+static void task_run_inline(Actor *ac) {
+  for (;;) {
+    mu_lock(&g_task_mu);
+    if (ac->task_state == TASK_DONE) { mu_unlock(&g_task_mu); return; }
+    if (ac->task_state == TASK_QUEUED) {
+      task_unlink_locked(ac);
+      ac->task_state = TASK_RUNNING;
+      mu_unlock(&g_task_mu);
+      task_run_here(ac);
+      return;
+    }
+    if (ac->id == g_cur_actor_id) {
+      mu_unlock(&g_task_mu);
+      fail_at(g_vm.file, g_vm.line, 0, "task cannot await itself");
+    }
+    cv_wait(&g_task_cv, &g_task_mu);
+    mu_unlock(&g_task_mu);
+  }
+}
+
+static void task_drain(void) {
+  for (;;) {
+    mu_lock(&g_task_mu);
+    Actor *t = g_task_head;
+    if (!t) { mu_unlock(&g_task_mu); return; }
+    g_task_head = t->task_next;
+    if (!g_task_head) g_task_tail = 0;
+    t->task_next = 0;
+    t->task_state = TASK_RUNNING;
+    mu_unlock(&g_task_mu);
+    task_run_here(t);
+  }
+}
+
+static V rt_task_spawn(V thunk, const char *f, int ln, V *fp) {
+  if (!IS(thunk, FN) || FN_OF(thunk)->id == g_become_tag_fid)
+    BAD("spawn expects a closure, got %s", shown(thunk));
+  MsgSlab *islab = slab_pack_opt(&thunk, 1, f, ln, fp, 1);
+  size_t snap_n = 0, snap_cap = 0;
+  Fd *snap = fd_snapshot(&snap_n, &snap_cap);
+  if (!snap && errno) { slab_free(islab); BAD("spawn: cannot snapshot file descriptors: %s", strerror(errno)); }
+  Actor *ac = actor_new_shell();
+  ac->task_fds = snap; ac->task_nfds = snap_n; ac->task_cap_fds = snap_cap;
+  ac->is_task = 1;
+  ac->task_state = TASK_QUEUED;
+  ac->init_slab = islab;
+  mu_lock(&g_task_mu);
+  ac->task_next = 0;
+  if (g_task_tail) g_task_tail->task_next = ac; else g_task_head = ac;
+  g_task_tail = ac;
+  g_task_active++;
+  mu_unlock(&g_task_mu);
+  return ac->send_clos;
+}
+
+static void task_workers_stop(void) { }
+#endif
+static V rt_actor_create(V init_fn, const char *f, int ln, V *fp) {
+  if (!IS(init_fn, FN) || FN_OF(init_fn)->id == g_become_tag_fid)
+    BAD("actor expects a closure, got %s", shown(init_fn));
+  MsgSlab *islab = slab_pack(&init_fn, 1, f, ln, fp);
+  Actor *ac = actor_new_shell();
+  ac->init_slab = islab;
 
 #if CL_HAS_THREADS
   pthread_t th;
@@ -3107,7 +4576,7 @@ static V rt_actor_create(V init_fn, const char *f, int ln, V *fp) {
   pthread_attr_setstacksize(&attr, (size_t)2 << 20);
   if (pthread_create(&th, &attr, actor_thread_main, ac) != 0) {
     pthread_attr_destroy(&attr);
-    fail_at(f, ln, fp, "actor failed to spawn OS thread");
+    BAD("actor failed to spawn OS thread");
   }
   pthread_attr_destroy(&attr);
 #endif
@@ -3116,7 +4585,7 @@ static V rt_actor_create(V init_fn, const char *f, int ln, V *fp) {
 
 static V rt_actor_become(V next_fn, const char *f, int ln, V *fp) {
   if (!IS(next_fn, FN) || FN_OF(next_fn)->id == g_become_tag_fid)
-    fail_at(f, ln, fp, "become expects a closure, got %s", shown(next_fn));
+    BAD("become expects a closure, got %s", shown(next_fn));
   V *p = g_vm.a; g_vm.a += 3;
   p[0] = HDR(FN, 1); p[1] = (V)(uintptr_t)g_become_tag_fn; p[2] = next_fn;
   return (V)(uintptr_t)p;
@@ -3124,14 +4593,12 @@ static V rt_actor_become(V next_fn, const char *f, int ln, V *fp) {
 
 static V rt_actor_self(void) {
   if (g_cur_actor_id <= 0) return NIL;
-  mu_lock(&g_actor_mu);
-  V sc = g_actors[g_cur_actor_id]->send_clos;
-  mu_unlock(&g_actor_mu);
-  return sc;
+  return actor_by_id(g_cur_actor_id)->send_clos;
 }
 
 static V rt_actor_send(V self_v, const V *args, int nargs, const char *f, int ln, V *fp) {
   Actor *ac = actor_of_val(self_v, "actor send", f, ln, fp);
+  if (ac->is_task) return self_v;
   MsgSlab *ms = slab_pack(args, nargs, f, ln, fp);
   Msg *m = malloc(sizeof(Msg));
   m->next = 0; m->slab = ms;
@@ -3145,57 +4612,466 @@ static V rt_actor_send(V self_v, const V *args, int nargs, const char *f, int ln
   ac->q_tail = m;
   cv_signal(&ac->q_cv);
   mu_unlock(&ac->mu);
+  if (ac->is_channel) wake_waiters(ac);
   return self_v;
 }
 
-static V rt_actor_join(V act_v, const char *f, int ln, V *fp) {
-  Actor *ac = actor_of_val(act_v, "join", f, ln, fp);
-  if (ac->id == g_cur_actor_id) fail_at(f, ln, fp, "actor cannot join itself");
+static V rt_await_actor(V act_v, const char *who, const char *f, int ln, V *fp) {
+  io_clear();
+  Actor *ac = actor_of_val(act_v, who, f, ln, fp);
+  if (ac->id == g_cur_actor_id) BAD("%s cannot await itself", who);
+  if (ac->is_channel) BAD("%s cannot await a channel (use recv/select)", who);
 #if CL_HAS_THREADS
-  mu_lock(&ac->mu);
-  while (!ac->done) cv_wait(&ac->done_cv, &ac->mu);
-  mu_unlock(&ac->mu);
+  if (g_current_task) {
+    task_wait_on(ac);
+  } else if (ac->is_task) {
+    int claimed = 0;
+    mu_lock(&g_task_mu);
+    if (ac->task_state == TASK_QUEUED) {
+      task_unlink_worker_locked(ac);
+      ac->task_state = TASK_RUNNING;
+      claimed = 1;
+    } else while (ac->task_state != TASK_DONE) cv_wait(&g_task_cv, &g_task_mu);
+    mu_unlock(&g_task_mu);
+    if (claimed) task_run_here(ac);
+  } else {
+    mu_lock(&ac->mu);
+    while (!ac->done) cv_wait(&ac->done_cv, &ac->mu);
+    mu_unlock(&ac->mu);
+  }
 #else
-  while (!ac->done) {
-    int progressed = 0;
-    for (int i = 1; i <= g_nactors; i++) {
-      Actor * cur = g_actors[i];
-      if (!cur || cur->done || !cur->q_head) continue;
-      progressed = 1;
-      Msg *msg = cur->q_head;
-      cur->q_head = msg->next;
-      if (!cur->q_head) cur->q_tail = 0;
-      Vm saved_vm = g_vm;
-      int saved_id = g_cur_actor_id, saved_sl = g_cur_actor_slot;
-      if (cur->slot_idx < 0) {
-        cur->slot_idx = acquire_actor_slot();
-        actor_bind_vm(cur);
-        cur->bank = 0;
-        cur->state_hi = g_actor_slots[cur->slot_idx].state_bank[0];
-        slab_unpack(cur->init_slab, &cur->cur_fn, &cur->state_hi);
-        slab_free(cur->init_slab); cur->init_slab = 0;
-      } else {
-        actor_bind_vm(cur);
+  if (ac->is_task) {
+    task_run_inline(ac);
+  } else {
+    task_drain();
+    while (!ac->done) {
+      int progressed = 0;
+      task_drain();
+      for (int i = 1; i <= g_nactors; i++) {
+        Actor * cur = g_actors[i];
+        if (!cur || cur->is_task || cur->done || !cur->q_head) continue;
+        progressed = 1;
+        Msg *msg = cur->q_head;
+        cur->q_head = msg->next;
+        if (!cur->q_head) cur->q_tail = 0;
+        Vm saved_vm = g_vm;
+        int saved_id = g_cur_actor_id, saved_sl = g_cur_actor_slot;
+        if (cur->slot_idx < 0) {
+          cur->slot_idx = acquire_actor_slot();
+          actor_bind_vm(cur);
+          cur->bank = 0;
+          cur->state_hi = g_actor_slots[cur->slot_idx].state_bank[0];
+          slab_unpack(cur->init_slab, &cur->cur_fn, &cur->state_hi);
+          slab_free(cur->init_slab); cur->init_slab = 0;
+        } else {
+          actor_bind_vm(cur);
+        }
+        int halted = actor_step_msg(cur, msg);
+        saved_vm.perm        = g_vm.perm;
+        {
+          ActorSlot *asl = &g_actor_slots[cur->slot_idx];
+          asl->fds = g_vm.fds; asl->nfds = g_vm.nfds; asl->cap_fds = g_vm.cap_fds;
+          memcpy(asl->io_err, g_vm.io_err, sizeof asl->io_err);
+          if (halted) {
+            int si = cur->slot_idx; cur->slot_idx = -1;
+            fd_close_all(asl->fds, asl->nfds);
+            asl->fds = 0; asl->nfds = asl->cap_fds = 0; asl->io_err[0] = 0;
+            release_actor_slot(si);
+          }
+        }
+        g_vm = saved_vm; g_cur_actor_id = saved_id; g_cur_actor_slot = saved_sl;
+        if (ac->done) break;
       }
-      g_vm.nversions = saved_vm.nversions; g_vm.nfused = saved_vm.nfused;
-      g_vm.native_bytes = saved_vm.native_bytes; g_vm.rare_bytes = saved_vm.rare_bytes;
-      int halted = actor_step_msg(cur, msg);
-      saved_vm.perm        = g_vm.perm;
-      saved_vm.moved_words = g_vm.moved_words;
-      saved_vm.tidies      = g_vm.tidies;
-      saved_vm.nversions   = g_vm.nversions; saved_vm.nfused     = g_vm.nfused;
-      saved_vm.native_bytes= g_vm.native_bytes; saved_vm.rare_bytes = g_vm.rare_bytes;
-      if (halted) { int si = cur->slot_idx; cur->slot_idx = -1; release_actor_slot(si); }
-      g_vm = saved_vm; g_cur_actor_id = saved_id; g_cur_actor_slot = saved_sl;
-      if (ac->done) break;
+      if (!progressed && !ac->done) BAD("await deadlocked: actor has no queued messages");
     }
-    if (!progressed && !ac->done) fail_at(f, ln, fp, "join deadlocked: actor has no queued messages");
   }
 #endif
+  if (ac->failed) {
+    snprintf(g_vm.io_err, sizeof g_vm.io_err, "%s", ac->err ? ac->err : "");
+    return NIL;
+  }
+  if (!ac->result_slab) { io_fail_msg("await: task completed with no result"); return NIL; }
   V rv = NIL;
   slab_unpack(ac->result_slab, &rv, &g_vm.a);
   return rv;
 }
+
+static V select_pair(V handle, V value, V *fp) {
+  V v = EMPTY_VEC;
+  v = rt_grow(v, handle, 0, fp);
+  v = rt_grow(v, value, 0, fp);
+  return v;
+}
+static V select_take_actor(Actor *ac, V handle, V *fp) {
+  V val = NIL;
+  if (ac->failed) snprintf(g_vm.io_err, sizeof g_vm.io_err, "%s", ac->err ? ac->err : "");
+  else if (ac->result_slab) slab_unpack(ac->result_slab, &val, &g_vm.a);
+  return select_pair(handle, val, fp);
+}
+#if CL_HAS_THREADS
+static void waiter_remove_locked(Actor *target, Waiter *w) {
+  if (w->target != target) return;
+  Waiter **pp = &target->wait_head, *prev = 0;
+  while (*pp) {
+    if (*pp == w) {
+      *pp = w->next;
+      if (target->wait_tail == w) target->wait_tail = prev;
+      w->next = 0; w->target = 0;
+      return;
+    }
+    prev = *pp; pp = &(*pp)->next;
+  }
+  w->target = 0;
+}
+#endif
+static V rt_chan_create(const char *f, int ln, V *fp) {
+  (void)f; (void)ln; (void)fp;
+  Actor *ac = actor_new_shell();
+  ac->is_channel = 1;
+  return ac->send_clos;
+}
+static V rt_chan_recv(V ch, const char *f, int ln, V *fp) {
+  io_clear();
+  Actor *ac = actor_of_val(ch, "recv", f, ln, fp);
+  NEED(ac->is_channel, "recv expects a channel, got %s", shown(ch));
+#if CL_HAS_THREADS
+  if (g_current_task) {
+    Actor *self = g_current_task;
+    for (;;) {
+      mu_lock(&g_task_mu);
+      mu_lock(&ac->mu);
+      Msg *m = ac->q_head;
+      if (m) {
+        ac->q_head = m->next; if (!ac->q_head) ac->q_tail = 0;
+        mu_unlock(&ac->mu); mu_unlock(&g_task_mu);
+        V rv = NIL; slab_unpack(m->slab, &rv, &g_vm.a);
+        slab_free(m->slab); free(m);
+        return rv;
+      }
+      Waiter w; w.next = 0; w.task = self; w.target = ac; w.fired = 0;
+      if (ac->wait_tail) ac->wait_tail->next = &w; else ac->wait_head = &w;
+      ac->wait_tail = &w;
+      self->parked = 1;
+      mu_unlock(&ac->mu); mu_unlock(&g_task_mu);
+      ActorSlot *sl = &g_actor_slots[self->slot_idx];
+      sl->vm = g_vm; sl->has_vm = 1;
+      swapcontext(&self->live->ctx, &g_cur_worker->sched);
+    }
+  }
+  mu_lock(&ac->mu);
+  while (!ac->q_head) cv_wait(&ac->q_cv, &ac->mu);
+  Msg *m = ac->q_head; ac->q_head = m->next; if (!ac->q_head) ac->q_tail = 0;
+  mu_unlock(&ac->mu);
+  V rv = NIL; slab_unpack(m->slab, &rv, &g_vm.a);
+  slab_free(m->slab); free(m);
+  return rv;
+#else
+  mu_lock(&ac->mu);
+  if (!ac->q_head) { mu_unlock(&ac->mu); BAD("recv would block on single-threaded Wasm"); }
+  Msg *m = ac->q_head; ac->q_head = m->next; if (!ac->q_head) ac->q_tail = 0;
+  mu_unlock(&ac->mu);
+  V rv = NIL; slab_unpack(m->slab, &rv, &g_vm.a);
+  slab_free(m->slab); free(m);
+  return rv;
+#endif
+}
+static V rt_select_prim(const V *a, int n, const char *f, int ln, V *fp) {
+  io_clear();
+  if (n < 1) BAD("select expects at least one awaitable handle");
+  if (n > 64) BAD("select supports at most 64 handles");
+  Actor *ts[64];
+  for (int i = 0; i < n; i++) ts[i] = actor_of_val(a[i], "select", f, ln, fp);
+  for (;;) {
+    mu_lock(&g_task_mu);
+    for (int i = 0; i < n; i++) {
+      Actor *ac = ts[i];
+      if (ac->is_channel) {
+        mu_lock(&ac->mu);
+        Msg *m = ac->q_head;
+        if (m) {
+          ac->q_head = m->next; if (!ac->q_head) ac->q_tail = 0;
+          mu_unlock(&ac->mu); mu_unlock(&g_task_mu);
+          V rv = NIL; slab_unpack(m->slab, &rv, &g_vm.a);
+          slab_free(m->slab); free(m);
+          return select_pair(a[i], rv, fp);
+        }
+        mu_unlock(&ac->mu);
+      } else {
+        int done = ac->is_task ? (ac->task_state == TASK_DONE) : (int)atomic_load(&ac->done);
+        if (done) { mu_unlock(&g_task_mu); return select_take_actor(ac, a[i], fp); }
+      }
+    }
+#if CL_HAS_THREADS
+    if (g_current_task) {
+      Actor *self = g_current_task;
+      Waiter ws[64];
+      for (int i = 0; i < n; i++) {
+        ws[i].next = 0; ws[i].task = self; ws[i].target = ts[i]; ws[i].fired = 0;
+        if (ts[i]->wait_tail) ts[i]->wait_tail->next = &ws[i]; else ts[i]->wait_head = &ws[i];
+        ts[i]->wait_tail = &ws[i];
+      }
+      self->parked = 1;
+      mu_unlock(&g_task_mu);
+      ActorSlot *sl = &g_actor_slots[self->slot_idx];
+      sl->vm = g_vm; sl->has_vm = 1;
+      swapcontext(&self->live->ctx, &g_cur_worker->sched);
+      mu_lock(&g_task_mu);
+      for (int i = 0; i < n; i++) waiter_remove_locked(ts[i], &ws[i]);
+      mu_unlock(&g_task_mu);
+      continue;
+    }
+#endif
+    mu_unlock(&g_task_mu);
+    struct timespec poll_ts = { 0, 1000000L };
+    nanosleep(&poll_ts, 0);
+  }
+}
+#if CL_HAS_THREADS
+static uint64_t task_now_ms(void) {
+  struct timespec ts; clock_gettime(CLOCK_REALTIME, &ts);
+  return (uint64_t)ts.tv_sec * 1000ULL + (uint64_t)(ts.tv_nsec / 1000000L);
+}
+static void *timer_thread_main(void *arg) {
+  (void)arg;
+  mu_lock(&g_timer_mu);
+  for (;;) {
+    if (atomic_load(&g_timer_stop) && !g_timers) break;
+    if (!g_timers) {
+      if (atomic_load(&g_timer_stop)) break;
+      cv_wait(&g_timer_cv, &g_timer_mu);
+      continue;
+    }
+    uint64_t now = task_now_ms();
+    if (g_timers->deadline_ms > now) {
+      uint64_t wait = g_timers->deadline_ms - now;
+      struct timespec ts; clock_gettime(CLOCK_REALTIME, &ts);
+      uint64_t ns = (uint64_t)ts.tv_nsec + (wait % 1000ULL) * 1000000ULL;
+      uint64_t sec = (uint64_t)ts.tv_sec + wait / 1000ULL + ns / 1000000000ULL;
+      ts.tv_sec = (time_t)sec; ts.tv_nsec = (long)(ns % 1000000000ULL);
+      cv_timedwait(&g_timer_cv, &g_timer_mu, &ts);
+      continue;
+    }
+    TaskTimer *exp = 0;
+    while (g_timers && g_timers->deadline_ms <= now) {
+      TaskTimer *t = g_timers; g_timers = t->next; t->next = exp; exp = t;
+    }
+    mu_unlock(&g_timer_mu);
+    mu_lock(&g_task_mu);
+    for (TaskTimer *t = exp; t;) {
+      TaskTimer *nx = t->next;
+      Actor *task = t->task;
+      if (task && task->parked) {
+        task->parked = 0;
+        if (!task->in_runq) task_enqueue_locked(task);
+      }
+      free(t); t = nx;
+    }
+    cv_bcast(&g_task_cv);
+    mu_unlock(&g_task_mu);
+    mu_lock(&g_timer_mu);
+  }
+  mu_unlock(&g_timer_mu);
+  return 0;
+}
+static void timer_start_locked(void) {  /* under g_timer_mu: many workers may sleep at once */
+  if (g_timer_started) return;
+  g_timer_started = 1; atomic_store(&g_timer_stop, 0);
+  pthread_attr_t attr; pthread_attr_init(&attr);
+  pthread_attr_setstacksize(&attr, (size_t)256 << 10);
+  pthread_create(&g_timer_th, &attr, timer_thread_main, 0);
+  pthread_attr_destroy(&attr);
+}
+static void timer_stop(void) {
+  if (!g_timer_started) return;
+  mu_lock(&g_timer_mu); atomic_store(&g_timer_stop, 1); cv_bcast(&g_timer_cv); mu_unlock(&g_timer_mu);
+  pthread_join(g_timer_th, 0); g_timer_started = 0;
+  while (g_timers) { TaskTimer *t = g_timers; g_timers = t->next; free(t); }
+}
+#endif
+static V rt_sleep_prim(V ms_v, const char *f, int ln, V *fp) {
+  NEED(IS_INT(ms_v), "sleep expects an integer millisecond count, got %s", shown(ms_v));
+  int64_t ms = NUM(ms_v);
+  if (ms < 0) BAD("sleep expects a non-negative count");
+  if (ms == 0) return NIL;
+#if CL_HAS_THREADS
+  if (g_current_task) {
+    Actor *self = g_current_task;
+    mu_lock(&g_task_mu); self->parked = 1; mu_unlock(&g_task_mu);
+    TaskTimer *tm = calloc(1, sizeof *tm);
+    tm->deadline_ms = task_now_ms() + (uint64_t)ms; tm->task = self;
+    mu_lock(&g_timer_mu);
+    timer_start_locked();
+    TaskTimer **pp = &g_timers;
+    while (*pp && (*pp)->deadline_ms <= tm->deadline_ms) pp = &(*pp)->next;
+    tm->next = *pp; *pp = tm;
+    cv_signal(&g_timer_cv);
+    mu_unlock(&g_timer_mu);
+    ActorSlot *sl = &g_actor_slots[self->slot_idx];
+    sl->vm = g_vm; sl->has_vm = 1;
+    swapcontext(&self->live->ctx, &g_cur_worker->sched);
+    return NIL;
+  }
+#endif
+  struct timespec ts;
+  ts.tv_sec = (time_t)(ms / 1000); ts.tv_nsec = (long)((ms % 1000) * 1000000L);
+  while (nanosleep(&ts, &ts) == -1 && errno == EINTR) {}
+  return NIL;
+}
+
+static V rt_pipe_prim(const char *f, int ln, V *fp) {
+  (void)f; (void)ln;
+  io_clear();
+#ifdef __wasm__
+  BAD("pipe is not supported on WebAssembly"); return NIL;
+#else
+  int pfd[2];
+  if (pipe(pfd) != 0) { io_fail("pipe", errno); return NIL; }
+  for (int i = 0; i < 2; i++) {
+    int fl = fcntl(pfd[i], F_GETFL, 0);
+    if (fl >= 0) fcntl(pfd[i], F_SETFL, fl | O_NONBLOCK);
+  }
+  V hr = fd_alloc_slot(); Fd *fr = &g_vm.fds[hr >> 4];
+  fr->kind = FD_OS; fr->os_fd = pfd[0]; fr->close_os = 1; fr->rw = 1;
+  V hw = fd_alloc_slot(); Fd *fw = &g_vm.fds[hw >> 4];
+  fw->kind = FD_OS; fw->os_fd = pfd[1]; fw->close_os = 1; fw->rw = 2;
+  V v = EMPTY_VEC;
+  v = rt_grow(v, hr, 0, fp);
+  v = rt_grow(v, hw, 0, fp);
+  return v;
+#endif
+}
+#if CL_HAS_THREADS
+#if CL_HAS_EPOLL
+static void fd_poller_sync_locked(int os_fd) {
+  int ev = 0;
+  for (FdWait *w = g_fd_waits; w; w = w->next)
+    if (w->os_fd == os_fd && !w->fired) ev |= (w->want_write ? EPOLLOUT : EPOLLIN);
+  if (!ev) { epoll_ctl(g_epoll_fd, EPOLL_CTL_DEL, os_fd, 0); return; }
+  struct epoll_event e; memset(&e, 0, sizeof e);
+  e.events = (uint32_t)(ev | EPOLLERR | EPOLLHUP); e.data.fd = os_fd;
+  if (epoll_ctl(g_epoll_fd, EPOLL_CTL_MOD, os_fd, &e) < 0)
+    epoll_ctl(g_epoll_fd, EPOLL_CTL_ADD, os_fd, &e);
+}
+static void *fd_poller_main(void *arg) {
+  (void)arg;
+  struct epoll_event evs[64];
+  for (;;) {
+    int n = epoll_wait(g_epoll_fd, evs, 64, -1);
+    if (n < 0) { if (errno == EINTR) continue; break; }
+    int stop = 0;
+    for (int i = 0; i < n; i++) {
+      if (evs[i].data.fd == g_poll_event_fd) {
+        uint64_t d; while (read(g_poll_event_fd, &d, 8) > 0) {}
+        if (atomic_load(&g_poller_stop)) stop = 1;
+        continue;
+      }
+      int fd = evs[i].data.fd; uint32_t ee = evs[i].events;
+      mu_lock(&g_task_mu);
+      if (atomic_load(&g_poller_stop)) { mu_unlock(&g_task_mu); stop = 1; break; }
+      for (FdWait **pp = &g_fd_waits; *pp;) {
+        FdWait *w = *pp;
+        if (w->os_fd == fd && !w->fired) {
+          uint32_t mask = w->want_write ? (EPOLLOUT | EPOLLERR | EPOLLHUP) : (EPOLLIN | EPOLLERR | EPOLLHUP);
+          if (ee & mask) {
+            *pp = w->next; w->next = 0; w->fired = 1;
+            Actor *task = w->task;
+            if (task && task->parked) {
+              task->parked = 0;
+              if (!task->in_runq) task_enqueue_locked(task);
+            }
+            continue;
+          }
+        }
+        pp = &(*pp)->next;
+      }
+      fd_poller_sync_locked(fd);
+      cv_bcast(&g_task_cv);
+      mu_unlock(&g_task_mu);
+    }
+    if (stop) break;
+  }
+  return 0;
+}
+static void fd_poller_start_locked(void) {
+  if (g_poller_started) return;
+  g_epoll_fd = epoll_create1(EPOLL_CLOEXEC);
+  g_poll_event_fd = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
+  if (g_epoll_fd < 0 || g_poll_event_fd < 0) {
+    if (g_epoll_fd >= 0) close(g_epoll_fd);
+    if (g_poll_event_fd >= 0) close(g_poll_event_fd);
+    g_epoll_fd = g_poll_event_fd = -1;
+    return;
+  }
+  struct epoll_event ev; memset(&ev, 0, sizeof ev);
+  ev.events = EPOLLIN; ev.data.fd = g_poll_event_fd;
+  epoll_ctl(g_epoll_fd, EPOLL_CTL_ADD, g_poll_event_fd, &ev);
+  atomic_store(&g_poller_stop, 0);
+  pthread_attr_t attr; pthread_attr_init(&attr);
+  pthread_attr_setstacksize(&attr, (size_t)256 << 10);
+  pthread_create(&g_poll_th, &attr, fd_poller_main, 0);
+  pthread_attr_destroy(&attr);
+  g_poller_started = 1;
+}
+static void fd_poller_stop(void) {
+  if (!g_poller_started) return;
+  atomic_store(&g_poller_stop, 1);
+  uint64_t one = 1; write(g_poll_event_fd, &one, 8);
+  pthread_join(g_poll_th, 0);
+  close(g_poll_event_fd); close(g_epoll_fd);
+  g_poll_event_fd = g_epoll_fd = -1; g_poller_started = 0;
+  g_fd_waits = 0;
+}
+#else
+static void fd_poller_start_locked(void) { }
+static void fd_poller_stop(void) { }
+#endif
+static int fd_wait_fd(int os_fd, int want_write, const char *f, int ln, V *fp) {
+  (void)f; (void)ln; (void)fp;
+  Actor *self = g_current_task;
+  if (self) {
+    mu_lock(&g_task_mu);
+#if CL_HAS_EPOLL
+    fd_poller_start_locked();
+    if (!g_poller_started) { mu_unlock(&g_task_mu); io_fail_msg("fd wait: epoll unavailable"); return 0; }
+#else
+    mu_unlock(&g_task_mu);
+#endif
+#if CL_HAS_EPOLL
+    FdWait w; w.next = g_fd_waits; w.task = self; w.os_fd = os_fd; w.want_write = want_write; w.fired = 0;
+    g_fd_waits = &w;
+    fd_poller_sync_locked(os_fd);
+    self->parked = 1;
+    mu_unlock(&g_task_mu);
+    ActorSlot *sl = &g_actor_slots[self->slot_idx];
+    sl->vm = g_vm; sl->has_vm = 1;
+    swapcontext(&self->live->ctx, &g_cur_worker->sched);
+    mu_lock(&g_task_mu);
+    if (!w.fired) {
+      FdWait **pp = &g_fd_waits;
+      while (*pp) { if (*pp == &w) { *pp = w.next; break; } pp = &(*pp)->next; }
+      fd_poller_sync_locked(os_fd);
+    }
+    mu_unlock(&g_task_mu);
+    return 1;
+#else
+    mu_unlock(&g_task_mu);
+    return 0;
+#endif
+  }
+  struct pollfd pfd; pfd.fd = os_fd; pfd.events = want_write ? POLLOUT : POLLIN; pfd.revents = 0;
+  for (;;) {
+    int r = poll(&pfd, 1, -1);
+    if (r > 0) return 1;
+    if (r < 0 && errno == EINTR) continue;
+    if (r < 0) { io_fail("poll", errno); return 0; }
+  }
+}
+#else
+static int fd_wait_fd(int os_fd, int want_write, const char *f, int ln, V *fp) {
+  (void)os_fd; (void)want_write; (void)f; (void)ln; (void)fp;
+  io_fail_msg("fd wait unsupported"); return 0;
+}
+#endif
 
 /* ------------------------------------------------------------- Top-level, Prelude & CLI */
 static V *reserve_mem(size_t bytes) {
@@ -3266,7 +5142,7 @@ static int first_time_loaded(const char *path) {
 
 static void load_source(const char *text, size_t n, int prel);
 static void import_file(V e) {
-  if (list_len(e) != 2 || !IS(SECOND(e), STR)) FAIL("usage: import \"file.jul\"");
+  if (list_len(e) != 2 || !IS(SECOND(e), STR)) FAIL("usage: import \"file.col\"");
   const char *rel = TEXT(SECOND(e)), *slash = g_vm.file ? strrchr(g_vm.file, '/') : 0;
   char path[4096];
   if (rel[0] != '/' && slash) snprintf(path, sizeof path, "%.*s/%s", (int)(slash - g_vm.file), g_vm.file, rel);
@@ -3318,205 +5194,451 @@ static void load_source(const char *text, size_t n, int prel) {
 }
 
 static const char g_prelude[] =
-"let Any   (v) { true }\n"
-"let Nil   (v) { v==nil }\n"
-"let Int   (v) { type(v)==\"number\" }\n"
-"let Float (v) { type(v)==\"float\" }\n"
-"let Num   (v) { or Int(v) Float(v) }\n"
-"let Bool  (v) { type(v)==\"boolean\" }\n"
-"let Str   (v) { type(v)==\"string\" }\n"
-"let Sym   (v) { type(v)==\"symbol\" }\n"
-"let List  (v) { type(v)==\"list\" }\n"
-"let Vec   (v) { type(v)==\"vector\" }\n"
-"let Seq   (v) { or List(v) Vec(v) }\n"
-"let Fn    (v) { type(v)==\"function\" }\n"
-"let File  (v) { type(v)==\"file\" }\n"
-"let Ptr   (v) { type(v)==\"ptr\" }\n"
-"let %reduce_vec (f acc v i n) { if i>n { acc } { %reduce_vec f f(acc v[i]) v i+1 n } }\n"
-"let %reduce_list (f acc l) { if empty?(l) { acc } { %reduce_list f f(acc head(l)) tail(l) } }\n"
-"let %reduce_seq (f acc l) { if Vec(l) { %reduce_vec f acc l 1 len(l) } { %reduce_list f acc l } }\n"
-"let reduce (a b c) {\n"
+"= Any   (v) { true }\n"
+"= Nil   (v) { v==nil }\n"
+"= Int   (v) { type(v)==\"number\" }\n"
+"= Float (v) { type(v)==\"float\" }\n"
+"= Num   (v) { or Int(v) Float(v) }\n"
+"= Bool  (v) { type(v)==\"boolean\" }\n"
+"= Str   (v) { type(v)==\"string\" }\n"
+"= Sym   (v) { type(v)==\"symbol\" }\n"
+"= List  (v) { type(v)==\"list\" }\n"
+"= Vec   (v) { type(v)==\"vector\" }\n"
+"= Seq   (v) { or List(v) Vec(v) }\n"
+"= Fn    (v) { type(v)==\"function\" }\n"
+"= File  (v) { type(v)==\"file\" }\n"
+"= Ptr   (v) { type(v)==\"ptr\" }\n"
+"= %reduce_vec (f acc v i n) { if i>n { acc } { %reduce_vec f f(acc v[i]) v i+1 n } }\n"
+"= %reduce_list (f acc l) { if empty?(l) { acc } { %reduce_list f f(acc head(l)) tail(l) } }\n"
+"= %reduce_seq (f acc l) { if Vec(l) { %reduce_vec f acc l 1 len(l) } { %reduce_list f acc l } }\n"
+"= reduce (a b c) {\n"
 "  if Seq(a) {\n"
 "    if Fn(b) { %reduce_seq b c a } { %reduce_seq c b a }\n"
 "  } { %reduce_seq a b c }\n"
 "}\n"
-"let %map_vec (f v i n acc) { if i>n { acc } { %map_vec f v i+1 n grow(acc f(v[i])) } }\n"
-"let %map_list (f l) { if empty?(l) { list() } { cons f(head(l)) %map_list(f tail(l)) } }\n"
-"let map (a b) {\n"
+"= %map_vec (f v i n acc) { if i>n { acc } { %map_vec f v i+1 n grow(acc f(v[i])) } }\n"
+"= %map_list (f l) { if empty?(l) { list() } { cons f(head(l)) %map_list(f tail(l)) } }\n"
+"= map (a b) {\n"
 "  if Seq(a) {\n"
 "    if Vec(a) { %map_vec b a 1 len(a) [] } { %map_list b a }\n"
 "  } {\n"
 "    if Vec(b) { %map_vec a b 1 len(b) [] } { %map_list a b }\n"
 "  }\n"
 "}\n"
-"let %filter_vec (f v i n acc) {\n"
+"= %filter_vec (f v i n acc) {\n"
 "  if i>n { acc } {\n"
-"    let x v[i]\n"
+"    = x v[i]\n"
 "    %filter_vec f v i+1 n (if f(x) grow(acc x) acc)\n"
 "  }\n"
 "}\n"
-"let %filter_list (f l) {\n"
+"= %filter_list (f l) {\n"
 "  if empty?(l) { list() } { if f(head(l)) { cons head(l) %filter_list(f tail(l)) } { %filter_list f tail(l) } }\n"
 "}\n"
-"let filter (a b) {\n"
+"= filter (a b) {\n"
 "  if Seq(a) {\n"
 "    if Vec(a) { %filter_vec b a 1 len(a) [] } { %filter_list b a }\n"
 "  } {\n"
 "    if Vec(b) { %filter_vec a b 1 len(b) [] } { %filter_list a b }\n"
 "  }\n"
 "}\n"
-"let %rev_vec (v i acc) { if i<1 { acc } { %rev_vec v i-1 grow(acc v[i]) } }\n"
-"let reverse (l) { if Vec(l) { %rev_vec l len(l) [] } { %reduce_list (let (acc x) cons(x acc)) list() l } }\n"
-"let append (& ls) {\n"
+"= %rev_vec (v i acc) { if i<1 { acc } { %rev_vec v i-1 grow(acc v[i]) } }\n"
+"= reverse (l) { if Vec(l) { %rev_vec l len(l) [] } { %reduce_list (= (acc x) cons(x acc)) list() l } }\n"
+"= append (& ls) {\n"
 "  if empty?(ls) { list() } {\n"
-"    let h head(ls)\n"
+"    = h head(ls)\n"
 "    if empty?(tail(ls)) { %append h (if Vec(h) [] list()) } { %reduce_list %append h tail(ls) }\n"
 "  }\n"
 "}\n"
-"let range (a b) {\n"
-"  let down (b acc) { if b<a { acc } { down b-1 cons(b acc) } }\n"
+"= range (a b) {\n"
+"  = down (b acc) { if b<a { acc } { down b-1 cons(b acc) } }\n"
 "  down b list()\n"
 "}\n"
-"let %last_list (l) { if empty?(tail(l)) { head l } { %last_list tail(l) } }\n"
-"let last (l) { if Vec(l) { l[len(l)] } { %last_list l } }\n"
-"let %take_vec (v i n acc) { if i>n { acc } { %take_vec v i+1 n grow(acc v[i]) } }\n"
-"let %but_last_list (l) { if empty?(tail(l)) { list() } { cons head(l) %but_last_list(tail(l)) } }\n"
-"let but_last (l) { if Vec(l) { %take_vec l 1 len(l)-1 [] } { %but_last_list l } }\n"
-"let unless (quote(test) quote(body)) { list quote(if) test nil body }\n"
-"let each (quote(items) quote(names) quote(body)) {\n"
-"  list quote(reduce) list(quote(let) cons(quote(_) names) body) nil items\n"
+"= %last_list (l) { if empty?(tail(l)) { head l } { %last_list tail(l) } }\n"
+"= last (l) { if Vec(l) { l[len(l)] } { %last_list l } }\n"
+"= %take_vec (v i n acc) { if i>n { acc } { %take_vec v i+1 n grow(acc v[i]) } }\n"
+"= %but_last_list (l) { if empty?(tail(l)) { list() } { cons head(l) %but_last_list(tail(l)) } }\n"
+"= but_last (l) { if Vec(l) { %take_vec l 1 len(l)-1 [] } { %but_last_list l } }\n"
+"= unless (quote(test) quote(body)) { list quote(if) test nil body }\n"
+"= each (quote(items) quote(names) quote(body)) {\n"
+"  list quote(reduce) list(quote(=) cons(quote(_) names) body) nil items\n"
 "}\n"
-"let for (quote(name) quote(in) quote(items) quote(body)) { list quote(each) items list(name) body }\n"
-"let %choose (lines) {\n"
+"= for (quote(name) quote(in) quote(items) quote(body)) { list quote(each) items list(name) body }\n"
+"= %choose (lines) {\n"
 "  if empty?(lines) { nil } {\n"
 "    if empty?(tail(lines)) { head lines } {\n"
-"      let c head(lines)\n"
-"      let ans (if empty?(tail(tail(c))) c[2] tail(c))\n"
+"      = c head(lines)\n"
+"      = ans (if empty?(tail(tail(c))) c[2] tail(c))\n"
 "      list quote(if) head(c) ans %choose(tail(lines))\n"
 "    }\n"
 "  }\n"
 "}\n"
-"let choose (quote(body)) { %choose tail(body) }\n"
-"; Cedric's device (supports multi-block `do ... also ... end`)\n"
-"let %take (n l) { if (or n<=0 empty?(l)) { list() } { cons head(l) %take(n-1 tail(l)) } }\n"
-"let %drop (n l) { if (or n<=0 empty?(l)) { l } { %drop n-1 tail(l) } }\n"
-"let with_words (names words parts) {\n"
-"  let n len(names)\n"
-"  cons list(quote(let) names cons(quote(do) append(words %drop(n parts)))) %take(n parts)\n"
+"= choose (quote(body)) {\n"
+"  = blk (if head(body)==quote(=) head(tail(body)) body)\n"
+"  %choose tail(blk)\n"
 "}\n"
-"let activity (quote(name) & quote(spec)) {\n"
-"  let names (if len(spec)==1 list() head(spec))\n"
-"  let words tail(last(spec))\n"
-"  list quote(let) name quote((& quote(parts))) list(quote(with_words) list(quote(quote) names) list(quote(quote) words) quote(parts))\n"
+"; Cedric's device (supports multi-block braces separated by `else` / `also`)\n"
+"= %take (n l) { if (or n<=0 empty?(l)) { list() } { cons head(l) %take(n-1 tail(l)) } }\n"
+"= %drop (n l) { if (or n<=0 empty?(l)) { l } { %drop n-1 tail(l) } }\n"
+"= with_words (names words parts) {\n"
+"  = n len(names)\n"
+"  cons list(quote(=) names cons(quote(do) append(words %drop(n parts)))) %take(n parts)\n"
+"}\n"
+"= activity (quote(name) & quote(spec)) {\n"
+"  = names (if len(spec)==1 list() head(spec))\n"
+"  = b last(spec)\n"
+"  = inner (if head(b)==quote(=) head(tail(b)) b)\n"
+"  = words tail(inner)\n"
+"  list quote(=) name quote((& quote(parts))) list(quote(with_words) list(quote(quote) names) list(quote(quote) words) quote(parts))\n"
 "}\n"
 "; Homoiconic types & packed numeric vectors\n"
-"let f64_vec (& xs) { %reduce_list grow vec_of(quote(f64)) xs }\n"
-"let i64_vec (& xs) { %reduce_list grow vec_of(quote(i64)) xs }\n"
-"let i32_vec (& xs) { %reduce_list grow vec_of(quote(i32)) xs }\n"
-"let u8_vec  (& xs) { %reduce_list grow vec_of(quote(u8))  xs }\n"
-"let extern (quote(lib) quote(name) quote(args) quote(ret)) {\n"
-"  list quote(let) name list(quote(c_fn) lib str(name) list(quote(quote) ret) list(quote(quote) args))\n"
+"= f64_vec (& xs) { %reduce_list grow vec_of(quote(f64)) xs }\n"
+"= i64_vec (& xs) { %reduce_list grow vec_of(quote(i64)) xs }\n"
+"= i32_vec (& xs) { %reduce_list grow vec_of(quote(i32)) xs }\n"
+"= u8_vec  (& xs) { %reduce_list grow vec_of(quote(u8))  xs }\n"
+"= extern (quote(lib) quote(name) quote(args) quote(ret)) {\n"
+"  list quote(=) name list(quote(%c_fn) lib str(name) list(quote(quote) ret) list(quote(quote) args))\n"
 "}\n"
-"let Maybe (T)   { let (v) { or v==nil T(v) } }\n"
-"let Or    (A B) { let (v) { or A(v) B(v) } }\n"
-"let And   (A B) { let (v) { and A(v) B(v) } }\n"
-"let Shape (ks)  { let (v) { and Fn(v) keys(v)==ks } }\n"
-"let %fields_ok (spec ks v) {\n"
+"= Maybe (T)   { = (v) { or v==nil T(v) } }\n"
+"= Or    (A B) { = (v) { or A(v) B(v) } }\n"
+"= And   (A B) { = (v) { and A(v) B(v) } }\n"
+"= Shape (ks)  { = (v) { and Fn(v) keys(v)==ks } }\n"
+"= %fields_ok (spec ks v) {\n"
 "  if empty?(ks) { true } {\n"
-"    let k head(ks)\n"
+"    = k head(ks)\n"
 "    and get(spec k)(get(v k)) %fields_ok(spec tail(ks) v)\n"
 "  }\n"
 "}\n"
-"let %has_key (ks k) {\n"
+"= %has_key (ks k) {\n"
 "  if empty?(ks) { false } { or head(ks)==k %has_key(tail(ks) k) }\n"
 "}\n"
-"let %has_fields (spec ks vks v) {\n"
+"= %has_fields (spec ks vks v) {\n"
 "  if empty?(ks) { true } {\n"
-"    let k head(ks)\n"
+"    = k head(ks)\n"
 "    and %has_key(vks k) get(spec k)(get(v k)) %has_fields(spec tail(ks) vks v)\n"
 "  }\n"
 "}\n"
-"let %record (spec) {\n"
-"  let ks keys(spec)\n"
-"  let (v) { and Fn(v) keys(v)==ks %fields_ok(spec ks v) }\n"
+"= %record (spec) {\n"
+"  = ks keys(spec)\n"
+"  = T (v) { and Fn(v) keys(v)==ks %fields_ok(spec ks v) }\n"
+"  T\n"
 "}\n"
-"let %has (spec) {\n"
-"  let ks keys(spec)\n"
-"  let (v) { and Fn(v) %has_fields(spec ks keys(v) v) }\n"
+"= %has (spec) {\n"
+"  = ks keys(spec)\n"
+"  = T (v) { and Fn(v) %has_fields(spec ks keys(v) v) }\n"
+"  T\n"
 "}\n"
-"let %spec_field (s) {\n"
+"= %spec_field (s) {\n"
 "  if type(s)==\"list\" {\n"
-"    list quote(let) last(s) (if len(s)==2 head(s) but_last(s))\n"
-"  } { list quote(let) s quote(Any) }\n"
+"    list quote(=) last(s) (if len(s)==2 head(s) but_last(s))\n"
+"  } { list quote(=) s quote(Any) }\n"
 "}\n"
-"let %spec_ns (specs) {\n"
-"  if (and len(specs)==1 type(head(specs))==\"list\" head(head(specs))==quote(let)) {\n"
+"= %spec_ns (specs) {\n"
+"  if (and len(specs)==1 type(head(specs))==\"list\" head(head(specs))==quote(=)) {\n"
 "    head specs\n"
-"  } { list quote(let) cons(quote(do) map(%spec_field specs)) }\n"
+"  } { list quote(=) cons(quote(do) map(%spec_field specs)) }\n"
 "}\n"
-"let Record (& quote(specs)) { list quote(%record) %spec_ns(specs) }\n"
-"let Has    (& quote(specs)) { list quote(%has)    %spec_ns(specs) }\n"
-"let the (quote(T) quote(expr)) {\n"
-"  let msg str(\"type error: expected \" T \", got \")\n"
+"= Record (& quote(specs)) { list quote(%record) %spec_ns(specs) }\n"
+"= Has    (& quote(specs)) { list quote(%has)    %spec_ns(specs) }\n"
+"= the (quote(T) quote(expr)) {\n"
+"  = msg str(\"type error: expected \" T \", got \")\n"
 "  if type(expr)==\"symbol\" {\n"
 "    list(quote(if) list(T expr) expr list(quote(fail) msg expr))\n"
 "  } {\n"
-"    list(quote(%do) list(quote(let) quote(%tv) expr) list(quote(if) list(T quote(%tv)) quote(%tv) list(quote(fail) msg quote(%tv))))\n"
+"    list(quote(%do) list(quote(=) quote(%tv) expr) list(quote(if) list(T quote(%tv)) quote(%tv) list(quote(fail) msg quote(%tv))))\n"
 "  }\n"
 "}\n"
-"let spawn (f) { actor(f)() }\n"
-"let promise () { actor((let (v) v)) }\n";
+"= promise () { actor((= (v) v)) }\n"
+"; --- I/O helpers, demoted pure-COL functions & namespace tables ---\n"
+"= %bytes_loop (s i n acc) {\n"
+"  if i > n { acc } { %bytes_loop s i + 1 n grow(acc s[i]) }\n"
+"}\n"
+"= bytes (s) {\n"
+"  if type(s) != \"string\" { fail \"bytes expects a string\" }\n"
+"  %bytes_loop s 1 len(s) vec_of(quote(u8))\n"
+"}\n"
+"= %replace_loop (s old new i n m acc) {\n"
+"  if i > n { acc } {\n"
+"    if i + m - 1 <= n and slice(s i m) == old {\n"
+"      %replace_loop s old new i + m n m acc .. new\n"
+"    } {\n"
+"      %replace_loop s old new i + 1 n m acc .. slice(s i 1)\n"
+"    }\n"
+"  }\n"
+"}\n"
+"= replace (s old new) {\n"
+"  if type(s) != \"string\" { fail \"replace expects three strings\" }\n"
+"  if type(old) != \"string\" { fail \"replace expects three strings\" }\n"
+"  if type(new) != \"string\" { fail \"replace expects three strings\" }\n"
+"  = m len(old)\n"
+"  if m == 0 { fail \"replace can't search for an empty string\" }\n"
+"  %replace_loop s old new 1 len(s) m \"\"\n"
+"}\n"
+"= %io_write_all (f d) {\n"
+"  = n write(f d)\n"
+"  if n == nil { nil } {\n"
+"    = total len(d)\n"
+"    if n >= total { n } {\n"
+"      if n > 0 {\n"
+"        = r %io_write_all(f slice(d n + 1 total - n))\n"
+"        if r == nil { nil } { n + r }\n"
+"      } { nil }\n"
+"    }\n"
+"  }\n"
+"}\n"
+"= %io_read_line (f) {\n"
+"  = l %read_line_raw(f)\n"
+"  if l == nil {\n"
+"    fail \"read_line: \" err()\n"
+"  } {\n"
+"    if l == \"\" { nil } {\n"
+"      if l[len(l)] == 10 { slice(l 1 len(l) - 1) } { l }\n"
+"    }\n"
+"  }\n"
+"}\n"
+"= %io_write_vals (f xs) {\n"
+"  if empty?(xs) { true } {\n"
+"    = r %io_write_all(f str(head(xs)))\n"
+"    if r == nil { fail \"write_to: \" err() } { %io_write_vals f tail(xs) }\n"
+"  }\n"
+"}\n"
+"= %io_write_to (& xs) {\n"
+"  if empty?(xs) { fail \"write_to expects a file\" } {\n"
+"    %io_write_vals head(xs) tail(xs)\n"
+"  }\n"
+"}\n"
+"= %io_with_file (p m body) {\n"
+"  = f open(p m)\n"
+"  if f == nil { fail \"with_file: \" err() } {\n"
+"    {\n"
+"      defer close f\n"
+"      body(f)\n"
+"    }\n"
+"  }\n"
+"}\n"
+"= %io_read_file (p) {\n"
+"  = f open(p \"r\")\n"
+"  if f == nil { fail \"read_file: \" err() } {\n"
+"    {\n"
+"      defer close f\n"
+"      = d read_all(f)\n"
+"      if d == nil { fail \"read_all: \" err() } { d }\n"
+"    }\n"
+"  }\n"
+"}\n"
+"= %io_write_file (p d) {\n"
+"  = f open(p \"w\")\n"
+"  if f == nil { fail \"write_file: \" err() } {\n"
+"    {\n"
+"      defer close f\n"
+"      = n %io_write_all(f d)\n"
+"      if n == nil { fail \"write_file: \" err() } { n }\n"
+"    }\n"
+"  }\n"
+"}\n"
+"= %io_append_file (p d) {\n"
+"  = f open(p \"a\")\n"
+"  if f == nil { fail \"append_file: \" err() } {\n"
+"    {\n"
+"      defer close f\n"
+"      = n %io_write_all(f d)\n"
+"      if n == nil { fail \"append_file: \" err() } { n }\n"
+"    }\n"
+"  }\n"
+"}\n"
+"= %io_read_lines_loop (f acc) {\n"
+"  = l %io_read_line(f)\n"
+"  if l == nil { acc } { %io_read_lines_loop f cons(l acc) }\n"
+"}\n"
+"= %io_read_lines (p) {\n"
+"  = f open(p \"r\")\n"
+"  if f == nil { fail \"read_lines: \" err() } {\n"
+"    {\n"
+"      defer close f\n"
+"      = ls %io_read_lines_loop(f list())\n"
+"      reverse(ls)\n"
+"    }\n"
+"  }\n"
+"}\n"
+"= io {\n"
+"  stdin = %stdin\n"
+"  stdout = %stdout\n"
+"  stderr = %stderr\n"
+"  read_line = %io_read_line\n"
+"  read_lines = %io_read_lines\n"
+"  read_file = %io_read_file\n"
+"  write_file = %io_write_file\n"
+"  append_file = %io_append_file\n"
+"  write_all = %io_write_all\n"
+"  write_to = %io_write_to\n"
+"  with_file = %io_with_file\n"
+"}\n"
+"= %print_parts (xs acc) {\n"
+"  if empty?(xs) { acc } {\n"
+"    if empty?(tail(xs)) { acc .. str(head(xs)) } {\n"
+"      %print_parts tail(xs) acc .. str(head(xs)) .. \" \"\n"
+"    }\n"
+"  }\n"
+"}\n"
+"= print (& xs) {\n"
+"  = s %print_parts(xs \"\")\n"
+"  = line s .. \"\\n\"\n"
+"  = r %io_write_all(%stdout line)\n"
+"  if r == nil { fail \"print: \" err() } { nil }\n"
+"}\n"
+"= eprint (& xs) {\n"
+"  = s %print_parts(xs \"\")\n"
+"  = line s .. \"\\n\"\n"
+"  = r %io_write_all(%stderr line)\n"
+"  if r == nil { fail \"eprint: \" err() } { nil }\n"
+"}\n"
+"= ffi {\n"
+"  open = %c_open\n"
+"  fn = %c_fn\n"
+"}\n";
 
 #ifndef __wasm__
 static void on_stack_overflow(int sig) { (void)sig; if (g_has_jmpbuf) siglongjmp(g_overflowed, 1); _exit(139); }
 #endif
 
-int main(int argc, char **argv) {
-  int show_stats = 0;
-  const char *program = 0;
-  g_vm.use_jit = 1; g_vm.threaded = !CL_HAS_NATIVE_JIT;
-  g_vm.nregs = g_vm.threaded ? CL_TH_NREGS : CL_NREGS;
-  g_vm.fuse_loops = 1; g_vm.hot_threshold = 300;
+/* ------------------------------------------------------------- Embedding Runtime (col.h) */
+static void run_pending_defers_safe(void) {
+  if (g_cur_actor_slot >= 0 || g_cur_actor_id != 0 || !g_vm.ndefers || !g_vm.defers) return;
+  const size_t each = (size_t)1 << 22;
+  static V *spare_stk;
+  if (!spare_stk) spare_stk = reserve_mem(each);
+  V *ss = g_vm.stack, *sa = g_vm.stack_a, *tb = g_vm.top_b;
+  g_vm.stack = spare_stk;
+  g_vm.stack_a = g_vm.spare_a;
+  g_vm.top_b = g_vm.stack_a + (each / 8);
+  while (g_vm.ndefers) run_closure(g_vm.defers[--g_vm.ndefers], EMPTY, 0);
+  g_vm.stack = ss; g_vm.stack_a = sa; g_vm.top_b = tb;
+}
 
-  for (int i = 1; i < argc; i++) {
-    if (!strcmp(argv[i], "--stats"))         show_stats = 1;
-    else if (!strcmp(argv[i], "--no-jit"))   g_vm.use_jit = 0;
-    else if (!strcmp(argv[i], "--threaded")) { g_vm.threaded = 1; g_vm.nregs = CL_TH_NREGS; }
-    else if (!strcmp(argv[i], "--no-loops")) g_vm.fuse_loops = 0;
-    else if (!strcmp(argv[i], "--loops"))    g_vm.show_loops = 1;
-    else if (!strcmp(argv[i], "--hot") && i + 1 < argc) {
-      g_vm.hot_threshold = atoi(argv[++i]);
-      if (g_vm.hot_threshold < 1) g_vm.hot_threshold = 1;
-    } else program = argv[i];
+/* Reset every process-global runtime table so a fresh col_open() can re-boot. */
+static void reset_global_runtime(void) {
+  memset(&g_vm, 0, sizeof g_vm);
+  memset(&g_boot_vm, 0, sizeof g_boot_vm);
+  g_cur_actor_id = 0; g_cur_actor_slot = -1;
+  g_arena = g_shared_perm_limit = g_actor_perm = g_actor_perm_hi = 0;
+  for (int i = 0; i < MAX_FNS; i++) g_fns[i] = 0;
+  atomic_store_explicit(&g_nfns, 0, memory_order_relaxed);
+  g_actor_send_fid = g_become_tag_fid = 0;
+  g_actor_send_fn = g_become_tag_fn = 0;
+  atomic_store(&g_agg_moved, 0); atomic_store(&g_agg_tidies, 0);
+  atomic_store(&g_agg_vers, 0); atomic_store(&g_agg_fused, 0);
+  g_ts = (ThreadStats){ 0 };
+  for (int i = 0; i < 65536; i++) atomic_store_explicit(&g_syms[i], 0, memory_order_relaxed);
+  g_nsyms = 0;
+  for (uint16_t i = 1; i <= g_nshapes; i++) free(g_shapes[i].names);
+  memset(g_shapes, 0, sizeof g_shapes); g_nshapes = 0;
+  memset(g_ns_fns, 0, sizeof g_ns_fns); g_n_ns_fns = 0;
+  g_stat_desc = 0;
+  memset(g_prim_wrappers, 0, sizeof g_prim_wrappers);
+  free(g_actors); g_actors = 0; g_nactors = g_cap_actors = 0;
+  g_nfree_slots = 0;
+  memset(g_actor_slots, 0, sizeof g_actor_slots);
+  mu_init(&g_sym_mu); mu_init(&g_actor_mu); mu_init(&g_compile_mu);
+#if !CL_HAS_THREADS
+  g_task_head = g_task_tail = 0;
+#else
+  g_workers_started = 0; g_worker_count = 0; g_next_worker = 0; g_task_active = 0;
+  atomic_store(&g_worker_shutdown, 0);
+  g_timers = 0; g_timer_started = 0; atomic_store(&g_timer_stop, 0); mu_init(&g_timer_mu); cv_init(&g_timer_cv);
+  g_fd_waits = 0;
+#if CL_HAS_EPOLL
+  g_epoll_fd = g_poll_event_fd = -1; g_poller_started = 0; atomic_store(&g_poller_stop, 0);
+#endif
+#endif
+  mu_init(&g_task_mu); cv_init(&g_task_cv);
+#if CL_HAS_JIT
+  memset(g_main_counters, 0, sizeof g_main_counters);
+  memset(g_main_fconst, 0, sizeof g_main_fconst);
+  g_main_code_prot = 0;
+#if CL_HAS_THREADS
+  for (int i = 0; i < MAX_ACTOR_SLOTS; i++) g_actor_homes[i].prot = 0;
+#endif
+#endif
+}
+
+typedef struct {
+  size_t sh_perm_sz, act_perm_sz, redzone, ab_sz, sp_sz;
+  size_t sl_perm, sl_st, sl_ab, sl_total;
+  size_t stk_sz, def_sz, total;
+} ColLayout;
+
+static void col_layout(size_t arena_bytes, ColLayout *L) {
+#ifdef __wasm__
+  (void)arena_bytes;
+  L->sh_perm_sz = (size_t)20 << 20; L->act_perm_sz = (size_t)2 << 20; L->redzone = 0;
+  L->ab_sz = (size_t)96 << 20; L->sp_sz = (size_t)4 << 20;
+  L->sl_perm = 0; L->sl_st = (size_t)384 << 10; L->sl_ab = (size_t)1536 << 10;
+  L->sl_total = L->sl_perm + 2 * L->sl_st + 2 * L->sl_ab;
+  L->stk_sz = (size_t)16 << 20; L->def_sz = (size_t)2 << 20;
+  L->total = L->sh_perm_sz + 2 * L->ab_sz + L->sp_sz + (size_t)MAX_ACTOR_SLOTS * L->sl_total;
+#else
+  const size_t KB = 1024, MB = (size_t)1 << 20, GB = (size_t)1 << 30;
+  if (arena_bytes == 0) {
+    L->sh_perm_sz = 256 * MB; L->act_perm_sz = 64 * MB; L->redzone = 65536;
+    L->ab_sz = 1024 * MB; L->sp_sz = 32 * MB;
+    L->sl_perm = 4 * MB; L->sl_st = 2 * MB; L->sl_ab = 18 * MB;
+    L->sl_total = L->sl_perm + 2 * L->sl_st + 2 * L->sl_ab;
+    L->stk_sz = GB; L->def_sz = GB / 4;
+    L->total = 8 * GB;
+    return;
   }
-  if (!program) {
-    fprintf(stderr, "usage: %s [--stats] [--loops] [--no-loops] [--threaded] [--no-jit] [--hot N] program.jul\n", argv[0]);
-    return 1;
+  size_t page = 65536, total = arena_bytes & ~(page - 1);
+  if (total < 8 * MB) total = 8 * MB;
+  L->redzone = page;
+  L->sh_perm_sz = (total / 32) & ~(page - 1); if (L->sh_perm_sz < 1 * MB) L->sh_perm_sz = 1 * MB;
+  L->act_perm_sz = L->sh_perm_sz / 4;
+  L->ab_sz = (total / 8) & ~(page - 1); if (L->ab_sz < 256 * KB) L->ab_sz = 256 * KB;
+  L->sp_sz = (total / 256) & ~(page - 1); if (L->sp_sz < page) L->sp_sz = page;
+  size_t used = L->sh_perm_sz + 2 * L->ab_sz + L->sp_sz;
+  size_t pool = total > used ? total - used : 0;
+  size_t per = (pool / MAX_ACTOR_SLOTS) & ~(size_t)4095;
+  /* same ratio as the default layout: perm : each state bank : each stack bank = 4 : 2 : 18 */
+  L->sl_perm = per * 4 / 44; if (L->sl_perm < KB) L->sl_perm = KB;
+  L->sl_st   = per * 2 / 44; if (L->sl_st < KB) L->sl_st = KB;
+  L->sl_ab   = per * 18 / 44; if (L->sl_ab < 4 * KB) L->sl_ab = 4 * KB;
+  L->sl_total = L->sl_perm + 2 * L->sl_st + 2 * L->sl_ab;
+  L->total = used + (size_t)MAX_ACTOR_SLOTS * L->sl_total;
+  L->stk_sz = total / 8; if (L->stk_sz < 4 * MB) L->stk_sz = 4 * MB;
+  L->def_sz = total / 32; if (L->def_sz < 1 * MB) L->def_sz = 1 * MB;
+#endif
+}
+
+static size_t g_boot_stk_sz, g_boot_def_sz;
+
+static int col_boot(const ColConfig *cfg) {
+  ColLayout L;
+  col_layout(cfg ? cfg->arena_bytes : 0, &L);
+  g_vm.use_jit = 1; g_vm.threaded = !CL_HAS_NATIVE_JIT;
+  g_vm.fuse_loops = 1; g_vm.hot_threshold = 300;
+  if (cfg) {
+    unsigned fl = cfg->flags;
+    if (fl & COL_CFG_NO_JIT)      g_vm.use_jit = 0;
+    if (fl & COL_CFG_NO_FUSE)     g_vm.fuse_loops = 0;
+    if (fl & COL_CFG_SHOW_LOOPS)  g_vm.show_loops = 1;
+    if (fl & COL_CFG_THREADED)    g_vm.threaded = 1;
+    if (fl & COL_CFG_NO_THREADED) g_vm.threaded = 0;
+    if (cfg->hot_threshold > 0)   g_vm.hot_threshold = cfg->hot_threshold;
   }
-  size_t n; char *text = slurp_file(program, &n);
-  if (!text) { perror(program); return 1; }
-  first_time_loaded(program);
+  g_vm.nregs = g_vm.threaded ? CL_TH_NREGS : CL_NREGS;
 
 #ifdef __wasm__
-  const size_t sh_perm_sz = (size_t)20 << 20, act_perm_sz = (size_t)2 << 20, redzone = 0;
-  const size_t ab_sz = (size_t)96 << 20, sp_sz = (size_t)4 << 20;
-  const size_t sl_perm = 0, sl_st = (size_t)384 << 10, sl_ab = (size_t)1536 << 10;
-  const size_t sl_total = sl_perm + 2 * sl_st + 2 * sl_ab;
-  const size_t stk_sz = (size_t)16 << 20, def_sz = (size_t)2 << 20;
-  g_arena = g_vm.arena = reserve_mem(sh_perm_sz + 2 * ab_sz + sp_sz + MAX_ACTOR_SLOTS * sl_total);
+  g_arena = g_vm.arena = reserve_mem(L.total);
 #else
-  const size_t GB = (size_t)1 << 30, MB = (size_t)1 << 20, redzone = 65536;
-  const size_t sh_perm_sz = 256 * MB, act_perm_sz = 64 * MB;
-  const size_t ab_sz = 1024 * MB, sp_sz = 32 * MB;
-  const size_t sl_perm = 4 * MB, sl_st = 2 * MB, sl_ab = 18 * MB;
-  const size_t sl_total = sl_perm + 2 * sl_st + 2 * sl_ab;
-  const size_t stk_sz = GB, def_sz = GB / 4;
-  char *ar = mmap(0, 8 * GB, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
-  if (ar == MAP_FAILED) { perror("mmap"); return 1; }
-  mprotect(ar + sh_perm_sz - redzone, redzone, PROT_NONE);
-  mprotect(ar + sh_perm_sz + ab_sz - redzone, redzone, PROT_NONE);
-  mprotect(ar + sh_perm_sz + 2 * ab_sz - redzone, redzone, PROT_NONE);
-  mprotect(ar + 8 * GB - redzone, redzone, PROT_NONE);
+  char *ar = mmap(0, L.total, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
+  if (ar == MAP_FAILED) {
+    snprintf(g_col.err, sizeof g_col.err, "%s: mmap: %s\n", "col", strerror(errno));
+    g_col.has_err = 1;
+    return -1;
+  }
+  mprotect(ar + L.sh_perm_sz - L.redzone, L.redzone, PROT_NONE);
+  mprotect(ar + L.sh_perm_sz + L.ab_sz - L.redzone, L.redzone, PROT_NONE);
+  mprotect(ar + L.sh_perm_sz + 2 * L.ab_sz - L.redzone, L.redzone, PROT_NONE);
+  mprotect(ar + L.total - L.redzone, L.redzone, PROT_NONE);
+  g_col.arena_map = ar; g_col.arena_map_len = L.total;
   g_arena = g_vm.arena = (V *)(uintptr_t)ar;
   stack_t alt = { .ss_sp = malloc(65536), .ss_size = 65536 };
   sigaltstack(&alt, 0);
@@ -3525,30 +5647,32 @@ int main(int argc, char **argv) {
   sigaction(SIGSEGV, &sa, 0); sigaction(SIGBUS, &sa, 0);
 #endif
   g_vm.perm = g_vm.perm_base = g_arena;
-  g_shared_perm_limit = g_arena + (sh_perm_sz - redzone) / 8;
+  g_shared_perm_limit = g_arena + (L.sh_perm_sz - L.redzone) / 8;
   g_actor_perm_hi = g_shared_perm_limit;
-  V *main_actor_perm_lo = g_arena + (sh_perm_sz - act_perm_sz) / 8;
+  V *main_actor_perm_lo = g_arena + (L.sh_perm_sz - L.act_perm_sz) / 8;
   g_vm.perm_limit = main_actor_perm_lo;
-  g_vm.stack_a = g_arena + sh_perm_sz / 8;
-  g_vm.stack_b = g_vm.top_b = g_vm.stack_a + ab_sz / 8;
-  g_vm.spare_a = g_vm.stack_b + ab_sz / 8;
-  V *pool_base = g_vm.spare_a + sp_sz / 8;
+  g_vm.stack_a = g_arena + L.sh_perm_sz / 8;
+  g_vm.stack_b = g_vm.top_b = g_vm.stack_a + L.ab_sz / 8;
+  g_vm.spare_a = g_vm.stack_b + L.ab_sz / 8;
+  V *pool_base = g_vm.spare_a + L.sp_sz / 8;
   for (int i = 0; i < MAX_ACTOR_SLOTS; i++) {
-    V *b = pool_base + (size_t)i * (sl_total / 8);
+    V *b = pool_base + (size_t)i * (L.sl_total / 8);
     g_actor_slots[i].perm_base     = b;
-    g_actor_slots[i].state_bank[0] = b + sl_perm / 8;
-    g_actor_slots[i].state_bank[1] = g_actor_slots[i].state_bank[0] + sl_st / 8;
-    g_actor_slots[i].stack_a       = g_actor_slots[i].state_bank[1] + sl_st / 8;
-    g_actor_slots[i].stack_b       = g_actor_slots[i].stack_a + sl_ab / 8;
-    g_actor_slots[i].end           = g_actor_slots[i].stack_b + sl_ab / 8;
+    g_actor_slots[i].state_bank[0] = b + L.sl_perm / 8;
+    g_actor_slots[i].state_bank[1] = g_actor_slots[i].state_bank[0] + L.sl_st / 8;
+    g_actor_slots[i].stack_a       = g_actor_slots[i].state_bank[1] + L.sl_st / 8;
+    g_actor_slots[i].stack_b       = g_actor_slots[i].stack_a + L.sl_ab / 8;
+    g_actor_slots[i].end           = g_actor_slots[i].stack_b + L.sl_ab / 8;
     g_free_slots[g_nfree_slots++]  = MAX_ACTOR_SLOTS - 1 - i;
   }
-  g_vm.stack = reserve_mem(stk_sz);
-  g_vm.defers = reserve_mem(def_sz);
+  g_boot_stk_sz = L.stk_sz; g_boot_def_sz = L.def_sz;
+  g_vm.stack = reserve_mem(L.stk_sz);
+  g_vm.defers = reserve_mem(L.def_sz);
+  g_col.stack_map = g_vm.stack; g_col.defers_map = g_vm.defers;
   cv_init(&g_slot_cv);
 
   struct { V *v; const char *s; } kws[] = {
-    { &s_do, "do" }, { &s_if, "if" }, { &s_let, "let" }, { &s_fn, "fn" },
+    { &s_do, "do" }, { &s_if, "if" }, { &s_let, "=" },
     { &s_dot, "." },
     { &s_quote, "quote" },
     { &s_and, "and" }, { &s_or, "or" }, { &s_amp, "&" }, { &s_defer, "defer" }, { &s_import, "import" },
@@ -3575,7 +5699,7 @@ int main(int argc, char **argv) {
     { &s_uhead, "%head" }, { &s_utail, "%tail" },
     { &s_uempty, "%empty?" }, { &s_ufalse, "%false?" },
     { &s_ustrlen, "%str-len" }, { &s_uveclen, "%vec-len" }, { &s_uvecnth, "%vec-nth" },
-    { &s_uvecnth_f64, "%vec-nth-f64" },
+    { &s_uvecnth_f64, "%vec-nth-f64" }, { &s_ustrnth, "%str-nth" },
     { &s_utype, "%type?" },
     { &s_do_raw, "%do" }, { &s_cons_chk, "cons-chk" }, { &s_cons_chk_b, "cons-chk-b" },
     { &s_neg, "%neg" }, { &s_apply_many, "%apply-many" },
@@ -3584,7 +5708,9 @@ int main(int argc, char **argv) {
     { &s_g_ptr, "ptr?" }, { &s_g_list, "list?" }, { &s_g_vec, "vec?" },
     { &s_nth, "nth" }, { &s_get, "get" }, { &s_the, "the" }, { &s_fail, "fail" },
     { &s_type, "type" }, { &s_not, "not" },
-    { &s_p_grow, "grow" }, { &s_p_sub, "-" }, { &s_actor_send, "%actor-send" }, { &s_c_fn, "c_fn" },
+    { &s_p_grow, "grow" }, { &s_p_sub, "-" }, { &s_actor_send, "%actor-send" }, { &s_c_fn, "%c_fn" },
+    { &s_host_call, "%host-call" },
+    { &s_cat, ".." },
   };
   for (size_t i = 0; i < sizeof kws / sizeof *kws; i++) *kws[i].v = sym(kws[i].s);
   for (int i = 0; i < NPRIMS; i++) S_SYM(sym(g_prims[i].name))->prim = i;
@@ -3627,6 +5753,390 @@ int main(int argc, char **argv) {
     bf->keys_list_perm = EMPTY;
   }
 
+  fd_table_init();
+  define_global(sym("%stdin"),  MAKE_FILE(0), 0, 0);
+  define_global(sym("%stdout"), MAKE_FILE(1), 0, 0);
+  define_global(sym("%stderr"), MAKE_FILE(2), 0, 0);
+  {
+    V sn[3] = { sym("name"), sym("size"), sym("is_dir") };
+    uint16_t sf[3] = { 0, 0, 0 };
+    g_stat_desc = make_ns_desc_runtime(sn, sf, 3);
+  }
+
+#ifndef __wasm__
+  g_has_jmpbuf = 1;
+#endif
+  load_source(g_prelude, sizeof g_prelude - 1, 1);
+  g_actor_perm = main_actor_perm_lo;
+  g_boot_vm = g_vm;
+  g_boot_vm.buf = 0; g_boot_vm.blen = g_boot_vm.bcap = 0;
+  g_boot_vm.loaded = 0; g_boot_vm.nloaded = 0;
+  g_boot_vm.fds = 0; g_boot_vm.nfds = 0; g_boot_vm.cap_fds = 0; g_boot_vm.io_err[0] = 0;
+  return 0;
+}
+
+static SOME_BUILDS void col_recover(void) {
+  g_vm.busy = 0;
+  g_vm.fp = 0;
+  if (g_vm.stack_a && g_vm.stack_b) {
+    g_vm.a = g_vm.stack_a;
+    g_vm.b = g_vm.top_b = g_vm.stack_b;
+    g_vm.out_b = g_vm.stack_b;
+  }
+  g_vm.line = 0;
+  g_vm.file = 0;
+  g_host_fp = 0; g_host_room = 0;
+}
+
+static void col_teardown(void) {
+  if (g_vm.stack_a && g_vm.stack_b) g_vm.busy = 0;
+  if (g_vm.ndefers && g_vm.spare_a) run_pending_defers_safe();
+  task_workers_stop();
+#if CL_HAS_THREADS
+  timer_stop();
+  fd_poller_stop();
+#endif
+  fd_close_all(g_vm.fds, g_vm.nfds);
+  g_vm.fds = 0; g_vm.nfds = g_vm.cap_fds = 0; g_vm.io_err[0] = 0;
+  free(g_vm.buf); g_vm.buf = 0;
+  for (size_t i = 0; i < g_vm.nloaded; i++) free(g_vm.loaded[i]);
+  free(g_vm.loaded); g_vm.loaded = 0;
+  g_vm.nloaded = 0;
+  if (g_actors) {
+    for (int i = 1; i <= g_nactors; i++) {
+      Actor *t = g_actors[i];
+      if (t && t->is_task) { slab_free(t->init_slab); slab_free(t->result_slab); if (t->task_fds) fd_close_all(t->task_fds, t->task_nfds); free(t->err); free(t); g_actors[i] = 0; }
+    }
+  }
+#if CL_HAS_THREADS
+  jit_free_thread();
+#endif
+#ifndef __wasm__
+  for (int i = 0; i < MAX_ACTOR_SLOTS; i++) {
+    if (g_actor_slots[i].fds) { fd_close_all(g_actor_slots[i].fds, g_actor_slots[i].nfds); g_actor_slots[i].fds = 0; g_actor_slots[i].nfds = g_actor_slots[i].cap_fds = 0; }
+    if (g_actor_slots[i].vm_stack)  munmap(g_actor_slots[i].vm_stack, ((size_t)512 << 10) + 65536);
+    if (g_actor_slots[i].vm_defers) munmap(g_actor_slots[i].vm_defers, ((size_t)64 << 10) + 65536);
+    g_actor_slots[i].vm_stack = g_actor_slots[i].vm_defers = 0;
+  }
+  if (g_col.stack_map)  munmap(g_col.stack_map, g_boot_stk_sz + 65536);
+  if (g_col.defers_map) munmap(g_col.defers_map, g_boot_def_sz + 65536);
+  if (g_col.arena_map)  munmap(g_col.arena_map, g_col.arena_map_len);
+#endif
+  g_col.stack_map = g_col.defers_map = 0;
+  g_col.arena_map = 0; g_col.arena_map_len = 0;
+  g_col.open = 0;
+  memset(&g_vm, 0, sizeof g_vm);
+  memset(&g_boot_vm, 0, sizeof g_boot_vm);
+  g_arena = g_shared_perm_limit = g_actor_perm = g_actor_perm_hi = 0;
+}
+
+/* Move a value off the dual stacks into the permanent arena (stays valid across calls). */
+static V root_perm(V v) {
+  if (g_cur_actor_slot >= 0) return v;
+  V *hp = heap_ptr(v);
+  if (!hp || hp < g_shared_perm_limit) return v;
+  V *hi = g_vm.top_b;
+  if (g_vm.a > hi) hi = g_vm.a;
+  if (g_vm.b > hi) hi = g_vm.b;
+  if (g_vm.out_b > hi) hi = g_vm.out_b;
+  if (hp >= hi) return v;
+  size_t ua = (g_vm.a >= g_vm.stack_b) ? (size_t)(g_vm.a - g_vm.stack_b)
+           : (g_vm.a >= g_vm.stack_a ? (size_t)(g_vm.a - g_vm.stack_a) : 0);
+  size_t ub = (g_vm.b >= g_vm.stack_b) ? (size_t)(g_vm.b - g_vm.stack_b)
+           : (g_vm.b >= g_vm.stack_a ? (size_t)(g_vm.b - g_vm.stack_a) : 0);
+  size_t ut = (g_vm.top_b >= g_vm.stack_b) ? (size_t)(g_vm.top_b - g_vm.stack_b) : 0;
+  size_t uo = (g_vm.out_b >= g_vm.stack_b) ? (size_t)(g_vm.out_b - g_vm.stack_b) : 0;
+  size_t cap = 2 * (ua + ub + ut + uo + 64);
+  V *lbuf = malloc(cap * sizeof(V));
+  if (!lbuf) FAIL("out of memory");
+  MoveCtx m = { g_shared_perm_limit, hi, g_vm.perm, lbuf, g_vm.perm_limit, 0 };
+  v = move_obj(&m, v);
+  while (m.log > lbuf) { V h = *--m.log; *P(*--m.log) = h; }
+  free(lbuf);
+  g_vm.perm = m.to;
+  return v;
+}
+
+static V col_do_call(V fn, int argc, const V *argv) {
+  if (argc < 0 || argc > 256) FAIL("col_call: too many arguments (max 256)");
+  V ca[256];
+  for (int i = 0; i < argc; i++) ca[i] = argv ? argv[i] : NIL;
+  V *sa = g_vm.a, *sb = g_vm.b, *stb = g_vm.top_b, *sob = g_vm.out_b, *sfp = g_vm.fp;
+  V rv;
+  if (g_host_fp) {
+    V *cfp = g_host_fp; int room = g_host_room;
+    g_vm.fp = cfp;
+    rv = interp_call(fn, ca, argc, cfp, room);
+  } else {
+    g_vm.a = g_vm.stack_a; g_vm.b = g_vm.top_b;
+    rv = (g_vm.use_jit && CL_HAS_JIT) ? jit_run_closure(fn, ca, argc) : interp_call(fn, ca, argc, 0, 0);
+    g_vm.top_b = g_vm.out_b;
+  }
+  V root = root_perm(rv);
+  g_vm.a = sa; g_vm.b = sb; g_vm.top_b = stb; g_vm.out_b = sob; g_vm.fp = sfp;
+  return root;
+}
+
+static V col_make_host_fn(V nm, ColHostFn cb, void *ud) {
+  mu_lock(&g_compile_mu);
+  uint16_t next_id = atomic_load_explicit(&g_nfns, memory_order_relaxed) + 1;
+  if (next_id >= MAX_FNS) { mu_unlock(&g_compile_mu); FAIL("too many functions"); }
+  Fn *fn = calloc(1, sizeof(Fn));
+  fn->id = next_id;
+  fn->name = nm; fn->file = "<host>"; fn->line = 0;
+  fn->arity = 0; fn->rest = 1; fn->exact = -1; fn->is_opaque = 1;
+  fn->host_cb = cb; fn->host_ud = ud;
+  int xs = fn_new_slot(fn, sym("xs"));
+  fn->self_slot = fn_new_slot(fn, nm);
+  int rs = fn_new_slot(fn, 0);
+  fn->body = plist4(s_let, SLOT(rs),
+                    plist3(s_host_call, INT(fn->id), SLOT(xs)),
+                    plist3(s_ret, INT(F_ANY), SLOT(rs)));
+  fn_add_cut(fn, fn->body, -1);
+  compute_fn_cuts(fn);
+  V *cl = perm_alloc(2);
+  cl[0] = HDR(FN, 0); cl[1] = (V)(uintptr_t)fn;
+  fn->closure_perm = (V)(uintptr_t)cl;
+  fn->keys_list_perm = EMPTY;
+  g_fns[next_id] = fn;
+  atomic_store_explicit(&g_nfns, next_id, memory_order_release);
+  mu_unlock(&g_compile_mu);
+  return fn->closure_perm;
+}
+
+#ifndef __wasm__
+#define COL_API_ENTER(col, on_err) do { \
+  if (g_cur_actor_slot >= 0) { \
+    snprintf(g_col.err, sizeof g_col.err, "col API cannot be called from an actor thread\n"); \
+    g_col.has_err = 1; return (on_err); \
+  } \
+  (col)->err[0] = 0; (col)->has_err = 0; \
+  if (g_api_depth++ == 0) { \
+    g_err_active = 1; \
+    if (sigsetjmp(g_overflowed, 1)) { \
+      g_api_depth = 0; g_err_active = 0; \
+      snprintf(g_col.err, sizeof g_col.err, "out of stack (endless recursion, or too much data)\n"); \
+      g_col.has_err = 1; col_recover(); return (on_err); \
+    } \
+    if (setjmp(g_err_jmp)) { \
+      g_api_depth = 0; g_err_active = 0; \
+      col_recover(); return (on_err); \
+    } \
+  } \
+} while (0)
+#define COL_API_LEAVE() do { if (--g_api_depth <= 0) { g_api_depth = 0; g_err_active = 0; } } while (0)
+#else
+#define COL_API_ENTER(col, on_err) do { \
+  if (g_cur_actor_slot >= 0) { \
+    snprintf(g_col.err, sizeof g_col.err, "col API cannot be called from an actor thread\n"); \
+    g_col.has_err = 1; return (on_err); \
+  } \
+  (col)->err[0] = 0; (col)->has_err = 0; \
+  g_api_depth++; \
+} while (0)
+#define COL_API_LEAVE() do { if (--g_api_depth <= 0) g_api_depth = 0; } while (0)
+#endif
+
+Col *col_open(const ColConfig *cfg) {
+  if (g_col.open) {
+    snprintf(g_col.err, sizeof g_col.err, "COL runtime is already open (one VM per process)\n");
+    g_col.has_err = 1;
+    return 0;
+  }
+  memset(&g_col, 0, sizeof g_col);
+  if (cfg) g_col.cfg = *cfg;
+  reset_global_runtime();
+#ifndef __wasm__
+  g_err_active = 1;
+  if (sigsetjmp(g_overflowed, 1)) {
+    g_err_active = 0;
+    snprintf(g_col.err, sizeof g_col.err, "out of stack while booting\n");
+    g_col.has_err = 1;
+    col_teardown();
+    return 0;
+  }
+  if (setjmp(g_err_jmp)) {
+    g_err_active = 0;
+    col_teardown();
+    return 0;
+  }
+#endif
+  int rc = col_boot(&g_col.cfg);
+#ifndef __wasm__
+  g_err_active = 0;
+#endif
+  if (rc != 0) { col_teardown(); return 0; }
+  g_col.open = 1;
+  return &g_col;
+}
+
+void col_close(Col *vm) {
+  if (!vm || !vm->open) return;
+#ifndef __wasm__
+  g_api_depth = 1; g_err_active = 1;
+  if (sigsetjmp(g_overflowed, 1)) { }
+  else if (setjmp(g_err_jmp)) { }
+  g_err_active = 0; g_api_depth = 0;
+#endif
+  col_teardown();
+}
+
+const char *col_error(Col *vm) {
+  return (vm && vm->err[0]) ? vm->err : "";
+}
+
+int col_eval(Col *vm, const char *src, size_t len, const char *name) {
+  if (g_host_fp) {
+    snprintf(g_col.err, sizeof g_col.err, "col_eval cannot be called re-entrantly from a host function\n");
+    g_col.has_err = 1;
+    return -1;
+  }
+  if (!vm || !vm->open || !src) return -1;
+  COL_API_ENTER(vm, -1);
+  if (len == 0) len = strlen(src);
+  const char *of = g_vm.file; int ol = g_vm.line;
+  g_vm.file = S_SYM(sym(name ? name : "<embed>"))->text;
+  g_vm.line = 0;
+  load_source(src, len, 0);
+  task_drain();
+  while (g_vm.ndefers) run_closure(g_vm.defers[--g_vm.ndefers], EMPTY, 0);
+  g_vm.file = of; g_vm.line = ol;
+  COL_API_LEAVE();
+  return 0;
+}
+
+int col_eval_file(Col *vm, const char *path) {
+  if (g_host_fp) {
+    snprintf(g_col.err, sizeof g_col.err, "col_eval_file cannot be called re-entrantly from a host function\n");
+    g_col.has_err = 1;
+    return -1;
+  }
+  if (!vm || !vm->open || !path) return -1;
+  COL_API_ENTER(vm, -1);
+  size_t n = 0; char *text = slurp_file(path, &n);
+  if (!text) {
+    snprintf(vm->err, sizeof vm->err, "can't open %s: %s\n", path, strerror(errno));
+    vm->has_err = 1;
+    COL_API_LEAVE();
+    return -1;
+  }
+  if (!first_time_loaded(path)) { free(text); COL_API_LEAVE(); return 0; }
+  const char *of = g_vm.file; int ol = g_vm.line;
+  g_vm.file = S_SYM(sym(path))->text;
+  g_vm.line = 0;
+  load_source(text, n, 0);
+  free(text);
+  task_drain();
+  while (g_vm.ndefers) run_closure(g_vm.defers[--g_vm.ndefers], EMPTY, 0);
+  g_vm.file = of; g_vm.line = ol;
+  COL_API_LEAVE();
+  return 0;
+}
+
+ColVal col_global(Col *vm, const char *name) {
+  if (!vm || !vm->open || !name) return COL_NIL;
+  COL_API_ENTER(vm, COL_NIL);
+  V s = sym(name);
+  Cell *c = S_SYM(s)->cell;
+  V r;
+  if (c && c->value) r = root_perm(c->value);
+  else if (S_SYM(s)->prim >= 0) r = root_perm(prim_wrapper(S_SYM(s)->prim));
+  else r = NIL;
+  COL_API_LEAVE();
+  return r;
+}
+
+int col_define(Col *vm, const char *name, ColVal val) {
+  if (g_host_fp) {
+    snprintf(g_col.err, sizeof g_col.err, "col_define cannot be called re-entrantly from a host function\n");
+    g_col.has_err = 1;
+    return -1;
+  }
+  if (!vm || !vm->open || !name) return -1;
+  COL_API_ENTER(vm, -1);
+  V v = root_perm(val);
+  define_global(sym(name), v, 0, 0);
+  COL_API_LEAVE();
+  return 0;
+}
+
+int col_register(Col *vm, const char *name, ColHostFn fn, void *ud) {
+  if (g_host_fp) {
+    snprintf(g_col.err, sizeof g_col.err, "col_register cannot be called re-entrantly from a host function\n");
+    g_col.has_err = 1;
+    return -1;
+  }
+  if (!vm || !vm->open || !name || !fn) return -1;
+  COL_API_ENTER(vm, -1);
+  V nm = sym(name);
+  V hf = col_make_host_fn(nm, fn, ud);
+  define_global(nm, hf, 0, 0);
+  COL_API_LEAVE();
+  return 0;
+}
+
+ColVal col_call(Col *vm, ColVal fn, int argc, const ColVal *argv) {
+  if (!vm || !vm->open) return COL_NIL;
+  COL_API_ENTER(vm, COL_NIL);
+  V r = col_do_call(fn, argc, argv);
+  COL_API_LEAVE();
+  return r;
+}
+
+ColVal col_int(int64_t n) { return INT(n); }
+ColVal col_bool(int b) { return b ? TRUE : FALSE; }
+ColVal col_float(double d) { return perm_flt(d); }
+ColVal col_str(const char *s) { return s ? perm_str(s, strlen(s)) : NIL; }
+int col_is_nil(ColVal v) { return v == NIL; }
+int col_is_int(ColVal v) { return IS_INT(v); }
+int64_t col_to_int(ColVal v, int *ok) {
+  if (IS_INT(v)) { if (ok) *ok = 1; return NUM(v); }
+  if (ok) *ok = 0;
+  return 0;
+}
+const char *col_to_str(ColVal v, size_t *len) {
+  if (IS(v, STR)) { if (len) *len = LEN(v); return TEXT(v); }
+  if (len) *len = 0;
+  return 0;
+}
+void col_print(ColVal v) {
+  g_vm.blen = 0;
+  show_val(v, 0);
+  buf_put("\n", 1);
+  const char *p = g_vm.buf ? g_vm.buf : "";
+  size_t off = 0, len = g_vm.blen;
+  while (off < len) {
+    ssize_t w = write(1, p + off, len - off);
+    if (w <= 0) break;
+    off += (size_t)w;
+  }
+  g_vm.blen = 0;
+}
+
+#ifndef COL_NO_MAIN
+int main(int argc, char **argv) {
+  int show_stats = 0;
+  const char *program = 0;
+  ColConfig cfg; memset(&cfg, 0, sizeof cfg);
+  for (int i = 1; i < argc; i++) {
+    if (!strcmp(argv[i], "--stats"))         show_stats = 1;
+    else if (!strcmp(argv[i], "--no-jit"))   cfg.flags |= COL_CFG_NO_JIT;
+    else if (!strcmp(argv[i], "--threaded")) cfg.flags |= COL_CFG_THREADED;
+    else if (!strcmp(argv[i], "--no-loops")) cfg.flags |= COL_CFG_NO_FUSE;
+    else if (!strcmp(argv[i], "--loops"))    cfg.flags |= COL_CFG_SHOW_LOOPS;
+    else if (!strcmp(argv[i], "--hot") && i + 1 < argc) {
+      cfg.hot_threshold = atoi(argv[++i]);
+      if (cfg.hot_threshold < 1) cfg.hot_threshold = 1;
+    } else program = argv[i];
+  }
+  if (!program) {
+    fprintf(stderr, "usage: %s [--stats] [--loops] [--no-loops] [--threaded] [--no-jit] [--hot N] program.col\n", argv[0]);
+    return 1;
+  }
+  size_t n; char *text = slurp_file(program, &n);
+  if (!text) { perror(program); return 1; }
+  first_time_loaded(program);
+
 #ifndef __wasm__
   if (sigsetjmp(g_overflowed, 1)) {
     fflush(stdout);
@@ -3635,19 +6145,15 @@ int main(int argc, char **argv) {
   }
   g_has_jmpbuf = 1;
 #endif
-
-  load_source(g_prelude, sizeof g_prelude - 1, 1);
-  g_actor_perm = main_actor_perm_lo;
-  g_boot_vm = g_vm;
-  g_boot_vm.nversions = 0; g_boot_vm.nfused = 0;
-  g_boot_vm.native_bytes = 0; g_boot_vm.rare_bytes = 0;
-  g_boot_vm.moved_words = 0; g_boot_vm.tidies = 0;
-  g_boot_vm.buf = 0; g_boot_vm.blen = g_boot_vm.bcap = 0;
-  g_boot_vm.loaded = 0; g_boot_vm.nloaded = 0;
-  g_boot_vm.files = 0; g_boot_vm.nfiles = 0;
+  if (col_boot(&cfg) != 0) {
+    fputs(g_col.err[0] ? g_col.err : "col: boot failed\n", stderr);
+    return 1;
+  }
+  g_col.open = 1;
 
   g_vm.file = program;
   load_source(text, n, 0);
+  task_drain();
   while (g_vm.ndefers) run_closure(g_vm.defers[--g_vm.ndefers], EMPTY, 0);
   fflush(stdout);
 
@@ -3656,16 +6162,17 @@ int main(int argc, char **argv) {
 #ifndef __wasm__
     struct rusage u; getrusage(RUSAGE_SELF, &u); rss_kb = u.ru_maxrss;
 #endif
-    uint64_t tot_mv = g_vm.moved_words + atomic_load(&g_agg_moved);
-    uint64_t tot_td = g_vm.tidies      + atomic_load(&g_agg_tidies);
-    unsigned tot_vr = g_vm.nversions   + (unsigned)atomic_load(&g_agg_vers);
-    unsigned tot_fs = g_vm.nfused      + (unsigned)atomic_load(&g_agg_fused);
+    uint64_t tot_mv = g_ts.moved_words + atomic_load(&g_agg_moved);
+    uint64_t tot_td = g_ts.tidies      + atomic_load(&g_agg_tidies);
+    unsigned tot_vr = g_ts.nversions   + (unsigned)atomic_load(&g_agg_vers);
+    unsigned tot_fs = g_ts.nfused      + (unsigned)atomic_load(&g_agg_fused);
     fprintf(stderr,
       "peak memory %ld KB, moved %llu KB, loops tidied %llu times, %u versions, %s %zu bytes (cold %zu bytes), %u loops fused\n",
       rss_kb, (unsigned long long)tot_mv / 128, (unsigned long long)tot_td,
       tot_vr, g_vm.threaded ? "threaded tape" : "native code",
-      g_vm.native_bytes, g_vm.rare_bytes, tot_fs);
+      g_ts.native_bytes, g_ts.rare_bytes, tot_fs);
   }
   free(text);
   return 0;
 }
+#endif /* COL_NO_MAIN */

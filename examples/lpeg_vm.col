@@ -1,0 +1,265 @@
+; lpeg_vm.col — LPEG-style Pattern Compiler & Metatraced VM in COL
+;
+; Showcases all 4 pillars of COL working together in one real program:
+;   1. Cedric's device (`activity peg`) for a clean zero-pollution grammar DSL
+;   2. Composite Pattern (`{ ... }` closures) for recursive PEG combinators
+;   3. Contiguous stack-tip `grow` for bytecode emission + real string templates & `..` stream build
+;   4. `promote(pc)` metatracing: compiles the LPEG bytecode interpreter + guest
+;      grammar straight into a fused x86-64 native state machine!
+
+; Opcodes for the LPEG Parsing Machine (Ierusalimschy 2009):
+OP_END = 0  ; match succeeded -> return current stream position
+OP_ANY = 1  ; [OP-ANY]               advance 1 byte or backtrack
+OP_CHAR = 2  ; [OP-CHAR b]            match exact byte `b` or backtrack
+OP_RANGE = 3  ; [OP-RANGE lo hi]       match byte in `lo..hi` or backtrack
+OP_TCHAR = 4  ; [OP-TCHAR b off]       if byte = `b` consume & pc+3, else jump pc+off
+OP_TRANGE = 5  ; [OP-TRANGE lo hi off]  if byte in `lo..hi` consume & pc+4, else jump pc+off
+OP_JUMP = 6  ; [OP-JUMP off]          unconditional relative jump pc+off
+OP_CHOICE = 7  ; [OP-CHOICE off]        push backtrack frame (pc+off, pos)
+OP_COMMIT = 8  ; [OP-COMMIT off]        pop backtrack frame & jump pc+off
+OP_PCOMMIT = 9  ; [OP-PCOMMIT off]       update top backtrack frame's pos & jump pc+off
+OP_FAIL = 10  ; [OP-FAIL]              force backtrack
+
+emit1 (code a) = { grow(code a) }
+emit2 (code a b) = { grow(grow(code a) b) }
+emit3 (code a b c) = { grow(grow(grow(code a) b) c) }
+emit4 (code a b c d) = { grow(grow(grow(grow(code a) b) c) d) }
+
+append_vec (dst src i n) = {
+  if i > n { dst } else { append_vec grow(dst src[i]) src i + 1 n }
+}
+cat_code (a b) = { append_vec a b 1 len(b) }
+
+; --- Cedric's device: lexical PEG combinator vocabulary ---
+activity peg {
+  any_ch () = {
+      kind = quote(any)
+      emit () = { [OP_ANY] }
+  }
+
+  ch (b) = {
+      kind = quote(char)
+      b = b
+      emit () = { [OP_CHAR b] }
+  }
+
+  rng (lo hi) = {
+      kind = quote(range)
+      lo = lo
+      hi = hi
+      emit () = { [OP_RANGE lo hi] }
+  }
+
+  seq (p1 p2) = {
+      kind = quote(seq)
+      p1 = p1
+      p2 = p2
+      emit () = { cat_code(p1.emit() p2.emit()) }
+  }
+
+  seq3 (p1 p2 p3) = { seq(p1 seq(p2 p3)) }
+  seq4 (p1 p2 p3 p4) = { seq(seq(p1 p2) seq(p3 p4)) }
+
+  ; Ordered choice `p1 / p2` (with head-byte `OP-TCHAR` / `OP-TRANGE` fast path!)
+  alt (p1 p2) = {
+      kind = quote(alt)
+      p1 = p1
+      p2 = p2
+      emit () = {
+        c2 = p2.emit()
+        choose {
+          p1.kind == quote(char) {
+            ; [OP-TCHAR b 5] [OP-JUMP len(c2)+2] <c2...>
+            cat_code([OP_TCHAR p1.b 5 OP_JUMP len(c2) + 2] c2)
+          }
+          p1.kind == quote(range) {
+            ; [OP-TRANGE lo hi 6] [OP-JUMP len(c2)+2] <c2...>
+            cat_code([OP_TRANGE p1.lo p1.hi 6 OP_JUMP len(c2) + 2] c2)
+          }
+          {
+            c1 = p1.emit()
+            ; [OP-CHOICE len(c1)+4] <c1...> [OP-COMMIT len(c2)+2] <c2...>
+            h = cat_code(emit2([] OP_CHOICE len(c1) + 4) c1)
+            cat_code(emit2(h OP_COMMIT len(c2) + 2) c2)
+          }
+        }
+      }
+  }
+
+  ; Kleene star `p*` (with dedicated tight loop for single-char & char-range!)
+  many (p) = {
+      kind = quote(many)
+      p = p
+      emit () = {
+        choose {
+          p.kind == quote(char) {
+            ; L1: [OP-TCHAR b 5] [OP-JUMP -3]
+            [OP_TCHAR p.b 5 OP_JUMP -3]
+          }
+          p.kind == quote(range) {
+            ; L1: [OP-TRANGE lo hi 6] [OP-JUMP -4]
+            [OP_TRANGE p.lo p.hi 6 OP_JUMP -4]
+          }
+          {
+            c = p.emit()
+            ; [OP-CHOICE len(c)+4] <c...> [OP-PCOMMIT -(len(c))]
+            h = cat_code(emit2([] OP_CHOICE len(c) + 4) c)
+            emit2(h OP_PCOMMIT 0 - len(c))
+          }
+        }
+      }
+  }
+
+  many1 (p) = { seq(p many(p)) }
+  opt (p) = {
+      kind = quote(opt)
+      p = p
+      emit () = {
+        c = p.emit()
+        h = cat_code(emit2([] OP_CHOICE len(c) + 4) c)
+        emit2(h OP_COMMIT 2)
+      }
+  }
+
+  compile (root) = { emit1(root.emit() OP_END) }
+}
+
+; --- Metatraced LPEG Virtual Machine ---
+; Backtrack stack `bt` is a cons list of `[alt_pc saved_pos]` pairs (`()` when empty).
+; Notice `promote(pc)` + `promote(code[p])`: during Tarjan loop fusion, every opcode and
+; jump offset of the compiled PEG grammar specializes into green compile-time constants!
+peg_backtrack (code input n bt) = {
+  if empty?(bt) {
+    -1
+  } else {
+    top = head(bt)
+    peg_step code input n top[1] top[2] tail(bt)
+  }
+}
+
+peg_step (code input n pc pos bt) = {
+  c = promote(code)
+  p = promote(pc)
+  op = c[p]
+  choose {
+    op == 0  pos
+    op == 1  if pos <= n { peg_step c input n p + 1 pos + 1 bt } else { peg_backtrack c input n bt }
+    op == 2  {
+      b = c[p + 1]
+      if (pos <= n) {
+        if input[pos] == b { peg_step c input n p + 2 pos + 1 bt } else { peg_backtrack c input n bt }
+      } else {
+        peg_backtrack c input n bt
+      }
+    }
+    op == 3  {
+      lo = c[p + 1]
+      hi = c[p + 2]
+      if pos <= n {
+        ch = input[pos]
+        if (and ch >= lo ch <= hi) { peg_step c input n p + 3 pos + 1 bt } else { peg_backtrack c input n bt }
+      } else {
+        peg_backtrack c input n bt
+      }
+    }
+    op == 4  {
+      b = c[p + 1]
+      off = c[p + 2]
+      if pos <= n {
+        if input[pos] == b { peg_step c input n p + 3 pos + 1 bt } else { peg_step c input n p + off pos bt }
+      } else {
+        peg_step c input n p + off pos bt
+      }
+    }
+    op == 5  {
+      lo = c[p + 1]
+      hi = c[p + 2]
+      off = c[p + 3]
+      if pos <= n {
+        ch = input[pos]
+        if (and ch >= lo ch <= hi) { peg_step c input n p + 4 pos + 1 bt } else { peg_step c input n p + off pos bt }
+      } else {
+        peg_step c input n p + off pos bt
+      }
+    }
+    op == 6  peg_step c input n p + c[p + 1] pos bt
+    op == 7  {
+      alt_pc = p + c[p + 1]
+      peg_step c input n p + 2 pos cons([alt_pc pos] bt)
+    }
+    op == 8  peg_step c input n p + c[p + 1] pos tail(bt)
+    op == 9  {
+      top = head(bt)
+      peg_step c input n p + c[p + 1] pos cons([top[1] pos] tail(bt))
+    }
+    peg_backtrack c input n bt
+  }
+}
+
+peg_match (code input pos) = {
+  peg_step code input len(input) 1 pos list()
+}
+
+; --- Build a Real Grammar Using `peg { ... }` ---
+; Grammar for structured telemetry records:
+;   ident  <- [a-z] [a-z0-9_-]*
+;   number <- ('-' / '+')? [0-9]+
+;   value  <- number / ident
+;   field  <- ident '=' value ';'
+;   record <- field+ '\n'
+; ASCII codes: 'a'=97..'z'=122, '0'=48..'9'=57, '_'=95, '-'=45, '+'=43, '='=61, ';'=59, '\n'=10
+record_bytecode = (peg {
+  alpha = rng(97 122)
+  digit = rng(48 57)
+  ident_ch = alt(alpha alt(digit alt(ch(95) ch(45))))
+  ident = seq(alpha many(ident_ch))
+  sign = opt(alt(ch(45) ch(43)))
+  number = seq(sign many1(digit))
+  val = alt(number ident)
+  field = seq4(ident ch(61) val ch(59))
+  record = seq(many1(field) ch(10))
+  compile(record)
+})
+
+; Build a deterministic 40,000-record byte stream (931,434 bytes) as a real COL string:
+; Valid record template (26 bytes): "sensor_a=-1234;mode=fast;\n" (corrupted every 7th record!)
+valid_rec = "sensor_a=-1234;mode=fast;\n"
+bad_rec = "sen==;\n"
+
+; Repeat `unit` k times via binary doubling: O(total bytes) copied, no quadratic `..` blowup!
+repeat_str (k unit acc) = {
+  if k <= 0 { acc } else {
+    next_unit = unit .. unit
+    next_acc = (if k % 2 == 1 { acc .. unit } { acc })
+    repeat_str div(k 2) next_unit next_acc
+  }
+}
+
+period = repeat_str(6 valid_rec "") .. bad_rec
+; 5714 * 7 = 39,998 records in full periods, plus 2 trailing valid records = 40,000 total.
+stream = repeat_str(5714 period "") .. valid_rec .. valid_rec
+
+; Scan the entire stream: count valid records and total matched bytes, skipping bad lines
+skip_to_nl (buf pos n) = {
+  if pos > n { pos } else {
+    if buf[pos] == 10 { pos + 1 } else { skip_to_nl buf pos + 1 n }
+  }
+}
+
+scan_records (code buf pos n ok_cnt bad_cnt matched_bytes) = {
+  if pos > n {
+    [ok_cnt bad_cnt matched_bytes]
+  } else {
+    next_pos = peg_match(code buf pos)
+    if next_pos > 0 {
+      scan_records code buf next_pos n ok_cnt + 1 bad_cnt matched_bytes + (- next_pos pos)
+    } else {
+      scan_records code buf skip_to_nl(buf pos n) n ok_cnt bad_cnt + 1 matched_bytes
+    }
+  }
+}
+
+stats = scan_records(record_bytecode stream 1 len(stream) 0 0 0)
+print "peg bytecode words:" len(record_bytecode)
+print "stream bytes:" len(stream)
+print "records [valid invalid matched-bytes]:" stats

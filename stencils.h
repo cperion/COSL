@@ -644,9 +644,23 @@ static __attribute__((unused)) CL_CC uint64_t th_str_len(TH_PARAMS) { x = INT((i
 #endif
 static const Stencil st_str_len = {CL_NAT_INIT("\x4d\x8b\x09\x49\xc1\xe9\x07\x49\x83\xc9\x01", 11, 0, 0) CL_TH_FN(&th_str_len), 83, 0, {0,0,0,0}};
 #ifndef __wasm__
+static __attribute__((unused)) CL_CC uint64_t th_str_at(TH_PARAMS) {   V *p = P(x);
+  int64_t i = NUM(y);
+  size_t n = LEN(x);
+  x = (i >= 1 && (uint64_t)i <= n)
+    ? INT((int64_t)(unsigned char)((const char *)(p + 1))[i - 1])
+    : NIL;
+  TH_NEXT(0);
+ }
+#endif
+#if CL_HAS_NATIVE_JIT
+static const Hole ho_st_str_at[] = {{20,'N',-4},{36,'N',-4}};
+#endif
+static const Stencil st_str_at = {CL_NAT_INIT("\x4c\x89\xc8\x4d\x89\xda\x49\xd1\xfa\x41\xb9\x02\x00\x00\x00\x4d\x85\xd2\x0f\x8e\x00\x00\x00\x00\x48\x8b\x18\x48\xc1\xeb\x08\x49\x39\xda\x0f\x87\x00\x00\x00\x00\x42\x0f\xb6\x44\x10\x07\x4c\x8d\x0c\x45\x01\x00\x00\x00", 54, 2, ho_st_str_at) CL_TH_FN(&th_str_at), 84, 0, {0,0,0,0}};
+#ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_vec_len(TH_PARAMS) { x = ((x >> 34) << 1) | 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_vec_len = {CL_NAT_INIT("\x49\xc1\xe9\x21\x49\x83\xc9\x01", 8, 0, 0) CL_TH_FN(&th_vec_len), 84, 0, {0,0,0,0}};
+static const Stencil st_vec_len = {CL_NAT_INIT("\x49\xc1\xe9\x21\x49\x83\xc9\x01", 8, 0, 0) CL_TH_FN(&th_vec_len), 85, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_vec_at(TH_PARAMS) {   V *p = S->arena + ((x >> 4) & 0x3fffffffULL);
   int64_t i = NUM(y);
@@ -669,7 +683,7 @@ static __attribute__((unused)) CL_CC uint64_t th_vec_at(TH_PARAMS) {   V *p = S-
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_vec_at[] = {{48,'N',-4},{80,'N',-4},{102,'N',-4},{125,'N',-4}};
 #endif
-static const Stencil st_vec_at = {CL_NAT_INIT("\x4d\x8b\x54\x24\x18\x49\xd1\xe9\x48\xbb\xf8\xff\xff\xff\x01\x00\x00\x00\x4c\x21\xcb\x49\x8d\x04\x1a\x4d\x89\xd9\x49\xd1\xf9\x41\x8b\x1c\x1a\xc1\xeb\x04\x83\xe3\x0f\x75\x09\x4e\x8b\x0c\xc8\xe9\x00\x00\x00\x00\x83\xfb\x01\x75\x1b\x49\xc7\x06\x0b\x00\x00\x00\x4a\x8b\x04\xc8\x49\x89\x46\x08\x4d\x89\xf1\x49\x83\xc6\x10\xe9\x00\x00\x00\x00\x83\xfb\x02\x75\x11\x4a\x8b\x04\xc8\x4c\x8d\x0c\x45\x01\x00\x00\x00\xe9\x00\x00\x00\x00\x83\xfb\x03\x75\x12\x4a\x63\x44\x88\x04\x4c\x8d\x0c\x45\x01\x00\x00\x00\xe9\x00\x00\x00\x00\x42\x0f\xb6\x44\x08\x07\x4c\x8d\x0c\x45\x01\x00\x00\x00", 143, 4, ho_st_vec_at) CL_TH_FN(&th_vec_at), 85, 0, {0,0,0,0}};
+static const Stencil st_vec_at = {CL_NAT_INIT("\x4d\x8b\x54\x24\x18\x49\xd1\xe9\x48\xbb\xf8\xff\xff\xff\x01\x00\x00\x00\x4c\x21\xcb\x49\x8d\x04\x1a\x4d\x89\xd9\x49\xd1\xf9\x41\x8b\x1c\x1a\xc1\xeb\x04\x83\xe3\x0f\x75\x09\x4e\x8b\x0c\xc8\xe9\x00\x00\x00\x00\x83\xfb\x01\x75\x1b\x49\xc7\x06\x0b\x00\x00\x00\x4a\x8b\x04\xc8\x49\x89\x46\x08\x4d\x89\xf1\x49\x83\xc6\x10\xe9\x00\x00\x00\x00\x83\xfb\x02\x75\x11\x4a\x8b\x04\xc8\x4c\x8d\x0c\x45\x01\x00\x00\x00\xe9\x00\x00\x00\x00\x83\xfb\x03\x75\x12\x4a\x63\x44\x88\x04\x4c\x8d\x0c\x45\x01\x00\x00\x00\xe9\x00\x00\x00\x00\x42\x0f\xb6\x44\x08\x07\x4c\x8d\x0c\x45\x01\x00\x00\x00", 143, 4, ho_st_vec_at) CL_TH_FN(&th_vec_at), 86, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_vec_at_f64(TH_PARAMS) {   int64_t i = NUM(y);
   if (UNLIKELY(i < 1 || (uint64_t)i > VEC_LEN(x))) TH_GOTO(ip[0]);
@@ -689,7 +703,7 @@ static __attribute__((unused)) CL_CC uint64_t th_vec_at_f64(TH_PARAMS) {   int64
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_vec_at_f64[] = {{74,'N',-4},{120,'N',-4},{126,'J',-4}};
 #endif
-static const Stencil st_vec_at_f64 = {CL_NAT_INIT("\x55\x4c\x89\xd8\x48\xd1\xf8\x48\x85\xc0\x7e\x70\x4d\x89\xca\x49\xc1\xea\x22\x4c\x39\xd0\x77\x64\x49\x8b\x5c\x24\x18\x4d\x89\xca\x49\xd1\xea\x48\xbd\xf8\xff\xff\xff\x01\x00\x00\x00\x4c\x21\xd5\x4c\x8d\x14\x2b\x8b\x1c\x2b\xc1\xeb\x04\x83\xe3\x0f\x83\xfb\x01\x75\x0c\xf2\x41\x0f\x10\x34\xc2\x5d\xe9\x00\x00\x00\x00\x85\xdb\x75\x2a\x49\x8b\x04\xc2\x48\x85\xc0\x0f\x94\xc3\xa8\x07\x41\x0f\x95\xc2\x41\x08\xda\x75\x15\x8b\x18\x83\xe3\x0e\x83\xfb\x0a\x75\x0b\xf2\x0f\x10\x70\x08\x5d\xe9\x00\x00\x00\x00\x5d\xe9\x00\x00\x00\x00", 130, 3, ho_st_vec_at_f64) CL_TH_FN(&th_vec_at_f64), 86, 1, {'J',0,0,0}};
+static const Stencil st_vec_at_f64 = {CL_NAT_INIT("\x55\x4c\x89\xd8\x48\xd1\xf8\x48\x85\xc0\x7e\x70\x4d\x89\xca\x49\xc1\xea\x22\x4c\x39\xd0\x77\x64\x49\x8b\x5c\x24\x18\x4d\x89\xca\x49\xd1\xea\x48\xbd\xf8\xff\xff\xff\x01\x00\x00\x00\x4c\x21\xd5\x4c\x8d\x14\x2b\x8b\x1c\x2b\xc1\xeb\x04\x83\xe3\x0f\x83\xfb\x01\x75\x0c\xf2\x41\x0f\x10\x34\xc2\x5d\xe9\x00\x00\x00\x00\x85\xdb\x75\x2a\x49\x8b\x04\xc2\x48\x85\xc0\x0f\x94\xc3\xa8\x07\x41\x0f\x95\xc2\x41\x08\xda\x75\x15\x8b\x18\x83\xe3\x0e\x83\xfb\x0a\x75\x0b\xf2\x0f\x10\x70\x08\x5d\xe9\x00\x00\x00\x00\x5d\xe9\x00\x00\x00\x00", 130, 3, ho_st_vec_at_f64) CL_TH_FN(&th_vec_at_f64), 87, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_grow_f64_a(TH_PARAMS) {   size_t n = VEC_LEN(x);
   V *p = S->arena + ((x >> 4) & 0x3fffffffULL);
@@ -712,7 +726,7 @@ static __attribute__((unused)) CL_CC uint64_t th_grow_f64_a(TH_PARAMS) {   size_
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_grow_f64_a[] = {{123,'F',-4},{158,'N',-4}};
 #endif
-static const Stencil st_grow_f64_a = {CL_NAT_INIT("\x55\x4c\x89\xcb\x48\xc1\xeb\x22\x74\x3a\x4d\x89\xca\x49\xd1\xea\x48\xb8\xf8\xff\xff\xff\x01\x00\x00\x00\x4c\x21\xd0\x49\x03\x44\x24\x18\x49\x89\xda\x49\xc1\xe2\x08\x49\x8d\x6a\x19\x48\x39\x28\x75\x12\x48\x8d\x1c\xd8\x48\x83\xc3\x08\x4c\x39\xf3\x74\x63\x4c\x39\xfb\x74\x73\x4d\x89\x2c\x24\x4d\x89\x74\x24\x08\x4d\x89\x7c\x24\x10\x4d\x89\x8c\x24\xa0\x00\x00\x00\xf2\x41\x0f\x11\xb4\x24\xa8\x00\x00\x00\x49\x89\xf1\xbe\x0a\x00\x00\x00\x49\x89\xfa\x4c\x89\xe7\x48\x89\xd3\x31\xd2\x4c\x89\xdd\xe8\x00\x00\x00\x00\x4d\x8b\x2c\x24\x4d\x8b\x74\x24\x08\x4d\x8b\x7c\x24\x10\x4c\x89\xd7\x4c\x89\xce\x48\x89\xda\x49\x89\xc1\x49\x89\xeb\x5d\xe9\x00\x00\x00\x00\x49\x81\xc2\x19\x01\x00\x00\x4c\x89\x10\xf2\x41\x0f\x11\x36\x49\x83\xc6\x08\xeb\x13\x49\x81\xc2\x19\x01\x00\x00\x4c\x89\x10\xf2\x41\x0f\x11\x37\x49\x83\xc7\x08\x48\xb8\x00\x00\x00\x00\x04\x00\x00\x00\x49\x01\xc1\x5d", 216, 2, ho_st_grow_f64_a) CL_TH_FN(&th_grow_f64_a), 87, 0, {0,0,0,0}};
+static const Stencil st_grow_f64_a = {CL_NAT_INIT("\x55\x4c\x89\xcb\x48\xc1\xeb\x22\x74\x3a\x4d\x89\xca\x49\xd1\xea\x48\xb8\xf8\xff\xff\xff\x01\x00\x00\x00\x4c\x21\xd0\x49\x03\x44\x24\x18\x49\x89\xda\x49\xc1\xe2\x08\x49\x8d\x6a\x19\x48\x39\x28\x75\x12\x48\x8d\x1c\xd8\x48\x83\xc3\x08\x4c\x39\xf3\x74\x63\x4c\x39\xfb\x74\x73\x4d\x89\x2c\x24\x4d\x89\x74\x24\x08\x4d\x89\x7c\x24\x10\x4d\x89\x8c\x24\xa0\x00\x00\x00\xf2\x41\x0f\x11\xb4\x24\xa8\x00\x00\x00\x49\x89\xf1\xbe\x0a\x00\x00\x00\x49\x89\xfa\x4c\x89\xe7\x48\x89\xd3\x31\xd2\x4c\x89\xdd\xe8\x00\x00\x00\x00\x4d\x8b\x2c\x24\x4d\x8b\x74\x24\x08\x4d\x8b\x7c\x24\x10\x4c\x89\xd7\x4c\x89\xce\x48\x89\xda\x49\x89\xc1\x49\x89\xeb\x5d\xe9\x00\x00\x00\x00\x49\x81\xc2\x19\x01\x00\x00\x4c\x89\x10\xf2\x41\x0f\x11\x36\x49\x83\xc6\x08\xeb\x13\x49\x81\xc2\x19\x01\x00\x00\x4c\x89\x10\xf2\x41\x0f\x11\x37\x49\x83\xc7\x08\x48\xb8\x00\x00\x00\x00\x04\x00\x00\x00\x49\x01\xc1\x5d", 216, 2, ho_st_grow_f64_a) CL_TH_FN(&th_grow_f64_a), 88, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_grow_f64_b(TH_PARAMS) {   size_t n = VEC_LEN(x);
   V *p = S->arena + ((x >> 4) & 0x3fffffffULL);
@@ -729,22 +743,22 @@ static __attribute__((unused)) CL_CC uint64_t th_grow_f64_b(TH_PARAMS) {   size_
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_grow_f64_b[] = {{99,'N',-4},{168,'F',-4}};
 #endif
-static const Stencil st_grow_f64_b = {CL_NAT_INIT("\x4c\x89\xc8\x48\xc1\xe8\x22\x4c\x89\xcb\x48\xd1\xeb\x49\xba\xf8\xff\xff\xff\x01\x00\x00\x00\x49\x21\xda\x4d\x03\x54\x24\x18\x49\x8d\x1c\xc2\x48\x83\xc3\x08\x4c\x39\xfb\x0f\x94\xc3\x48\x85\xc0\x74\x35\x84\xdb\x74\x37\x48\xc1\xe0\x08\x48\x8d\x58\x19\x49\x39\x1a\x75\x2a\x48\x05\x19\x01\x00\x00\x49\x89\x02\xf2\x41\x0f\x11\x37\x49\x83\xc7\x08\x48\xb8\x00\x00\x00\x00\x04\x00\x00\x00\x49\x01\xc1\xe9\x00\x00\x00\x00\x31\xdb\x84\xdb\x75\xc9\x50\x4d\x89\x2c\x24\x4d\x89\x74\x24\x08\x4d\x89\x7c\x24\x10\x4d\x89\x8c\x24\xa0\x00\x00\x00\xf2\x41\x0f\x11\xb4\x24\xa8\x00\x00\x00\x49\x89\xf1\xbe\x0a\x00\x00\x00\x49\x89\xd2\xba\x01\x00\x00\x00\x48\x89\xfb\x4c\x89\xe7\x4d\x89\xde\xe8\x00\x00\x00\x00\x48\x89\xdf\x4c\x89\xce\x4c\x89\xd2\x4d\x89\xf3\x49\x89\xc1\x4d\x8b\x2c\x24\x4d\x8b\x74\x24\x08\x4d\x8b\x7c\x24\x10\x48\x83\xc4\x08", 205, 2, ho_st_grow_f64_b) CL_TH_FN(&th_grow_f64_b), 88, 0, {0,0,0,0}};
+static const Stencil st_grow_f64_b = {CL_NAT_INIT("\x4c\x89\xc8\x48\xc1\xe8\x22\x4c\x89\xcb\x48\xd1\xeb\x49\xba\xf8\xff\xff\xff\x01\x00\x00\x00\x49\x21\xda\x4d\x03\x54\x24\x18\x49\x8d\x1c\xc2\x48\x83\xc3\x08\x4c\x39\xfb\x0f\x94\xc3\x48\x85\xc0\x74\x35\x84\xdb\x74\x37\x48\xc1\xe0\x08\x48\x8d\x58\x19\x49\x39\x1a\x75\x2a\x48\x05\x19\x01\x00\x00\x49\x89\x02\xf2\x41\x0f\x11\x37\x49\x83\xc7\x08\x48\xb8\x00\x00\x00\x00\x04\x00\x00\x00\x49\x01\xc1\xe9\x00\x00\x00\x00\x31\xdb\x84\xdb\x75\xc9\x50\x4d\x89\x2c\x24\x4d\x89\x74\x24\x08\x4d\x89\x7c\x24\x10\x4d\x89\x8c\x24\xa0\x00\x00\x00\xf2\x41\x0f\x11\xb4\x24\xa8\x00\x00\x00\x49\x89\xf1\xbe\x0a\x00\x00\x00\x49\x89\xd2\xba\x01\x00\x00\x00\x48\x89\xfb\x4c\x89\xe7\x4d\x89\xde\xe8\x00\x00\x00\x00\x48\x89\xdf\x4c\x89\xce\x4c\x89\xd2\x4d\x89\xf3\x49\x89\xc1\x4d\x8b\x2c\x24\x4d\x8b\x74\x24\x08\x4d\x8b\x7c\x24\x10\x48\x83\xc4\x08", 205, 2, ho_st_grow_f64_b) CL_TH_FN(&th_grow_f64_b), 89, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_upval(TH_PARAMS) { x = *(V *)((char *)P(x) + ((int64_t)ip[0])); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_upval[] = {{3,'X',0}};
 #endif
-static const Stencil st_upval = {CL_NAT_INIT("\x4d\x8b\x89\x00\x00\x00\x00", 7, 1, ho_st_upval) CL_TH_FN(&th_upval), 89, 1, {'X',0,0,0}};
+static const Stencil st_upval = {CL_NAT_INIT("\x4d\x8b\x89\x00\x00\x00\x00", 7, 1, ho_st_upval) CL_TH_FN(&th_upval), 90, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_pair_a(TH_PARAMS) { V *p = a; a += 3; p[0] = HDR(PAIR, 0); p[1] = x; p[2] = y; x = (V)(uintptr_t)p; TH_NEXT(0); }
 #endif
-static const Stencil st_pair_a = {CL_NAT_INIT("\x4c\x89\xf0\x49\x83\xc6\x18\x48\xc7\x00\x01\x00\x00\x00\x4c\x89\x48\x08\x4c\x89\x58\x10\x49\x89\xc1", 25, 0, 0) CL_TH_FN(&th_pair_a), 90, 0, {0,0,0,0}};
+static const Stencil st_pair_a = {CL_NAT_INIT("\x4c\x89\xf0\x49\x83\xc6\x18\x48\xc7\x00\x01\x00\x00\x00\x4c\x89\x48\x08\x4c\x89\x58\x10\x49\x89\xc1", 25, 0, 0) CL_TH_FN(&th_pair_a), 91, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_pair_b(TH_PARAMS) { V *p = b; b += 3; p[0] = HDR(PAIR, 0); p[1] = x; p[2] = y; x = (V)(uintptr_t)p; TH_NEXT(0); }
 #endif
-static const Stencil st_pair_b = {CL_NAT_INIT("\x4c\x89\xf8\x49\x83\xc7\x18\x48\xc7\x00\x01\x00\x00\x00\x4c\x89\x48\x08\x4c\x89\x58\x10\x49\x89\xc1", 25, 0, 0) CL_TH_FN(&th_pair_b), 91, 0, {0,0,0,0}};
+static const Stencil st_pair_b = {CL_NAT_INIT("\x4c\x89\xf8\x49\x83\xc7\x18\x48\xc7\x00\x01\x00\x00\x00\x4c\x89\x48\x08\x4c\x89\x58\x10\x49\x89\xc1", 25, 0, 0) CL_TH_FN(&th_pair_b), 92, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_grow_a(TH_PARAMS) {   size_t n = VEC_LEN(x);
   V *p = S->arena + ((x >> 4) & 0x3fffffffULL);
@@ -767,7 +781,7 @@ static __attribute__((unused)) CL_CC uint64_t th_grow_a(TH_PARAMS) {   size_t n 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_grow_a[] = {{140,'F',-4}};
 #endif
-static const Stencil st_grow_a = {CL_NAT_INIT("\x55\x48\x83\xec\x20\x4c\x89\xcd\x4c\x89\x44\x24\x10\x48\x89\x4c\x24\x18\x48\x89\x54\x24\x08\x49\xc1\xe9\x22\x74\x3d\x4d\x8b\x44\x24\x18\x49\x89\xea\x49\xd1\xea\x48\xb9\xf8\xff\xff\xff\x01\x00\x00\x00\x49\x21\xca\x4d\x01\xc2\x4c\x89\xcb\x48\xc1\xe3\x08\x48\x8d\x43\x09\x49\x39\x02\x75\x12\x4f\x8d\x0c\xca\x49\x83\xc1\x08\x4d\x39\xf1\x74\x69\x4d\x39\xf9\x74\x7a\x4d\x89\x2c\x24\x4d\x89\x74\x24\x08\x4d\x89\x7c\x24\x10\x49\x89\xac\x24\xa0\x00\x00\x00\x4d\x89\x9c\x24\xa8\x00\x00\x00\x49\x89\xf1\xbe\x08\x00\x00\x00\x49\x89\xfa\x4c\x89\xe7\x31\xd2\x4c\x89\xdd\xe8\x00\x00\x00\x00\x4d\x8b\x2c\x24\x4d\x8b\x74\x24\x08\x4d\x8b\x7c\x24\x10\x4c\x89\xd7\x4c\x89\xce\x48\x8b\x54\x24\x08\x48\x8b\x4c\x24\x18\x4c\x8b\x44\x24\x10\x49\x89\xc1\x49\x89\xeb\xe9\xe0\x00\x00\x00\x48\x81\xc3\x09\x01\x00\x00\x49\x89\x1a\x4d\x89\x1e\x49\x83\xc6\x08\xe9\xab\x00\x00\x00\x49\x8b\x55\xc8\x4d\x85\xdb\x0f\x94\xc0\x41\xf6\xc3\x07\x41\x0f\x95\xc1\x41\x08\xc1\x75\x16\x4c\x39\xda\x0f\x96\xc0\x4d\x39\xde\x0f\x97\xc1\x84\xc1\x0f\x85\x5b\xff\xff\xff\xeb\x6d\x44\x89\xd8\x83\xe0\x0f\x83\xf8\x0c\x75\x62\x49\x89\xd1\x4c\x89\xda\x48\xc1\xea\x22\x74\x56\x4c\x89\xd8\x48\xd1\xe8\x48\x21\xc8\x49\x01\xc0\x4d\x39\xf0\x73\x45\x41\x8b\x00\xc1\xe8\x04\x83\xe0\x0f\x31\xc9\x83\xf8\x04\x0f\x95\xc1\x83\xf8\x03\x8d\x0c\x49\xb8\x02\x00\x00\x00\x0f\x45\xc1\x89\xc1\x48\xd3\xe2\x48\x83\xc2\x07\x48\xb8\xf8\xff\xff\xff\x03\x00\x00\x00\x48\x21\xd0\x4c\x01\xc0\x48\x83\xc0\x08\x4c\x39\xc8\x0f\x87\xec\xfe\xff\xff\x48\x81\xc3\x09\x01\x00\x00\x49\x89\x1a\x4d\x89\x1f\x49\x83\xc7\x08\x48\xb8\x00\x00\x00\x00\x04\x00\x00\x00\x48\x01\xc5\x48\x8b\x54\x24\x08\x48\x8b\x4c\x24\x18\x4c\x8b\x44\x24\x10\x49\x89\xe9\x48\x83\xc4\x20\x5d", 419, 1, ho_st_grow_a) CL_TH_FN(&th_grow_a), 92, 0, {0,0,0,0}};
+static const Stencil st_grow_a = {CL_NAT_INIT("\x55\x48\x83\xec\x20\x4c\x89\xcd\x4c\x89\x44\x24\x10\x48\x89\x4c\x24\x18\x48\x89\x54\x24\x08\x49\xc1\xe9\x22\x74\x3d\x4d\x8b\x44\x24\x18\x49\x89\xea\x49\xd1\xea\x48\xb9\xf8\xff\xff\xff\x01\x00\x00\x00\x49\x21\xca\x4d\x01\xc2\x4c\x89\xcb\x48\xc1\xe3\x08\x48\x8d\x43\x09\x49\x39\x02\x75\x12\x4f\x8d\x0c\xca\x49\x83\xc1\x08\x4d\x39\xf1\x74\x69\x4d\x39\xf9\x74\x7a\x4d\x89\x2c\x24\x4d\x89\x74\x24\x08\x4d\x89\x7c\x24\x10\x49\x89\xac\x24\xa0\x00\x00\x00\x4d\x89\x9c\x24\xa8\x00\x00\x00\x49\x89\xf1\xbe\x08\x00\x00\x00\x49\x89\xfa\x4c\x89\xe7\x31\xd2\x4c\x89\xdd\xe8\x00\x00\x00\x00\x4d\x8b\x2c\x24\x4d\x8b\x74\x24\x08\x4d\x8b\x7c\x24\x10\x4c\x89\xd7\x4c\x89\xce\x48\x8b\x54\x24\x08\x48\x8b\x4c\x24\x18\x4c\x8b\x44\x24\x10\x49\x89\xc1\x49\x89\xeb\xe9\xe0\x00\x00\x00\x48\x81\xc3\x09\x01\x00\x00\x49\x89\x1a\x4d\x89\x1e\x49\x83\xc6\x08\xe9\xab\x00\x00\x00\x49\x8b\x55\xc8\x4d\x85\xdb\x0f\x94\xc0\x41\xf6\xc3\x07\x41\x0f\x95\xc1\x41\x08\xc1\x75\x16\x4c\x39\xda\x0f\x96\xc0\x4d\x39\xde\x0f\x97\xc1\x84\xc1\x0f\x85\x5b\xff\xff\xff\xeb\x6d\x44\x89\xd8\x83\xe0\x0f\x83\xf8\x0c\x75\x62\x49\x89\xd1\x4c\x89\xda\x48\xc1\xea\x22\x74\x56\x4c\x89\xd8\x48\xd1\xe8\x48\x21\xc8\x49\x01\xc0\x4d\x39\xf0\x73\x45\x41\x8b\x00\xc1\xe8\x04\x83\xe0\x0f\x31\xc9\x83\xf8\x04\x0f\x95\xc1\x83\xf8\x03\x8d\x0c\x49\xb8\x02\x00\x00\x00\x0f\x45\xc1\x89\xc1\x48\xd3\xe2\x48\x83\xc2\x07\x48\xb8\xf8\xff\xff\xff\x03\x00\x00\x00\x48\x21\xd0\x4c\x01\xc0\x48\x83\xc0\x08\x4c\x39\xc8\x0f\x87\xec\xfe\xff\xff\x48\x81\xc3\x09\x01\x00\x00\x49\x89\x1a\x4d\x89\x1f\x49\x83\xc7\x08\x48\xb8\x00\x00\x00\x00\x04\x00\x00\x00\x48\x01\xc5\x48\x8b\x54\x24\x08\x48\x8b\x4c\x24\x18\x4c\x8b\x44\x24\x10\x49\x89\xe9\x48\x83\xc4\x20\x5d", 419, 1, ho_st_grow_a) CL_TH_FN(&th_grow_a), 93, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_grow_b(TH_PARAMS) {   size_t n = VEC_LEN(x);
   V *p = S->arena + ((x >> 4) & 0x3fffffffULL);
@@ -786,7 +800,7 @@ static __attribute__((unused)) CL_CC uint64_t th_grow_b(TH_PARAMS) {   size_t n 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_grow_b[] = {{97,'N',-4},{164,'F',-4}};
 #endif
-static const Stencil st_grow_b = {CL_NAT_INIT("\x4c\x89\xc8\x48\xc1\xe8\x22\x4c\x89\xcb\x48\xd1\xeb\x49\xba\xf8\xff\xff\xff\x01\x00\x00\x00\x49\x21\xda\x4d\x03\x54\x24\x18\x49\x8d\x1c\xc2\x48\x83\xc3\x08\x4c\x39\xfb\x0f\x94\xc3\x48\x85\xc0\x74\x33\x84\xdb\x74\x35\x48\xc1\xe0\x08\x48\x8d\x58\x09\x49\x39\x1a\x75\x28\x48\x05\x09\x01\x00\x00\x49\x89\x02\x4d\x89\x1f\x49\x83\xc7\x08\x48\xb8\x00\x00\x00\x00\x04\x00\x00\x00\x49\x01\xc1\xe9\x00\x00\x00\x00\x31\xdb\x84\xdb\x75\xcb\x50\x4d\x89\x2c\x24\x4d\x89\x74\x24\x08\x4d\x89\x7c\x24\x10\x4d\x89\x8c\x24\xa0\x00\x00\x00\x4d\x89\x9c\x24\xa8\x00\x00\x00\x49\x89\xf1\xbe\x08\x00\x00\x00\x49\x89\xd2\xba\x01\x00\x00\x00\x48\x89\xfb\x4c\x89\xe7\x4d\x89\xde\xe8\x00\x00\x00\x00\x48\x89\xdf\x4c\x89\xce\x4c\x89\xd2\x4d\x89\xf3\x49\x89\xc1\x4d\x8b\x2c\x24\x4d\x8b\x74\x24\x08\x4d\x8b\x7c\x24\x10\x48\x83\xc4\x08", 201, 2, ho_st_grow_b) CL_TH_FN(&th_grow_b), 93, 0, {0,0,0,0}};
+static const Stencil st_grow_b = {CL_NAT_INIT("\x4c\x89\xc8\x48\xc1\xe8\x22\x4c\x89\xcb\x48\xd1\xeb\x49\xba\xf8\xff\xff\xff\x01\x00\x00\x00\x49\x21\xda\x4d\x03\x54\x24\x18\x49\x8d\x1c\xc2\x48\x83\xc3\x08\x4c\x39\xfb\x0f\x94\xc3\x48\x85\xc0\x74\x33\x84\xdb\x74\x35\x48\xc1\xe0\x08\x48\x8d\x58\x09\x49\x39\x1a\x75\x28\x48\x05\x09\x01\x00\x00\x49\x89\x02\x4d\x89\x1f\x49\x83\xc7\x08\x48\xb8\x00\x00\x00\x00\x04\x00\x00\x00\x49\x01\xc1\xe9\x00\x00\x00\x00\x31\xdb\x84\xdb\x75\xcb\x50\x4d\x89\x2c\x24\x4d\x89\x74\x24\x08\x4d\x89\x7c\x24\x10\x4d\x89\x8c\x24\xa0\x00\x00\x00\x4d\x89\x9c\x24\xa8\x00\x00\x00\x49\x89\xf1\xbe\x08\x00\x00\x00\x49\x89\xd2\xba\x01\x00\x00\x00\x48\x89\xfb\x4c\x89\xe7\x4d\x89\xde\xe8\x00\x00\x00\x00\x48\x89\xdf\x4c\x89\xce\x4c\x89\xd2\x4d\x89\xf3\x49\x89\xc1\x4d\x8b\x2c\x24\x4d\x8b\x74\x24\x08\x4d\x8b\x7c\x24\x10\x48\x83\xc4\x08", 201, 2, ho_st_grow_b) CL_TH_FN(&th_grow_b), 94, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_promote_ab(TH_PARAMS) {   if (in_scratch(x, S->arena, P(fp[BASE]), a)) {
     S->fp = fp; S->a = a; S->b = b; S->stage[0] = x;
@@ -799,70 +813,70 @@ static __attribute__((unused)) CL_CC uint64_t th_promote_ab(TH_PARAMS) {   if (i
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_promote_ab[] = {{71,'X',0},{99,'F',-4}};
 #endif
-static const Stencil st_promote_ab = {CL_NAT_INIT("\x55\x48\x83\xec\x10\x4d\x8b\x55\xc8\x4d\x85\xc9\x0f\x94\xc0\x41\xf6\xc1\x07\x0f\x95\xc3\x08\xc3\x75\x6f\x4d\x39\xca\x0f\x96\xc0\x4d\x39\xce\x0f\x97\xc3\x84\xc3\x0f\x84\x06\x01\x00\x00\x4d\x89\x2c\x24\x4d\x89\x74\x24\x08\x4d\x89\x7c\x24\x10\x4d\x89\x8c\x24\xa0\x00\x00\x00\x48\xc7\xc0\x00\x00\x00\x00\x49\x89\xf1\xbe\x0c\x00\x00\x00\x49\x89\xfa\x4c\x89\xe7\x48\x89\xd3\x48\x89\xc2\x4d\x89\xde\xe8\x00\x00\x00\x00\x4c\x89\xd7\x4c\x89\xce\x48\x89\xda\x4d\x89\xf3\x49\x89\xc1\x4d\x8b\x2c\x24\x4d\x8b\x74\x24\x08\x4d\x8b\x7c\x24\x10\xe9\xab\x00\x00\x00\x44\x89\xc8\x83\xe0\x0f\x83\xf8\x0c\x0f\x85\x9c\x00\x00\x00\x4c\x89\xcb\x48\xc1\xeb\x22\x0f\x84\x8f\x00\x00\x00\x4c\x89\xc8\x48\xd1\xe8\x48\xbd\xf8\xff\xff\xff\x01\x00\x00\x00\x48\x21\xc5\x49\x03\x6c\x24\x18\x4c\x39\xf5\x73\x72\x4c\x89\x44\x24\x08\x44\x8b\x45\x00\x41\xc1\xe8\x04\x41\x83\xe0\x0f\x48\xc7\x04\x24\x00\x00\x00\x00\x41\x83\xf8\x04\x48\x8b\x04\x24\x0f\x95\xc0\x48\x89\x04\x24\x41\x83\xf8\x03\x4c\x8b\x44\x24\x08\x48\x8b\x04\x24\x8d\x04\x40\x89\x04\x24\xb8\x02\x00\x00\x00\x0f\x45\x04\x24\x48\x89\x0c\x24\x89\xc1\x48\xd3\xe3\x48\x8b\x0c\x24\x48\x83\xc3\x07\x48\xb8\xf8\xff\xff\xff\x03\x00\x00\x00\x48\x21\xd8\x48\x01\xe8\x48\x83\xc0\x08\x4c\x39\xd0\x0f\x87\xfa\xfe\xff\xff\x48\x83\xc4\x10\x5d", 313, 2, ho_st_promote_ab) CL_TH_FN(&th_promote_ab), 94, 1, {'X',0,0,0}};
+static const Stencil st_promote_ab = {CL_NAT_INIT("\x55\x48\x83\xec\x10\x4d\x8b\x55\xc8\x4d\x85\xc9\x0f\x94\xc0\x41\xf6\xc1\x07\x0f\x95\xc3\x08\xc3\x75\x6f\x4d\x39\xca\x0f\x96\xc0\x4d\x39\xce\x0f\x97\xc3\x84\xc3\x0f\x84\x06\x01\x00\x00\x4d\x89\x2c\x24\x4d\x89\x74\x24\x08\x4d\x89\x7c\x24\x10\x4d\x89\x8c\x24\xa0\x00\x00\x00\x48\xc7\xc0\x00\x00\x00\x00\x49\x89\xf1\xbe\x0c\x00\x00\x00\x49\x89\xfa\x4c\x89\xe7\x48\x89\xd3\x48\x89\xc2\x4d\x89\xde\xe8\x00\x00\x00\x00\x4c\x89\xd7\x4c\x89\xce\x48\x89\xda\x4d\x89\xf3\x49\x89\xc1\x4d\x8b\x2c\x24\x4d\x8b\x74\x24\x08\x4d\x8b\x7c\x24\x10\xe9\xab\x00\x00\x00\x44\x89\xc8\x83\xe0\x0f\x83\xf8\x0c\x0f\x85\x9c\x00\x00\x00\x4c\x89\xcb\x48\xc1\xeb\x22\x0f\x84\x8f\x00\x00\x00\x4c\x89\xc8\x48\xd1\xe8\x48\xbd\xf8\xff\xff\xff\x01\x00\x00\x00\x48\x21\xc5\x49\x03\x6c\x24\x18\x4c\x39\xf5\x73\x72\x4c\x89\x44\x24\x08\x44\x8b\x45\x00\x41\xc1\xe8\x04\x41\x83\xe0\x0f\x48\xc7\x04\x24\x00\x00\x00\x00\x41\x83\xf8\x04\x48\x8b\x04\x24\x0f\x95\xc0\x48\x89\x04\x24\x41\x83\xf8\x03\x4c\x8b\x44\x24\x08\x48\x8b\x04\x24\x8d\x04\x40\x89\x04\x24\xb8\x02\x00\x00\x00\x0f\x45\x04\x24\x48\x89\x0c\x24\x89\xc1\x48\xd3\xe3\x48\x8b\x0c\x24\x48\x83\xc3\x07\x48\xb8\xf8\xff\xff\xff\x03\x00\x00\x00\x48\x21\xd8\x48\x01\xe8\x48\x83\xc0\x08\x4c\x39\xd0\x0f\x87\xfa\xfe\xff\xff\x48\x83\xc4\x10\x5d", 313, 2, ho_st_promote_ab) CL_TH_FN(&th_promote_ab), 95, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_not_truthy(TH_PARAMS) { if (UNLIKELY(!TRUTHY(x))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_not_truthy[] = {{13,'J',-4}};
 #endif
-static const Stencil st_br_not_truthy = {CL_NAT_INIT("\x4c\x89\xc8\x48\x83\xe0\xf7\x48\x83\xf8\x02\x0f\x84\x00\x00\x00\x00", 17, 1, ho_st_br_not_truthy) CL_TH_FN(&th_br_not_truthy), 95, 1, {'J',0,0,0}};
+static const Stencil st_br_not_truthy = {CL_NAT_INIT("\x4c\x89\xc8\x48\x83\xe0\xf7\x48\x83\xf8\x02\x0f\x84\x00\x00\x00\x00", 17, 1, ho_st_br_not_truthy) CL_TH_FN(&th_br_not_truthy), 96, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_not_false(TH_PARAMS) { if (x != FALSE) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_not_false[] = {{13,'N',-4},{18,'J',-4}};
 #endif
-static const Stencil st_br_not_false = {CL_NAT_INIT("\x49\x83\xf9\x0a\x75\x0b\x41\xb9\x0a\x00\x00\x00\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 22, 2, ho_st_br_not_false) CL_TH_FN(&th_br_not_false), 96, 1, {'J',0,0,0}};
+static const Stencil st_br_not_false = {CL_NAT_INIT("\x49\x83\xf9\x0a\x75\x0b\x41\xb9\x0a\x00\x00\x00\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 22, 2, ho_st_br_not_false) CL_TH_FN(&th_br_not_false), 97, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_not_empty(TH_PARAMS) { if (x != EMPTY) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_not_empty[] = {{13,'N',-4},{18,'J',-4}};
 #endif
-static const Stencil st_br_not_empty = {CL_NAT_INIT("\x49\x83\xf9\x1a\x75\x0b\x41\xb9\x1a\x00\x00\x00\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 22, 2, ho_st_br_not_empty) CL_TH_FN(&th_br_not_empty), 97, 1, {'J',0,0,0}};
+static const Stencil st_br_not_empty = {CL_NAT_INIT("\x49\x83\xf9\x1a\x75\x0b\x41\xb9\x1a\x00\x00\x00\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 22, 2, ho_st_br_not_empty) CL_TH_FN(&th_br_not_empty), 98, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_not_int(TH_PARAMS) { if (UNLIKELY(!IS_INT(x))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_not_int[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_not_int = {CL_NAT_INIT("\x41\xf6\xc1\x01\x0f\x84\x00\x00\x00\x00", 10, 1, ho_st_br_not_int) CL_TH_FN(&th_br_not_int), 98, 1, {'J',0,0,0}};
+static const Stencil st_br_not_int = {CL_NAT_INIT("\x41\xf6\xc1\x01\x0f\x84\x00\x00\x00\x00", 10, 1, ho_st_br_not_int) CL_TH_FN(&th_br_not_int), 99, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_not_flt(TH_PARAMS) { if (UNLIKELY(!IS(x, FLT))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_not_flt[] = {{5,'J',-4},{17,'J',-4},{32,'N',-4},{37,'J',-4}};
 #endif
-static const Stencil st_br_not_flt = {CL_NAT_INIT("\x4d\x85\xc9\x0f\x84\x00\x00\x00\x00\x44\x89\xc8\x83\xe0\x07\x0f\x85\x00\x00\x00\x00\x41\x8b\x01\x83\xe0\x0e\x83\xf8\x0a\x0f\x84\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 41, 4, ho_st_br_not_flt) CL_TH_FN(&th_br_not_flt), 99, 1, {'J',0,0,0}};
+static const Stencil st_br_not_flt = {CL_NAT_INIT("\x4d\x85\xc9\x0f\x84\x00\x00\x00\x00\x44\x89\xc8\x83\xe0\x07\x0f\x85\x00\x00\x00\x00\x41\x8b\x01\x83\xe0\x0e\x83\xf8\x0a\x0f\x84\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 41, 4, ho_st_br_not_flt) CL_TH_FN(&th_br_not_flt), 100, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_not_pair(TH_PARAMS) { if (UNLIKELY(!IS(x, PAIR))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_not_pair[] = {{5,'J',-4},{17,'J',-4},{27,'N',-4},{32,'J',-4}};
 #endif
-static const Stencil st_br_not_pair = {CL_NAT_INIT("\x4d\x85\xc9\x0f\x84\x00\x00\x00\x00\x44\x89\xc8\x83\xe0\x07\x0f\x85\x00\x00\x00\x00\x41\xf6\x01\x0e\x0f\x84\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 36, 4, ho_st_br_not_pair) CL_TH_FN(&th_br_not_pair), 100, 1, {'J',0,0,0}};
+static const Stencil st_br_not_pair = {CL_NAT_INIT("\x4d\x85\xc9\x0f\x84\x00\x00\x00\x00\x44\x89\xc8\x83\xe0\x07\x0f\x85\x00\x00\x00\x00\x41\xf6\x01\x0e\x0f\x84\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 36, 4, ho_st_br_not_pair) CL_TH_FN(&th_br_not_pair), 101, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_not_list(TH_PARAMS) { if (UNLIKELY(!is_list(x))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_not_list[] = {{5,'J',-4},{15,'N',-4},{25,'J',-4},{35,'N',-4},{40,'J',-4}};
 #endif
-static const Stencil st_br_not_list = {CL_NAT_INIT("\x4d\x85\xc9\x0f\x84\x00\x00\x00\x00\x49\x83\xf9\x1a\x0f\x84\x00\x00\x00\x00\x41\xf6\xc1\x07\x0f\x85\x00\x00\x00\x00\x41\xf6\x01\x0e\x0f\x84\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 44, 5, ho_st_br_not_list) CL_TH_FN(&th_br_not_list), 101, 1, {'J',0,0,0}};
+static const Stencil st_br_not_list = {CL_NAT_INIT("\x4d\x85\xc9\x0f\x84\x00\x00\x00\x00\x49\x83\xf9\x1a\x0f\x84\x00\x00\x00\x00\x41\xf6\xc1\x07\x0f\x85\x00\x00\x00\x00\x41\xf6\x01\x0e\x0f\x84\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 44, 5, ho_st_br_not_list) CL_TH_FN(&th_br_not_list), 102, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_not_str(TH_PARAMS) { if (UNLIKELY(!IS(x, STR))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_not_str[] = {{5,'J',-4},{17,'J',-4},{32,'N',-4},{37,'J',-4}};
 #endif
-static const Stencil st_br_not_str = {CL_NAT_INIT("\x4d\x85\xc9\x0f\x84\x00\x00\x00\x00\x44\x89\xc8\x83\xe0\x07\x0f\x85\x00\x00\x00\x00\x41\x8b\x01\x83\xe0\x0e\x83\xf8\x02\x0f\x84\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 41, 4, ho_st_br_not_str) CL_TH_FN(&th_br_not_str), 102, 1, {'J',0,0,0}};
+static const Stencil st_br_not_str = {CL_NAT_INIT("\x4d\x85\xc9\x0f\x84\x00\x00\x00\x00\x44\x89\xc8\x83\xe0\x07\x0f\x85\x00\x00\x00\x00\x41\x8b\x01\x83\xe0\x0e\x83\xf8\x02\x0f\x84\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 41, 4, ho_st_br_not_str) CL_TH_FN(&th_br_not_str), 103, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_not_cstr(TH_PARAMS) { if (UNLIKELY(x != NIL && !IS(x, STR))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_not_cstr[] = {{5,'J',-4},{15,'N',-4},{25,'J',-4},{40,'N',-4},{45,'J',-4}};
 #endif
-static const Stencil st_br_not_cstr = {CL_NAT_INIT("\x4d\x85\xc9\x0f\x84\x00\x00\x00\x00\x49\x83\xf9\x02\x0f\x84\x00\x00\x00\x00\x41\xf6\xc1\x07\x0f\x85\x00\x00\x00\x00\x41\x8b\x01\x83\xe0\x0e\x83\xf8\x02\x0f\x84\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 49, 5, ho_st_br_not_cstr) CL_TH_FN(&th_br_not_cstr), 103, 1, {'J',0,0,0}};
+static const Stencil st_br_not_cstr = {CL_NAT_INIT("\x4d\x85\xc9\x0f\x84\x00\x00\x00\x00\x49\x83\xf9\x02\x0f\x84\x00\x00\x00\x00\x41\xf6\xc1\x07\x0f\x85\x00\x00\x00\x00\x41\x8b\x01\x83\xe0\x0e\x83\xf8\x02\x0f\x84\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 49, 5, ho_st_br_not_cstr) CL_TH_FN(&th_br_not_cstr), 104, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_not_ptr(TH_PARAMS) {   if (x == NIL || IS(x, PTR)) TH_NEXT(1);
   if (IS_VEC(x)) {
@@ -876,21 +890,21 @@ static __attribute__((unused)) CL_CC uint64_t th_br_not_ptr(TH_PARAMS) {   if (x
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_not_ptr[] = {{5,'J',-4},{15,'N',-4},{36,'N',-4},{51,'J',-4},{99,'N',-4},{104,'J',-4}};
 #endif
-static const Stencil st_br_not_ptr = {CL_NAT_INIT("\x4d\x85\xc9\x0f\x84\x00\x00\x00\x00\x49\x83\xf9\x02\x0f\x84\x00\x00\x00\x00\x41\xf6\xc1\x07\x75\x0f\x41\x8b\x01\x83\xe0\x0e\x83\xf8\x0c\x0f\x84\x00\x00\x00\x00\x44\x89\xc8\x83\xe0\x0f\x83\xf8\x0c\x0f\x85\x00\x00\x00\x00\x4c\x89\xc8\x48\xc1\xe8\x22\x4c\x89\xc8\x74\x1c\x49\x8b\x44\x24\x18\x4d\x89\xca\x49\xd1\xea\x48\xbb\xf8\xff\xff\xff\x01\x00\x00\x00\x4c\x21\xd3\x48\x8b\x04\x18\xa8\xf0\x0f\x85\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 108, 6, ho_st_br_not_ptr) CL_TH_FN(&th_br_not_ptr), 104, 1, {'J',0,0,0}};
+static const Stencil st_br_not_ptr = {CL_NAT_INIT("\x4d\x85\xc9\x0f\x84\x00\x00\x00\x00\x49\x83\xf9\x02\x0f\x84\x00\x00\x00\x00\x41\xf6\xc1\x07\x75\x0f\x41\x8b\x01\x83\xe0\x0e\x83\xf8\x0c\x0f\x84\x00\x00\x00\x00\x44\x89\xc8\x83\xe0\x0f\x83\xf8\x0c\x0f\x85\x00\x00\x00\x00\x4c\x89\xc8\x48\xc1\xe8\x22\x4c\x89\xc8\x74\x1c\x49\x8b\x44\x24\x18\x4d\x89\xca\x49\xd1\xea\x48\xbb\xf8\xff\xff\xff\x01\x00\x00\x00\x4c\x21\xd3\x48\x8b\x04\x18\xa8\xf0\x0f\x85\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 108, 6, ho_st_br_not_ptr) CL_TH_FN(&th_br_not_ptr), 105, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_not_vec(TH_PARAMS) { if (UNLIKELY(!IS_VEC(x))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_not_vec[] = {{11,'J',-4}};
 #endif
-static const Stencil st_br_not_vec = {CL_NAT_INIT("\x44\x89\xc8\x83\xe0\x0f\x83\xf8\x0c\x0f\x85\x00\x00\x00\x00", 15, 1, ho_st_br_not_vec) CL_TH_FN(&th_br_not_vec), 105, 1, {'J',0,0,0}};
+static const Stencil st_br_not_vec = {CL_NAT_INIT("\x44\x89\xc8\x83\xe0\x0f\x83\xf8\x0c\x0f\x85\x00\x00\x00\x00", 15, 1, ho_st_br_not_vec) CL_TH_FN(&th_br_not_vec), 106, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_not_fn(TH_PARAMS) { if (UNLIKELY(!IS(x, FN))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_not_fn[] = {{5,'J',-4},{17,'J',-4},{32,'N',-4},{37,'J',-4}};
 #endif
-static const Stencil st_br_not_fn = {CL_NAT_INIT("\x4d\x85\xc9\x0f\x84\x00\x00\x00\x00\x44\x89\xc8\x83\xe0\x07\x0f\x85\x00\x00\x00\x00\x41\x8b\x01\x83\xe0\x0e\x83\xf8\x04\x0f\x84\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 41, 4, ho_st_br_not_fn) CL_TH_FN(&th_br_not_fn), 106, 1, {'J',0,0,0}};
+static const Stencil st_br_not_fn = {CL_NAT_INIT("\x4d\x85\xc9\x0f\x84\x00\x00\x00\x00\x44\x89\xc8\x83\xe0\x07\x0f\x85\x00\x00\x00\x00\x41\x8b\x01\x83\xe0\x0e\x83\xf8\x04\x0f\x84\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 41, 4, ho_st_br_not_fn) CL_TH_FN(&th_br_not_fn), 107, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_not_vec_bounds(TH_PARAMS) {   int64_t i = NUM(y);
   if (UNLIKELY(i < 1 || (uint64_t)i > VEC_LEN(x))) TH_GOTO(ip[0]);
@@ -900,266 +914,266 @@ static __attribute__((unused)) CL_CC uint64_t th_br_not_vec_bounds(TH_PARAMS) { 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_not_vec_bounds[] = {{11,'J',-4},{27,'N',-4},{32,'J',-4}};
 #endif
-static const Stencil st_br_not_vec_bounds = {CL_NAT_INIT("\x4c\x89\xd8\x48\xd1\xf8\x48\x85\xc0\x0f\x8e\x00\x00\x00\x00\x4d\x89\xca\x49\xc1\xea\x22\x4c\x39\xd0\x0f\x86\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 36, 3, ho_st_br_not_vec_bounds) CL_TH_FN(&th_br_not_vec_bounds), 107, 1, {'J',0,0,0}};
+static const Stencil st_br_not_vec_bounds = {CL_NAT_INIT("\x4c\x89\xd8\x48\xd1\xf8\x48\x85\xc0\x0f\x8e\x00\x00\x00\x00\x4d\x89\xca\x49\xc1\xea\x22\x4c\x39\xd0\x0f\x86\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 36, 3, ho_st_br_not_vec_bounds) CL_TH_FN(&th_br_not_vec_bounds), 108, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nilt(TH_PARAMS) { if (!((int64_t)x <  (int64_t)y)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nilt[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nilt = {CL_NAT_INIT("\x4d\x39\xd9\x0f\x8d\x00\x00\x00\x00", 9, 1, ho_st_br_nilt) CL_TH_FN(&th_br_nilt), 108, 1, {'J',0,0,0}};
+static const Stencil st_br_nilt = {CL_NAT_INIT("\x4d\x39\xd9\x0f\x8d\x00\x00\x00\x00", 9, 1, ho_st_br_nilt) CL_TH_FN(&th_br_nilt), 109, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nile(TH_PARAMS) { if (!((int64_t)x <= (int64_t)y)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nile[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nile = {CL_NAT_INIT("\x4d\x39\xd9\x0f\x8f\x00\x00\x00\x00", 9, 1, ho_st_br_nile) CL_TH_FN(&th_br_nile), 109, 1, {'J',0,0,0}};
+static const Stencil st_br_nile = {CL_NAT_INIT("\x4d\x39\xd9\x0f\x8f\x00\x00\x00\x00", 9, 1, ho_st_br_nile) CL_TH_FN(&th_br_nile), 110, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nigt(TH_PARAMS) { if (!((int64_t)x >  (int64_t)y)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nigt[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nigt = {CL_NAT_INIT("\x4d\x39\xd9\x0f\x8e\x00\x00\x00\x00", 9, 1, ho_st_br_nigt) CL_TH_FN(&th_br_nigt), 110, 1, {'J',0,0,0}};
+static const Stencil st_br_nigt = {CL_NAT_INIT("\x4d\x39\xd9\x0f\x8e\x00\x00\x00\x00", 9, 1, ho_st_br_nigt) CL_TH_FN(&th_br_nigt), 111, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nige(TH_PARAMS) { if (!((int64_t)x >= (int64_t)y)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nige[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nige = {CL_NAT_INIT("\x4d\x39\xd9\x0f\x8c\x00\x00\x00\x00", 9, 1, ho_st_br_nige) CL_TH_FN(&th_br_nige), 111, 1, {'J',0,0,0}};
+static const Stencil st_br_nige = {CL_NAT_INIT("\x4d\x39\xd9\x0f\x8c\x00\x00\x00\x00", 9, 1, ho_st_br_nige) CL_TH_FN(&th_br_nige), 112, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nieq(TH_PARAMS) { if (!(x == y)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nieq[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nieq = {CL_NAT_INIT("\x4d\x39\xd9\x75\x08\x4d\x89\xcb\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nieq) CL_TH_FN(&th_br_nieq), 112, 1, {'J',0,0,0}};
+static const Stencil st_br_nieq = {CL_NAT_INIT("\x4d\x39\xd9\x75\x08\x4d\x89\xcb\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nieq) CL_TH_FN(&th_br_nieq), 113, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nine(TH_PARAMS) { if (!(x != y)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nine[] = {{5,'N',-4},{13,'J',-4}};
 #endif
-static const Stencil st_br_nine = {CL_NAT_INIT("\x4d\x39\xd9\x0f\x85\x00\x00\x00\x00\x4d\x89\xcb\xe9\x00\x00\x00\x00", 17, 2, ho_st_br_nine) CL_TH_FN(&th_br_nine), 113, 1, {'J',0,0,0}};
+static const Stencil st_br_nine = {CL_NAT_INIT("\x4d\x39\xd9\x0f\x85\x00\x00\x00\x00\x4d\x89\xcb\xe9\x00\x00\x00\x00", 17, 2, ho_st_br_nine) CL_TH_FN(&th_br_nine), 114, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nilt_i(TH_PARAMS) { if (UNLIKELY(!((int64_t)x <  (int64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nilt_i[] = {{3,'X',0},{9,'J',-4}};
 #endif
-static const Stencil st_br_nilt_i = {CL_NAT_INIT("\x49\x81\xf9\x00\x00\x00\x00\x0f\x8d\x00\x00\x00\x00", 13, 2, ho_st_br_nilt_i) CL_TH_FN(&th_br_nilt_i), 114, 2, {'X','J',0,0}};
+static const Stencil st_br_nilt_i = {CL_NAT_INIT("\x49\x81\xf9\x00\x00\x00\x00\x0f\x8d\x00\x00\x00\x00", 13, 2, ho_st_br_nilt_i) CL_TH_FN(&th_br_nilt_i), 115, 2, {'X','J',0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nile_i(TH_PARAMS) { if (UNLIKELY(!((int64_t)x <= (int64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nile_i[] = {{3,'X',0},{9,'J',-4}};
 #endif
-static const Stencil st_br_nile_i = {CL_NAT_INIT("\x49\x81\xf9\x00\x00\x00\x00\x0f\x8f\x00\x00\x00\x00", 13, 2, ho_st_br_nile_i) CL_TH_FN(&th_br_nile_i), 115, 2, {'X','J',0,0}};
+static const Stencil st_br_nile_i = {CL_NAT_INIT("\x49\x81\xf9\x00\x00\x00\x00\x0f\x8f\x00\x00\x00\x00", 13, 2, ho_st_br_nile_i) CL_TH_FN(&th_br_nile_i), 116, 2, {'X','J',0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nigt_i(TH_PARAMS) { if (UNLIKELY(!((int64_t)x >  (int64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nigt_i[] = {{3,'X',0},{9,'J',-4}};
 #endif
-static const Stencil st_br_nigt_i = {CL_NAT_INIT("\x49\x81\xf9\x00\x00\x00\x00\x0f\x8e\x00\x00\x00\x00", 13, 2, ho_st_br_nigt_i) CL_TH_FN(&th_br_nigt_i), 116, 2, {'X','J',0,0}};
+static const Stencil st_br_nigt_i = {CL_NAT_INIT("\x49\x81\xf9\x00\x00\x00\x00\x0f\x8e\x00\x00\x00\x00", 13, 2, ho_st_br_nigt_i) CL_TH_FN(&th_br_nigt_i), 117, 2, {'X','J',0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nige_i(TH_PARAMS) { if (UNLIKELY(!((int64_t)x >= (int64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nige_i[] = {{3,'X',0},{9,'J',-4}};
 #endif
-static const Stencil st_br_nige_i = {CL_NAT_INIT("\x49\x81\xf9\x00\x00\x00\x00\x0f\x8c\x00\x00\x00\x00", 13, 2, ho_st_br_nige_i) CL_TH_FN(&th_br_nige_i), 117, 2, {'X','J',0,0}};
+static const Stencil st_br_nige_i = {CL_NAT_INIT("\x49\x81\xf9\x00\x00\x00\x00\x0f\x8c\x00\x00\x00\x00", 13, 2, ho_st_br_nige_i) CL_TH_FN(&th_br_nige_i), 118, 2, {'X','J',0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nieq_i(TH_PARAMS) { if (UNLIKELY(!(x == (uint64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nieq_i[] = {{3,'X',0},{11,'X',0},{16,'N',-4},{21,'J',-4}};
 #endif
-static const Stencil st_br_nieq_i = {CL_NAT_INIT("\x49\x81\xf9\x00\x00\x00\x00\x75\x0b\x41\xb9\x00\x00\x00\x00\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 25, 4, ho_st_br_nieq_i) CL_TH_FN(&th_br_nieq_i), 118, 2, {'X','J',0,0}};
+static const Stencil st_br_nieq_i = {CL_NAT_INIT("\x49\x81\xf9\x00\x00\x00\x00\x75\x0b\x41\xb9\x00\x00\x00\x00\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 25, 4, ho_st_br_nieq_i) CL_TH_FN(&th_br_nieq_i), 119, 2, {'X','J',0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nine_i(TH_PARAMS) { if (UNLIKELY(!(x != (uint64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nine_i[] = {{3,'X',0},{9,'N',-4},{15,'X',0},{20,'J',-4}};
 #endif
-static const Stencil st_br_nine_i = {CL_NAT_INIT("\x49\x81\xf9\x00\x00\x00\x00\x0f\x85\x00\x00\x00\x00\x41\xb9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 24, 4, ho_st_br_nine_i) CL_TH_FN(&th_br_nine_i), 119, 2, {'X','J',0,0}};
+static const Stencil st_br_nine_i = {CL_NAT_INIT("\x49\x81\xf9\x00\x00\x00\x00\x0f\x85\x00\x00\x00\x00\x41\xb9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 24, 4, ho_st_br_nine_i) CL_TH_FN(&th_br_nine_i), 120, 2, {'X','J',0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nflt(TH_PARAMS) { if (UNLIKELY(!(fx <  fy))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nflt[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nflt = {CL_NAT_INIT("\x66\x0f\x2e\xfe\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nflt) CL_TH_FN(&th_br_nflt), 120, 1, {'J',0,0,0}};
+static const Stencil st_br_nflt = {CL_NAT_INIT("\x66\x0f\x2e\xfe\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nflt) CL_TH_FN(&th_br_nflt), 121, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfle(TH_PARAMS) { if (UNLIKELY(!(fx <= fy))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfle[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfle = {CL_NAT_INIT("\x66\x0f\x2e\xfe\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfle) CL_TH_FN(&th_br_nfle), 121, 1, {'J',0,0,0}};
+static const Stencil st_br_nfle = {CL_NAT_INIT("\x66\x0f\x2e\xfe\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfle) CL_TH_FN(&th_br_nfle), 122, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfgt(TH_PARAMS) { if (UNLIKELY(!(fx >  fy))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfgt[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfgt = {CL_NAT_INIT("\x66\x0f\x2e\xf7\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nfgt) CL_TH_FN(&th_br_nfgt), 122, 1, {'J',0,0,0}};
+static const Stencil st_br_nfgt = {CL_NAT_INIT("\x66\x0f\x2e\xf7\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nfgt) CL_TH_FN(&th_br_nfgt), 123, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfge(TH_PARAMS) { if (UNLIKELY(!(fx >= fy))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfge[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfge = {CL_NAT_INIT("\x66\x0f\x2e\xf7\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfge) CL_TH_FN(&th_br_nfge), 123, 1, {'J',0,0,0}};
+static const Stencil st_br_nfge = {CL_NAT_INIT("\x66\x0f\x2e\xf7\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfge) CL_TH_FN(&th_br_nfge), 124, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfeq(TH_PARAMS) { if (UNLIKELY(!(fx == fy))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfeq[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nfeq = {CL_NAT_INIT("\x66\x0f\x2e\xf7\x75\x07\x7a\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfeq) CL_TH_FN(&th_br_nfeq), 124, 1, {'J',0,0,0}};
+static const Stencil st_br_nfeq = {CL_NAT_INIT("\x66\x0f\x2e\xf7\x75\x07\x7a\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfeq) CL_TH_FN(&th_br_nfeq), 125, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfne(TH_PARAMS) { if (UNLIKELY(!(fx != fy))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfne[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nfne = {CL_NAT_INIT("\x66\x0f\x2e\xf7\x75\x02\x7b\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfne) CL_TH_FN(&th_br_nfne), 125, 1, {'J',0,0,0}};
+static const Stencil st_br_nfne = {CL_NAT_INIT("\x66\x0f\x2e\xf7\x75\x02\x7b\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfne) CL_TH_FN(&th_br_nfne), 126, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_get_x_0(TH_PARAMS) { x = r0; TH_NEXT(0); }
 #endif
-static const Stencil st_get_x_0 = {CL_NAT_INIT("\x49\x89\xf9", 3, 0, 0) CL_TH_FN(&th_get_x_0), 126, 0, {0,0,0,0}};
+static const Stencil st_get_x_0 = {CL_NAT_INIT("\x49\x89\xf9", 3, 0, 0) CL_TH_FN(&th_get_x_0), 127, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_put_x_0(TH_PARAMS) { r0 = x; TH_NEXT(0); }
 #endif
-static const Stencil st_put_x_0 = {CL_NAT_INIT("\x4c\x89\xcf", 3, 0, 0) CL_TH_FN(&th_put_x_0), 127, 0, {0,0,0,0}};
+static const Stencil st_put_x_0 = {CL_NAT_INIT("\x4c\x89\xcf", 3, 0, 0) CL_TH_FN(&th_put_x_0), 128, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_get_y_0(TH_PARAMS) { y = r0; TH_NEXT(0); }
 #endif
-static const Stencil st_get_y_0 = {CL_NAT_INIT("\x49\x89\xfb", 3, 0, 0) CL_TH_FN(&th_get_y_0), 128, 0, {0,0,0,0}};
+static const Stencil st_get_y_0 = {CL_NAT_INIT("\x49\x89\xfb", 3, 0, 0) CL_TH_FN(&th_get_y_0), 129, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_put_y_0(TH_PARAMS) { r0 = y; TH_NEXT(0); }
 #endif
-static const Stencil st_put_y_0 = {CL_NAT_INIT("\x4c\x89\xdf", 3, 0, 0) CL_TH_FN(&th_put_y_0), 129, 0, {0,0,0,0}};
+static const Stencil st_put_y_0 = {CL_NAT_INIT("\x4c\x89\xdf", 3, 0, 0) CL_TH_FN(&th_put_y_0), 130, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imm32_r_0(TH_PARAMS) { r0 = (uint64_t)((int64_t)ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_imm32_r_0[] = {{3,'X',0}};
 #endif
-static const Stencil st_imm32_r_0 = {CL_NAT_INIT("\x48\xc7\xc7\x00\x00\x00\x00", 7, 1, ho_st_imm32_r_0) CL_TH_FN(&th_imm32_r_0), 130, 1, {'X',0,0,0}};
+static const Stencil st_imm32_r_0 = {CL_NAT_INIT("\x48\xc7\xc7\x00\x00\x00\x00", 7, 1, ho_st_imm32_r_0) CL_TH_FN(&th_imm32_r_0), 131, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imm64_r_0(TH_PARAMS) { r0 = (ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_imm64_r_0[] = {{2,'L',0}};
 #endif
-static const Stencil st_imm64_r_0 = {CL_NAT_INIT("\x48\xbf\x00\x00\x00\x00\x00\x00\x00\x00", 10, 1, ho_st_imm64_r_0) CL_TH_FN(&th_imm64_r_0), 131, 1, {'L',0,0,0}};
+static const Stencil st_imm64_r_0 = {CL_NAT_INIT("\x48\xbf\x00\x00\x00\x00\x00\x00\x00\x00", 10, 1, ho_st_imm64_r_0) CL_TH_FN(&th_imm64_r_0), 132, 1, {'L',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_load_r_0(TH_PARAMS) { r0 = (*(uint64_t *)((char *)fp + (int64_t)ip[0])); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_load_r_0[] = {{3,'X',0}};
 #endif
-static const Stencil st_load_r_0 = {CL_NAT_INIT("\x49\x8b\xbd\x00\x00\x00\x00", 7, 1, ho_st_load_r_0) CL_TH_FN(&th_load_r_0), 132, 1, {'X',0,0,0}};
+static const Stencil st_load_r_0 = {CL_NAT_INIT("\x49\x8b\xbd\x00\x00\x00\x00", 7, 1, ho_st_load_r_0) CL_TH_FN(&th_load_r_0), 133, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_store_r_0(TH_PARAMS) { (*(uint64_t *)((char *)fp + (int64_t)ip[0])) = r0; TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_store_r_0[] = {{3,'X',0}};
 #endif
-static const Stencil st_store_r_0 = {CL_NAT_INIT("\x49\x89\xbd\x00\x00\x00\x00", 7, 1, ho_st_store_r_0) CL_TH_FN(&th_store_r_0), 133, 1, {'X',0,0,0}};
+static const Stencil st_store_r_0 = {CL_NAT_INIT("\x49\x89\xbd\x00\x00\x00\x00", 7, 1, ho_st_store_r_0) CL_TH_FN(&th_store_r_0), 134, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_not_empty_r_0(TH_PARAMS) { if (r0 != EMPTY) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_not_empty_r_0[] = {{12,'N',-4},{17,'J',-4}};
 #endif
-static const Stencil st_br_not_empty_r_0 = {CL_NAT_INIT("\x48\x83\xff\x1a\x75\x0a\xbf\x1a\x00\x00\x00\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 21, 2, ho_st_br_not_empty_r_0) CL_TH_FN(&th_br_not_empty_r_0), 134, 1, {'J',0,0,0}};
+static const Stencil st_br_not_empty_r_0 = {CL_NAT_INIT("\x48\x83\xff\x1a\x75\x0a\xbf\x1a\x00\x00\x00\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 21, 2, ho_st_br_not_empty_r_0) CL_TH_FN(&th_br_not_empty_r_0), 135, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_not_int_r_0(TH_PARAMS) { if (UNLIKELY(!IS_INT(r0))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_not_int_r_0[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_not_int_r_0 = {CL_NAT_INIT("\x40\xf6\xc7\x01\x0f\x84\x00\x00\x00\x00", 10, 1, ho_st_br_not_int_r_0) CL_TH_FN(&th_br_not_int_r_0), 135, 1, {'J',0,0,0}};
+static const Stencil st_br_not_int_r_0 = {CL_NAT_INIT("\x40\xf6\xc7\x01\x0f\x84\x00\x00\x00\x00", 10, 1, ho_st_br_not_int_r_0) CL_TH_FN(&th_br_not_int_r_0), 136, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nilt_ri_0(TH_PARAMS) { if (UNLIKELY(!((int64_t)r0 <  (int64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nilt_ri_0[] = {{3,'X',0},{9,'J',-4}};
 #endif
-static const Stencil st_br_nilt_ri_0 = {CL_NAT_INIT("\x48\x81\xff\x00\x00\x00\x00\x0f\x8d\x00\x00\x00\x00", 13, 2, ho_st_br_nilt_ri_0) CL_TH_FN(&th_br_nilt_ri_0), 136, 2, {'X','J',0,0}};
+static const Stencil st_br_nilt_ri_0 = {CL_NAT_INIT("\x48\x81\xff\x00\x00\x00\x00\x0f\x8d\x00\x00\x00\x00", 13, 2, ho_st_br_nilt_ri_0) CL_TH_FN(&th_br_nilt_ri_0), 137, 2, {'X','J',0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nile_ri_0(TH_PARAMS) { if (UNLIKELY(!((int64_t)r0 <= (int64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nile_ri_0[] = {{3,'X',0},{9,'J',-4}};
 #endif
-static const Stencil st_br_nile_ri_0 = {CL_NAT_INIT("\x48\x81\xff\x00\x00\x00\x00\x0f\x8f\x00\x00\x00\x00", 13, 2, ho_st_br_nile_ri_0) CL_TH_FN(&th_br_nile_ri_0), 137, 2, {'X','J',0,0}};
+static const Stencil st_br_nile_ri_0 = {CL_NAT_INIT("\x48\x81\xff\x00\x00\x00\x00\x0f\x8f\x00\x00\x00\x00", 13, 2, ho_st_br_nile_ri_0) CL_TH_FN(&th_br_nile_ri_0), 138, 2, {'X','J',0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nigt_ri_0(TH_PARAMS) { if (UNLIKELY(!((int64_t)r0 >  (int64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nigt_ri_0[] = {{3,'X',0},{9,'J',-4}};
 #endif
-static const Stencil st_br_nigt_ri_0 = {CL_NAT_INIT("\x48\x81\xff\x00\x00\x00\x00\x0f\x8e\x00\x00\x00\x00", 13, 2, ho_st_br_nigt_ri_0) CL_TH_FN(&th_br_nigt_ri_0), 138, 2, {'X','J',0,0}};
+static const Stencil st_br_nigt_ri_0 = {CL_NAT_INIT("\x48\x81\xff\x00\x00\x00\x00\x0f\x8e\x00\x00\x00\x00", 13, 2, ho_st_br_nigt_ri_0) CL_TH_FN(&th_br_nigt_ri_0), 139, 2, {'X','J',0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nige_ri_0(TH_PARAMS) { if (UNLIKELY(!((int64_t)r0 >= (int64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nige_ri_0[] = {{3,'X',0},{9,'J',-4}};
 #endif
-static const Stencil st_br_nige_ri_0 = {CL_NAT_INIT("\x48\x81\xff\x00\x00\x00\x00\x0f\x8c\x00\x00\x00\x00", 13, 2, ho_st_br_nige_ri_0) CL_TH_FN(&th_br_nige_ri_0), 139, 2, {'X','J',0,0}};
+static const Stencil st_br_nige_ri_0 = {CL_NAT_INIT("\x48\x81\xff\x00\x00\x00\x00\x0f\x8c\x00\x00\x00\x00", 13, 2, ho_st_br_nige_ri_0) CL_TH_FN(&th_br_nige_ri_0), 140, 2, {'X','J',0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nieq_ri_0(TH_PARAMS) { if (UNLIKELY(!(r0 == (uint64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nieq_ri_0[] = {{3,'X',0},{10,'X',0},{15,'N',-4},{20,'J',-4}};
 #endif
-static const Stencil st_br_nieq_ri_0 = {CL_NAT_INIT("\x48\x81\xff\x00\x00\x00\x00\x75\x0a\xbf\x00\x00\x00\x00\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 24, 4, ho_st_br_nieq_ri_0) CL_TH_FN(&th_br_nieq_ri_0), 140, 2, {'X','J',0,0}};
+static const Stencil st_br_nieq_ri_0 = {CL_NAT_INIT("\x48\x81\xff\x00\x00\x00\x00\x75\x0a\xbf\x00\x00\x00\x00\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 24, 4, ho_st_br_nieq_ri_0) CL_TH_FN(&th_br_nieq_ri_0), 141, 2, {'X','J',0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nine_ri_0(TH_PARAMS) { if (UNLIKELY(!(r0 != (uint64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nine_ri_0[] = {{3,'X',0},{9,'N',-4},{14,'X',0},{19,'J',-4}};
 #endif
-static const Stencil st_br_nine_ri_0 = {CL_NAT_INIT("\x48\x81\xff\x00\x00\x00\x00\x0f\x85\x00\x00\x00\x00\xbf\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 23, 4, ho_st_br_nine_ri_0) CL_TH_FN(&th_br_nine_ri_0), 141, 2, {'X','J',0,0}};
+static const Stencil st_br_nine_ri_0 = {CL_NAT_INIT("\x48\x81\xff\x00\x00\x00\x00\x0f\x85\x00\x00\x00\x00\xbf\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 23, 4, ho_st_br_nine_ri_0) CL_TH_FN(&th_br_nine_ri_0), 142, 2, {'X','J',0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_mov_rr_0_0(TH_PARAMS) { r0 = r0; TH_NEXT(0); }
 #endif
-static const Stencil st_mov_rr_0_0 = {CL_NAT_INIT("", 0, 0, 0) CL_TH_FN(&th_mov_rr_0_0), 142, 0, {0,0,0,0}};
+static const Stencil st_mov_rr_0_0 = {CL_NAT_INIT("", 0, 0, 0) CL_TH_FN(&th_mov_rr_0_0), 143, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rri_0_0(TH_PARAMS) { r0 = r0 + ip[0]; TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_iadd_rri_0_0[] = {{3,'X',0}};
 #endif
-static const Stencil st_iadd_rri_0_0 = {CL_NAT_INIT("\x48\x8d\xbf\x00\x00\x00\x00", 7, 1, ho_st_iadd_rri_0_0) CL_TH_FN(&th_iadd_rri_0_0), 143, 1, {'X',0,0,0}};
+static const Stencil st_iadd_rri_0_0 = {CL_NAT_INIT("\x48\x8d\xbf\x00\x00\x00\x00", 7, 1, ho_st_iadd_rri_0_0) CL_TH_FN(&th_iadd_rri_0_0), 144, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rri_0_0(TH_PARAMS) { r0 = (r0 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_imul_rri_0_0[] = {{6,'X',0}};
 #endif
-static const Stencil st_imul_rri_0_0 = {CL_NAT_INIT("\x48\xff\xcf\x48\xc7\xc0\x00\x00\x00\x00\x48\x0f\xaf\xf8\x48\xff\xc7", 17, 1, ho_st_imul_rri_0_0) CL_TH_FN(&th_imul_rri_0_0), 144, 1, {'X',0,0,0}};
+static const Stencil st_imul_rri_0_0 = {CL_NAT_INIT("\x48\xff\xcf\x48\xc7\xc0\x00\x00\x00\x00\x48\x0f\xaf\xf8\x48\xff\xc7", 17, 1, ho_st_imul_rri_0_0) CL_TH_FN(&th_imul_rri_0_0), 145, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_head_rr_0_0(TH_PARAMS) { r0 = P(r0)[1]; TH_NEXT(0); }
 #endif
-static const Stencil st_head_rr_0_0 = {CL_NAT_INIT("\x48\x8b\x7f\x08", 4, 0, 0) CL_TH_FN(&th_head_rr_0_0), 145, 0, {0,0,0,0}};
+static const Stencil st_head_rr_0_0 = {CL_NAT_INIT("\x48\x8b\x7f\x08", 4, 0, 0) CL_TH_FN(&th_head_rr_0_0), 146, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_tail_rr_0_0(TH_PARAMS) { r0 = P(r0)[2]; TH_NEXT(0); }
 #endif
-static const Stencil st_tail_rr_0_0 = {CL_NAT_INIT("\x48\x8b\x7f\x10", 4, 0, 0) CL_TH_FN(&th_tail_rr_0_0), 146, 0, {0,0,0,0}};
+static const Stencil st_tail_rr_0_0 = {CL_NAT_INIT("\x48\x8b\x7f\x10", 4, 0, 0) CL_TH_FN(&th_tail_rr_0_0), 147, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_upval_rr_0_0(TH_PARAMS) { r0 = *(V *)((char *)P(r0) + ((int64_t)ip[0])); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_upval_rr_0_0[] = {{3,'X',0}};
 #endif
-static const Stencil st_upval_rr_0_0 = {CL_NAT_INIT("\x48\x8b\xbf\x00\x00\x00\x00", 7, 1, ho_st_upval_rr_0_0) CL_TH_FN(&th_upval_rr_0_0), 147, 1, {'X',0,0,0}};
+static const Stencil st_upval_rr_0_0 = {CL_NAT_INIT("\x48\x8b\xbf\x00\x00\x00\x00", 7, 1, ho_st_upval_rr_0_0) CL_TH_FN(&th_upval_rr_0_0), 148, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_vec_at_ci_0_0(TH_PARAMS) {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
   if (UNLIKELY(idx > VEC_LEN(r0))) TH_GOTO(ip[1]);
@@ -1171,139 +1185,139 @@ static __attribute__((unused)) CL_CC uint64_t th_vec_at_ci_0_0(TH_PARAMS) {   ui
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_vec_at_ci_0_0[] = {{9,'X',0},{15,'J',-4},{50,'J',-4},{58,'X',0}};
 #endif
-static const Stencil st_vec_at_ci_0_0 = {CL_NAT_INIT("\x48\x89\xf8\x48\xc1\xe8\x22\x48\x3d\x00\x00\x00\x00\x0f\x82\x00\x00\x00\x00\x49\x8b\x44\x24\x18\x48\x89\xfb\x48\xd1\xeb\x49\xba\xf8\xff\xff\xff\x01\x00\x00\x00\x49\x21\xda\x42\xf6\x04\x10\xf0\x0f\x85\x00\x00\x00\x00\x4c\x01\xd0\xbf\x00\x00\x00\x00\x48\x8b\x3c\xf8", 66, 4, ho_st_vec_at_ci_0_0) CL_TH_FN(&th_vec_at_ci_0_0), 148, 2, {'X','J',0,0}};
+static const Stencil st_vec_at_ci_0_0 = {CL_NAT_INIT("\x48\x89\xf8\x48\xc1\xe8\x22\x48\x3d\x00\x00\x00\x00\x0f\x82\x00\x00\x00\x00\x49\x8b\x44\x24\x18\x48\x89\xfb\x48\xd1\xeb\x49\xba\xf8\xff\xff\xff\x01\x00\x00\x00\x49\x21\xda\x42\xf6\x04\x10\xf0\x0f\x85\x00\x00\x00\x00\x4c\x01\xd0\xbf\x00\x00\x00\x00\x48\x8b\x3c\xf8", 66, 4, ho_st_vec_at_ci_0_0) CL_TH_FN(&th_vec_at_ci_0_0), 149, 2, {'X','J',0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nilt_rr_0_0(TH_PARAMS) { if (!((int64_t)r0 <  (int64_t)r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nilt_rr_0_0[] = {{1,'J',-4}};
 #endif
-static const Stencil st_br_nilt_rr_0_0 = {CL_NAT_INIT("\xe9\x00\x00\x00\x00", 5, 1, ho_st_br_nilt_rr_0_0) CL_TH_FN(&th_br_nilt_rr_0_0), 149, 1, {'J',0,0,0}};
+static const Stencil st_br_nilt_rr_0_0 = {CL_NAT_INIT("\xe9\x00\x00\x00\x00", 5, 1, ho_st_br_nilt_rr_0_0) CL_TH_FN(&th_br_nilt_rr_0_0), 150, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nile_rr_0_0(TH_PARAMS) { if (!((int64_t)r0 <= (int64_t)r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
-static const Stencil st_br_nile_rr_0_0 = {CL_NAT_INIT("", 0, 0, 0) CL_TH_FN(&th_br_nile_rr_0_0), 150, 1, {'J',0,0,0}};
+static const Stencil st_br_nile_rr_0_0 = {CL_NAT_INIT("", 0, 0, 0) CL_TH_FN(&th_br_nile_rr_0_0), 151, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nigt_rr_0_0(TH_PARAMS) { if (!((int64_t)r0 >  (int64_t)r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nigt_rr_0_0[] = {{1,'J',-4}};
 #endif
-static const Stencil st_br_nigt_rr_0_0 = {CL_NAT_INIT("\xe9\x00\x00\x00\x00", 5, 1, ho_st_br_nigt_rr_0_0) CL_TH_FN(&th_br_nigt_rr_0_0), 151, 1, {'J',0,0,0}};
+static const Stencil st_br_nigt_rr_0_0 = {CL_NAT_INIT("\xe9\x00\x00\x00\x00", 5, 1, ho_st_br_nigt_rr_0_0) CL_TH_FN(&th_br_nigt_rr_0_0), 152, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nige_rr_0_0(TH_PARAMS) { if (!((int64_t)r0 >= (int64_t)r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
-static const Stencil st_br_nige_rr_0_0 = {CL_NAT_INIT("", 0, 0, 0) CL_TH_FN(&th_br_nige_rr_0_0), 152, 1, {'J',0,0,0}};
+static const Stencil st_br_nige_rr_0_0 = {CL_NAT_INIT("", 0, 0, 0) CL_TH_FN(&th_br_nige_rr_0_0), 153, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nieq_rr_0_0(TH_PARAMS) { if (!(r0 == r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
-static const Stencil st_br_nieq_rr_0_0 = {CL_NAT_INIT("", 0, 0, 0) CL_TH_FN(&th_br_nieq_rr_0_0), 153, 1, {'J',0,0,0}};
+static const Stencil st_br_nieq_rr_0_0 = {CL_NAT_INIT("", 0, 0, 0) CL_TH_FN(&th_br_nieq_rr_0_0), 154, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nine_rr_0_0(TH_PARAMS) { if (!(r0 != r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nine_rr_0_0[] = {{1,'J',-4}};
 #endif
-static const Stencil st_br_nine_rr_0_0 = {CL_NAT_INIT("\xe9\x00\x00\x00\x00", 5, 1, ho_st_br_nine_rr_0_0) CL_TH_FN(&th_br_nine_rr_0_0), 154, 1, {'J',0,0,0}};
+static const Stencil st_br_nine_rr_0_0 = {CL_NAT_INIT("\xe9\x00\x00\x00\x00", 5, 1, ho_st_br_nine_rr_0_0) CL_TH_FN(&th_br_nine_rr_0_0), 155, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_0_0_0(TH_PARAMS) { r0 = r0 + r0 - 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_iadd_rrr_0_0_0 = {CL_NAT_INIT("\x48\x8d\x3c\x7d\xff\xff\xff\xff", 8, 0, 0) CL_TH_FN(&th_iadd_rrr_0_0_0), 155, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_0_0_0 = {CL_NAT_INIT("\x48\x8d\x3c\x7d\xff\xff\xff\xff", 8, 0, 0) CL_TH_FN(&th_iadd_rrr_0_0_0), 156, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_0_0_0(TH_PARAMS) { r0 = r0 - r0 + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_isub_rrr_0_0_0 = {CL_NAT_INIT("\xbf\x01\x00\x00\x00", 5, 0, 0) CL_TH_FN(&th_isub_rrr_0_0_0), 156, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_0_0_0 = {CL_NAT_INIT("\xbf\x01\x00\x00\x00", 5, 0, 0) CL_TH_FN(&th_isub_rrr_0_0_0), 157, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_0_0_0(TH_PARAMS) { r0 = (uint64_t)((int64_t)r0 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_imul_rrr_0_0_0 = {CL_NAT_INIT("\x48\x89\xf8\x48\xd1\xf8\x48\xff\xcf\x48\x0f\xaf\xf8\x48\xff\xc7", 16, 0, 0) CL_TH_FN(&th_imul_rrr_0_0_0), 157, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_0_0_0 = {CL_NAT_INIT("\x48\x89\xf8\x48\xd1\xf8\x48\xff\xcf\x48\x0f\xaf\xf8\x48\xff\xc7", 16, 0, 0) CL_TH_FN(&th_imul_rrr_0_0_0), 158, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_0_0_1(TH_PARAMS) { r0 = r0 + r1 - 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_iadd_rrr_0_0_1 = {CL_NAT_INIT("\x48\x01\xf7\x48\xff\xcf", 6, 0, 0) CL_TH_FN(&th_iadd_rrr_0_0_1), 158, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_0_0_1 = {CL_NAT_INIT("\x48\x01\xf7\x48\xff\xcf", 6, 0, 0) CL_TH_FN(&th_iadd_rrr_0_0_1), 159, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_0_0_1(TH_PARAMS) { r0 = r0 - r1 + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_isub_rrr_0_0_1 = {CL_NAT_INIT("\x48\x29\xf7\x48\xff\xc7", 6, 0, 0) CL_TH_FN(&th_isub_rrr_0_0_1), 159, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_0_0_1 = {CL_NAT_INIT("\x48\x29\xf7\x48\xff\xc7", 6, 0, 0) CL_TH_FN(&th_isub_rrr_0_0_1), 160, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_0_0_1(TH_PARAMS) { r0 = (uint64_t)((int64_t)r0 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_imul_rrr_0_0_1 = {CL_NAT_INIT("\x48\xd1\xff\x48\x8d\x46\xff\x48\x0f\xaf\xf8\x48\xff\xc7", 14, 0, 0) CL_TH_FN(&th_imul_rrr_0_0_1), 160, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_0_0_1 = {CL_NAT_INIT("\x48\xd1\xff\x48\x8d\x46\xff\x48\x0f\xaf\xf8\x48\xff\xc7", 14, 0, 0) CL_TH_FN(&th_imul_rrr_0_0_1), 161, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_0_0_2(TH_PARAMS) { r0 = r0 + r2 - 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_iadd_rrr_0_0_2 = {CL_NAT_INIT("\x48\x01\xd7\x48\xff\xcf", 6, 0, 0) CL_TH_FN(&th_iadd_rrr_0_0_2), 161, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_0_0_2 = {CL_NAT_INIT("\x48\x01\xd7\x48\xff\xcf", 6, 0, 0) CL_TH_FN(&th_iadd_rrr_0_0_2), 162, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_0_0_2(TH_PARAMS) { r0 = r0 - r2 + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_isub_rrr_0_0_2 = {CL_NAT_INIT("\x48\x29\xd7\x48\xff\xc7", 6, 0, 0) CL_TH_FN(&th_isub_rrr_0_0_2), 162, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_0_0_2 = {CL_NAT_INIT("\x48\x29\xd7\x48\xff\xc7", 6, 0, 0) CL_TH_FN(&th_isub_rrr_0_0_2), 163, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_0_0_2(TH_PARAMS) { r0 = (uint64_t)((int64_t)r0 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_imul_rrr_0_0_2 = {CL_NAT_INIT("\x48\xd1\xff\x48\x8d\x42\xff\x48\x0f\xaf\xf8\x48\xff\xc7", 14, 0, 0) CL_TH_FN(&th_imul_rrr_0_0_2), 163, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_0_0_2 = {CL_NAT_INIT("\x48\xd1\xff\x48\x8d\x42\xff\x48\x0f\xaf\xf8\x48\xff\xc7", 14, 0, 0) CL_TH_FN(&th_imul_rrr_0_0_2), 164, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_0_0_3(TH_PARAMS) { r0 = r0 + r3 - 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_iadd_rrr_0_0_3 = {CL_NAT_INIT("\x48\x01\xcf\x48\xff\xcf", 6, 0, 0) CL_TH_FN(&th_iadd_rrr_0_0_3), 164, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_0_0_3 = {CL_NAT_INIT("\x48\x01\xcf\x48\xff\xcf", 6, 0, 0) CL_TH_FN(&th_iadd_rrr_0_0_3), 165, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_0_0_3(TH_PARAMS) { r0 = r0 - r3 + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_isub_rrr_0_0_3 = {CL_NAT_INIT("\x48\x29\xcf\x48\xff\xc7", 6, 0, 0) CL_TH_FN(&th_isub_rrr_0_0_3), 165, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_0_0_3 = {CL_NAT_INIT("\x48\x29\xcf\x48\xff\xc7", 6, 0, 0) CL_TH_FN(&th_isub_rrr_0_0_3), 166, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_0_0_3(TH_PARAMS) { r0 = (uint64_t)((int64_t)r0 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_imul_rrr_0_0_3 = {CL_NAT_INIT("\x48\xd1\xff\x48\x8d\x41\xff\x48\x0f\xaf\xf8\x48\xff\xc7", 14, 0, 0) CL_TH_FN(&th_imul_rrr_0_0_3), 166, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_0_0_3 = {CL_NAT_INIT("\x48\xd1\xff\x48\x8d\x41\xff\x48\x0f\xaf\xf8\x48\xff\xc7", 14, 0, 0) CL_TH_FN(&th_imul_rrr_0_0_3), 167, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_0_0_4(TH_PARAMS) { r0 = r0 + r4 - 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_iadd_rrr_0_0_4 = {CL_NAT_INIT("\x4c\x01\xc7\x48\xff\xcf", 6, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_0_0_4)), 167, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_0_0_4 = {CL_NAT_INIT("\x4c\x01\xc7\x48\xff\xcf", 6, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_0_0_4)), 168, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_0_0_4(TH_PARAMS) { r0 = r0 - r4 + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_isub_rrr_0_0_4 = {CL_NAT_INIT("\x4c\x29\xc7\x48\xff\xc7", 6, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_0_0_4)), 168, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_0_0_4 = {CL_NAT_INIT("\x4c\x29\xc7\x48\xff\xc7", 6, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_0_0_4)), 169, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_0_0_4(TH_PARAMS) { r0 = (uint64_t)((int64_t)r0 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_imul_rrr_0_0_4 = {CL_NAT_INIT("\x48\xd1\xff\x49\x8d\x40\xff\x48\x0f\xaf\xf8\x48\xff\xc7", 14, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_0_0_4)), 169, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_0_0_4 = {CL_NAT_INIT("\x48\xd1\xff\x49\x8d\x40\xff\x48\x0f\xaf\xf8\x48\xff\xc7", 14, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_0_0_4)), 170, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_mov_rr_0_1(TH_PARAMS) { r0 = r1; TH_NEXT(0); }
 #endif
-static const Stencil st_mov_rr_0_1 = {CL_NAT_INIT("\x48\x89\xf7", 3, 0, 0) CL_TH_FN(&th_mov_rr_0_1), 170, 0, {0,0,0,0}};
+static const Stencil st_mov_rr_0_1 = {CL_NAT_INIT("\x48\x89\xf7", 3, 0, 0) CL_TH_FN(&th_mov_rr_0_1), 171, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rri_0_1(TH_PARAMS) { r0 = r1 + ip[0]; TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_iadd_rri_0_1[] = {{3,'X',0}};
 #endif
-static const Stencil st_iadd_rri_0_1 = {CL_NAT_INIT("\x48\x8d\xbe\x00\x00\x00\x00", 7, 1, ho_st_iadd_rri_0_1) CL_TH_FN(&th_iadd_rri_0_1), 171, 1, {'X',0,0,0}};
+static const Stencil st_iadd_rri_0_1 = {CL_NAT_INIT("\x48\x8d\xbe\x00\x00\x00\x00", 7, 1, ho_st_iadd_rri_0_1) CL_TH_FN(&th_iadd_rri_0_1), 172, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rri_0_1(TH_PARAMS) { r0 = (r1 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_imul_rri_0_1[] = {{7,'X',0}};
 #endif
-static const Stencil st_imul_rri_0_1 = {CL_NAT_INIT("\x48\x8d\x46\xff\x48\xc7\xc7\x00\x00\x00\x00\x48\x0f\xaf\xf8\x48\xff\xc7", 18, 1, ho_st_imul_rri_0_1) CL_TH_FN(&th_imul_rri_0_1), 172, 1, {'X',0,0,0}};
+static const Stencil st_imul_rri_0_1 = {CL_NAT_INIT("\x48\x8d\x46\xff\x48\xc7\xc7\x00\x00\x00\x00\x48\x0f\xaf\xf8\x48\xff\xc7", 18, 1, ho_st_imul_rri_0_1) CL_TH_FN(&th_imul_rri_0_1), 173, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_head_rr_0_1(TH_PARAMS) { r0 = P(r1)[1]; TH_NEXT(0); }
 #endif
-static const Stencil st_head_rr_0_1 = {CL_NAT_INIT("\x48\x8b\x7e\x08", 4, 0, 0) CL_TH_FN(&th_head_rr_0_1), 173, 0, {0,0,0,0}};
+static const Stencil st_head_rr_0_1 = {CL_NAT_INIT("\x48\x8b\x7e\x08", 4, 0, 0) CL_TH_FN(&th_head_rr_0_1), 174, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_tail_rr_0_1(TH_PARAMS) { r0 = P(r1)[2]; TH_NEXT(0); }
 #endif
-static const Stencil st_tail_rr_0_1 = {CL_NAT_INIT("\x48\x8b\x7e\x10", 4, 0, 0) CL_TH_FN(&th_tail_rr_0_1), 174, 0, {0,0,0,0}};
+static const Stencil st_tail_rr_0_1 = {CL_NAT_INIT("\x48\x8b\x7e\x10", 4, 0, 0) CL_TH_FN(&th_tail_rr_0_1), 175, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_upval_rr_0_1(TH_PARAMS) { r0 = *(V *)((char *)P(r1) + ((int64_t)ip[0])); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_upval_rr_0_1[] = {{3,'X',0}};
 #endif
-static const Stencil st_upval_rr_0_1 = {CL_NAT_INIT("\x48\x8b\xbe\x00\x00\x00\x00", 7, 1, ho_st_upval_rr_0_1) CL_TH_FN(&th_upval_rr_0_1), 175, 1, {'X',0,0,0}};
+static const Stencil st_upval_rr_0_1 = {CL_NAT_INIT("\x48\x8b\xbe\x00\x00\x00\x00", 7, 1, ho_st_upval_rr_0_1) CL_TH_FN(&th_upval_rr_0_1), 176, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_vec_at_ci_0_1(TH_PARAMS) {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
   if (UNLIKELY(idx > VEC_LEN(r1))) TH_GOTO(ip[1]);
@@ -1315,148 +1329,148 @@ static __attribute__((unused)) CL_CC uint64_t th_vec_at_ci_0_1(TH_PARAMS) {   ui
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_vec_at_ci_0_1[] = {{9,'X',0},{15,'J',-4},{50,'J',-4},{58,'X',0}};
 #endif
-static const Stencil st_vec_at_ci_0_1 = {CL_NAT_INIT("\x48\x89\xf0\x48\xc1\xe8\x22\x48\x3d\x00\x00\x00\x00\x0f\x82\x00\x00\x00\x00\x49\x8b\x44\x24\x18\x48\x89\xf3\x48\xd1\xeb\x49\xba\xf8\xff\xff\xff\x01\x00\x00\x00\x49\x21\xda\x42\xf6\x04\x10\xf0\x0f\x85\x00\x00\x00\x00\x4c\x01\xd0\xbf\x00\x00\x00\x00\x48\x8b\x3c\xf8", 66, 4, ho_st_vec_at_ci_0_1) CL_TH_FN(&th_vec_at_ci_0_1), 176, 2, {'X','J',0,0}};
+static const Stencil st_vec_at_ci_0_1 = {CL_NAT_INIT("\x48\x89\xf0\x48\xc1\xe8\x22\x48\x3d\x00\x00\x00\x00\x0f\x82\x00\x00\x00\x00\x49\x8b\x44\x24\x18\x48\x89\xf3\x48\xd1\xeb\x49\xba\xf8\xff\xff\xff\x01\x00\x00\x00\x49\x21\xda\x42\xf6\x04\x10\xf0\x0f\x85\x00\x00\x00\x00\x4c\x01\xd0\xbf\x00\x00\x00\x00\x48\x8b\x3c\xf8", 66, 4, ho_st_vec_at_ci_0_1) CL_TH_FN(&th_vec_at_ci_0_1), 177, 2, {'X','J',0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nilt_rr_0_1(TH_PARAMS) { if (!((int64_t)r0 <  (int64_t)r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nilt_rr_0_1[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nilt_rr_0_1 = {CL_NAT_INIT("\x48\x39\xf7\x0f\x8d\x00\x00\x00\x00", 9, 1, ho_st_br_nilt_rr_0_1) CL_TH_FN(&th_br_nilt_rr_0_1), 177, 1, {'J',0,0,0}};
+static const Stencil st_br_nilt_rr_0_1 = {CL_NAT_INIT("\x48\x39\xf7\x0f\x8d\x00\x00\x00\x00", 9, 1, ho_st_br_nilt_rr_0_1) CL_TH_FN(&th_br_nilt_rr_0_1), 178, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nile_rr_0_1(TH_PARAMS) { if (!((int64_t)r0 <= (int64_t)r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nile_rr_0_1[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nile_rr_0_1 = {CL_NAT_INIT("\x48\x39\xf7\x0f\x8f\x00\x00\x00\x00", 9, 1, ho_st_br_nile_rr_0_1) CL_TH_FN(&th_br_nile_rr_0_1), 178, 1, {'J',0,0,0}};
+static const Stencil st_br_nile_rr_0_1 = {CL_NAT_INIT("\x48\x39\xf7\x0f\x8f\x00\x00\x00\x00", 9, 1, ho_st_br_nile_rr_0_1) CL_TH_FN(&th_br_nile_rr_0_1), 179, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nigt_rr_0_1(TH_PARAMS) { if (!((int64_t)r0 >  (int64_t)r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nigt_rr_0_1[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nigt_rr_0_1 = {CL_NAT_INIT("\x48\x39\xf7\x0f\x8e\x00\x00\x00\x00", 9, 1, ho_st_br_nigt_rr_0_1) CL_TH_FN(&th_br_nigt_rr_0_1), 179, 1, {'J',0,0,0}};
+static const Stencil st_br_nigt_rr_0_1 = {CL_NAT_INIT("\x48\x39\xf7\x0f\x8e\x00\x00\x00\x00", 9, 1, ho_st_br_nigt_rr_0_1) CL_TH_FN(&th_br_nigt_rr_0_1), 180, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nige_rr_0_1(TH_PARAMS) { if (!((int64_t)r0 >= (int64_t)r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nige_rr_0_1[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nige_rr_0_1 = {CL_NAT_INIT("\x48\x39\xf7\x0f\x8c\x00\x00\x00\x00", 9, 1, ho_st_br_nige_rr_0_1) CL_TH_FN(&th_br_nige_rr_0_1), 180, 1, {'J',0,0,0}};
+static const Stencil st_br_nige_rr_0_1 = {CL_NAT_INIT("\x48\x39\xf7\x0f\x8c\x00\x00\x00\x00", 9, 1, ho_st_br_nige_rr_0_1) CL_TH_FN(&th_br_nige_rr_0_1), 181, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nieq_rr_0_1(TH_PARAMS) { if (!(r0 == r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nieq_rr_0_1[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nieq_rr_0_1 = {CL_NAT_INIT("\x48\x39\xf7\x75\x08\x48\x89\xfe\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nieq_rr_0_1) CL_TH_FN(&th_br_nieq_rr_0_1), 181, 1, {'J',0,0,0}};
+static const Stencil st_br_nieq_rr_0_1 = {CL_NAT_INIT("\x48\x39\xf7\x75\x08\x48\x89\xfe\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nieq_rr_0_1) CL_TH_FN(&th_br_nieq_rr_0_1), 182, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nine_rr_0_1(TH_PARAMS) { if (!(r0 != r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nine_rr_0_1[] = {{5,'N',-4},{13,'J',-4}};
 #endif
-static const Stencil st_br_nine_rr_0_1 = {CL_NAT_INIT("\x48\x39\xf7\x0f\x85\x00\x00\x00\x00\x48\x89\xfe\xe9\x00\x00\x00\x00", 17, 2, ho_st_br_nine_rr_0_1) CL_TH_FN(&th_br_nine_rr_0_1), 182, 1, {'J',0,0,0}};
+static const Stencil st_br_nine_rr_0_1 = {CL_NAT_INIT("\x48\x39\xf7\x0f\x85\x00\x00\x00\x00\x48\x89\xfe\xe9\x00\x00\x00\x00", 17, 2, ho_st_br_nine_rr_0_1) CL_TH_FN(&th_br_nine_rr_0_1), 183, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_0_1_0(TH_PARAMS) { r0 = r1 + r0 - 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_iadd_rrr_0_1_0 = {CL_NAT_INIT("\x48\x01\xf7\x48\xff\xcf", 6, 0, 0) CL_TH_FN(&th_iadd_rrr_0_1_0), 183, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_0_1_0 = {CL_NAT_INIT("\x48\x01\xf7\x48\xff\xcf", 6, 0, 0) CL_TH_FN(&th_iadd_rrr_0_1_0), 184, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_0_1_0(TH_PARAMS) { r0 = r1 - r0 + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_isub_rrr_0_1_0 = {CL_NAT_INIT("\x48\x89\xf0\x48\x29\xf8\x48\xff\xc0\x48\x89\xc7", 12, 0, 0) CL_TH_FN(&th_isub_rrr_0_1_0), 184, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_0_1_0 = {CL_NAT_INIT("\x48\x89\xf0\x48\x29\xf8\x48\xff\xc0\x48\x89\xc7", 12, 0, 0) CL_TH_FN(&th_isub_rrr_0_1_0), 185, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_0_1_0(TH_PARAMS) { r0 = (uint64_t)((int64_t)r1 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_imul_rrr_0_1_0 = {CL_NAT_INIT("\x48\x89\xf0\x48\xd1\xf8\x48\xff\xcf\x48\x0f\xaf\xf8\x48\xff\xc7", 16, 0, 0) CL_TH_FN(&th_imul_rrr_0_1_0), 185, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_0_1_0 = {CL_NAT_INIT("\x48\x89\xf0\x48\xd1\xf8\x48\xff\xcf\x48\x0f\xaf\xf8\x48\xff\xc7", 16, 0, 0) CL_TH_FN(&th_imul_rrr_0_1_0), 186, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_0_1_1(TH_PARAMS) { r0 = r1 + r1 - 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_iadd_rrr_0_1_1 = {CL_NAT_INIT("\x48\x8d\x3c\x75\xff\xff\xff\xff", 8, 0, 0) CL_TH_FN(&th_iadd_rrr_0_1_1), 186, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_0_1_1 = {CL_NAT_INIT("\x48\x8d\x3c\x75\xff\xff\xff\xff", 8, 0, 0) CL_TH_FN(&th_iadd_rrr_0_1_1), 187, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_0_1_1(TH_PARAMS) { r0 = r1 - r1 + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_isub_rrr_0_1_1 = {CL_NAT_INIT("\xbf\x01\x00\x00\x00", 5, 0, 0) CL_TH_FN(&th_isub_rrr_0_1_1), 187, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_0_1_1 = {CL_NAT_INIT("\xbf\x01\x00\x00\x00", 5, 0, 0) CL_TH_FN(&th_isub_rrr_0_1_1), 188, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_0_1_1(TH_PARAMS) { r0 = (uint64_t)((int64_t)r1 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_imul_rrr_0_1_1 = {CL_NAT_INIT("\x48\x8d\x7e\xff\x48\x89\xf0\x48\xd1\xf8\x48\x0f\xaf\xf8\x48\xff\xc7", 17, 0, 0) CL_TH_FN(&th_imul_rrr_0_1_1), 188, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_0_1_1 = {CL_NAT_INIT("\x48\x8d\x7e\xff\x48\x89\xf0\x48\xd1\xf8\x48\x0f\xaf\xf8\x48\xff\xc7", 17, 0, 0) CL_TH_FN(&th_imul_rrr_0_1_1), 189, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_0_1_2(TH_PARAMS) { r0 = r1 + r2 - 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_iadd_rrr_0_1_2 = {CL_NAT_INIT("\x48\x8d\x3c\x16\x48\xff\xcf", 7, 0, 0) CL_TH_FN(&th_iadd_rrr_0_1_2), 189, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_0_1_2 = {CL_NAT_INIT("\x48\x8d\x3c\x16\x48\xff\xcf", 7, 0, 0) CL_TH_FN(&th_iadd_rrr_0_1_2), 190, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_0_1_2(TH_PARAMS) { r0 = r1 - r2 + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_isub_rrr_0_1_2 = {CL_NAT_INIT("\x48\x89\xf7\x48\x29\xd7\x48\xff\xc7", 9, 0, 0) CL_TH_FN(&th_isub_rrr_0_1_2), 190, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_0_1_2 = {CL_NAT_INIT("\x48\x89\xf7\x48\x29\xd7\x48\xff\xc7", 9, 0, 0) CL_TH_FN(&th_isub_rrr_0_1_2), 191, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_0_1_2(TH_PARAMS) { r0 = (uint64_t)((int64_t)r1 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_imul_rrr_0_1_2 = {CL_NAT_INIT("\x48\x89\xf0\x48\xd1\xf8\x48\x8d\x7a\xff\x48\x0f\xaf\xf8\x48\xff\xc7", 17, 0, 0) CL_TH_FN(&th_imul_rrr_0_1_2), 191, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_0_1_2 = {CL_NAT_INIT("\x48\x89\xf0\x48\xd1\xf8\x48\x8d\x7a\xff\x48\x0f\xaf\xf8\x48\xff\xc7", 17, 0, 0) CL_TH_FN(&th_imul_rrr_0_1_2), 192, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_0_1_3(TH_PARAMS) { r0 = r1 + r3 - 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_iadd_rrr_0_1_3 = {CL_NAT_INIT("\x48\x8d\x3c\x0e\x48\xff\xcf", 7, 0, 0) CL_TH_FN(&th_iadd_rrr_0_1_3), 192, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_0_1_3 = {CL_NAT_INIT("\x48\x8d\x3c\x0e\x48\xff\xcf", 7, 0, 0) CL_TH_FN(&th_iadd_rrr_0_1_3), 193, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_0_1_3(TH_PARAMS) { r0 = r1 - r3 + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_isub_rrr_0_1_3 = {CL_NAT_INIT("\x48\x89\xf7\x48\x29\xcf\x48\xff\xc7", 9, 0, 0) CL_TH_FN(&th_isub_rrr_0_1_3), 193, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_0_1_3 = {CL_NAT_INIT("\x48\x89\xf7\x48\x29\xcf\x48\xff\xc7", 9, 0, 0) CL_TH_FN(&th_isub_rrr_0_1_3), 194, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_0_1_3(TH_PARAMS) { r0 = (uint64_t)((int64_t)r1 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_imul_rrr_0_1_3 = {CL_NAT_INIT("\x48\x89\xf0\x48\xd1\xf8\x48\x8d\x79\xff\x48\x0f\xaf\xf8\x48\xff\xc7", 17, 0, 0) CL_TH_FN(&th_imul_rrr_0_1_3), 194, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_0_1_3 = {CL_NAT_INIT("\x48\x89\xf0\x48\xd1\xf8\x48\x8d\x79\xff\x48\x0f\xaf\xf8\x48\xff\xc7", 17, 0, 0) CL_TH_FN(&th_imul_rrr_0_1_3), 195, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_0_1_4(TH_PARAMS) { r0 = r1 + r4 - 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_iadd_rrr_0_1_4 = {CL_NAT_INIT("\x4a\x8d\x3c\x06\x48\xff\xcf", 7, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_0_1_4)), 195, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_0_1_4 = {CL_NAT_INIT("\x4a\x8d\x3c\x06\x48\xff\xcf", 7, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_0_1_4)), 196, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_0_1_4(TH_PARAMS) { r0 = r1 - r4 + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_isub_rrr_0_1_4 = {CL_NAT_INIT("\x48\x89\xf7\x4c\x29\xc7\x48\xff\xc7", 9, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_0_1_4)), 196, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_0_1_4 = {CL_NAT_INIT("\x48\x89\xf7\x4c\x29\xc7\x48\xff\xc7", 9, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_0_1_4)), 197, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_0_1_4(TH_PARAMS) { r0 = (uint64_t)((int64_t)r1 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_imul_rrr_0_1_4 = {CL_NAT_INIT("\x48\x89\xf0\x48\xd1\xf8\x49\x8d\x78\xff\x48\x0f\xaf\xf8\x48\xff\xc7", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_0_1_4)), 197, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_0_1_4 = {CL_NAT_INIT("\x48\x89\xf0\x48\xd1\xf8\x49\x8d\x78\xff\x48\x0f\xaf\xf8\x48\xff\xc7", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_0_1_4)), 198, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_mov_rr_0_2(TH_PARAMS) { r0 = r2; TH_NEXT(0); }
 #endif
-static const Stencil st_mov_rr_0_2 = {CL_NAT_INIT("\x48\x89\xd7", 3, 0, 0) CL_TH_FN(&th_mov_rr_0_2), 198, 0, {0,0,0,0}};
+static const Stencil st_mov_rr_0_2 = {CL_NAT_INIT("\x48\x89\xd7", 3, 0, 0) CL_TH_FN(&th_mov_rr_0_2), 199, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rri_0_2(TH_PARAMS) { r0 = r2 + ip[0]; TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_iadd_rri_0_2[] = {{3,'X',0}};
 #endif
-static const Stencil st_iadd_rri_0_2 = {CL_NAT_INIT("\x48\x8d\xba\x00\x00\x00\x00", 7, 1, ho_st_iadd_rri_0_2) CL_TH_FN(&th_iadd_rri_0_2), 199, 1, {'X',0,0,0}};
+static const Stencil st_iadd_rri_0_2 = {CL_NAT_INIT("\x48\x8d\xba\x00\x00\x00\x00", 7, 1, ho_st_iadd_rri_0_2) CL_TH_FN(&th_iadd_rri_0_2), 200, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rri_0_2(TH_PARAMS) { r0 = (r2 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_imul_rri_0_2[] = {{7,'X',0}};
 #endif
-static const Stencil st_imul_rri_0_2 = {CL_NAT_INIT("\x48\x8d\x42\xff\x48\xc7\xc7\x00\x00\x00\x00\x48\x0f\xaf\xf8\x48\xff\xc7", 18, 1, ho_st_imul_rri_0_2) CL_TH_FN(&th_imul_rri_0_2), 200, 1, {'X',0,0,0}};
+static const Stencil st_imul_rri_0_2 = {CL_NAT_INIT("\x48\x8d\x42\xff\x48\xc7\xc7\x00\x00\x00\x00\x48\x0f\xaf\xf8\x48\xff\xc7", 18, 1, ho_st_imul_rri_0_2) CL_TH_FN(&th_imul_rri_0_2), 201, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_head_rr_0_2(TH_PARAMS) { r0 = P(r2)[1]; TH_NEXT(0); }
 #endif
-static const Stencil st_head_rr_0_2 = {CL_NAT_INIT("\x48\x8b\x7a\x08", 4, 0, 0) CL_TH_FN(&th_head_rr_0_2), 201, 0, {0,0,0,0}};
+static const Stencil st_head_rr_0_2 = {CL_NAT_INIT("\x48\x8b\x7a\x08", 4, 0, 0) CL_TH_FN(&th_head_rr_0_2), 202, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_tail_rr_0_2(TH_PARAMS) { r0 = P(r2)[2]; TH_NEXT(0); }
 #endif
-static const Stencil st_tail_rr_0_2 = {CL_NAT_INIT("\x48\x8b\x7a\x10", 4, 0, 0) CL_TH_FN(&th_tail_rr_0_2), 202, 0, {0,0,0,0}};
+static const Stencil st_tail_rr_0_2 = {CL_NAT_INIT("\x48\x8b\x7a\x10", 4, 0, 0) CL_TH_FN(&th_tail_rr_0_2), 203, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_upval_rr_0_2(TH_PARAMS) { r0 = *(V *)((char *)P(r2) + ((int64_t)ip[0])); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_upval_rr_0_2[] = {{3,'X',0}};
 #endif
-static const Stencil st_upval_rr_0_2 = {CL_NAT_INIT("\x48\x8b\xba\x00\x00\x00\x00", 7, 1, ho_st_upval_rr_0_2) CL_TH_FN(&th_upval_rr_0_2), 203, 1, {'X',0,0,0}};
+static const Stencil st_upval_rr_0_2 = {CL_NAT_INIT("\x48\x8b\xba\x00\x00\x00\x00", 7, 1, ho_st_upval_rr_0_2) CL_TH_FN(&th_upval_rr_0_2), 204, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_vec_at_ci_0_2(TH_PARAMS) {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
   if (UNLIKELY(idx > VEC_LEN(r2))) TH_GOTO(ip[1]);
@@ -1468,148 +1482,148 @@ static __attribute__((unused)) CL_CC uint64_t th_vec_at_ci_0_2(TH_PARAMS) {   ui
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_vec_at_ci_0_2[] = {{9,'X',0},{15,'J',-4},{50,'J',-4},{58,'X',0}};
 #endif
-static const Stencil st_vec_at_ci_0_2 = {CL_NAT_INIT("\x48\x89\xd0\x48\xc1\xe8\x22\x48\x3d\x00\x00\x00\x00\x0f\x82\x00\x00\x00\x00\x49\x8b\x44\x24\x18\x48\x89\xd3\x48\xd1\xeb\x49\xba\xf8\xff\xff\xff\x01\x00\x00\x00\x49\x21\xda\x42\xf6\x04\x10\xf0\x0f\x85\x00\x00\x00\x00\x4c\x01\xd0\xbf\x00\x00\x00\x00\x48\x8b\x3c\xf8", 66, 4, ho_st_vec_at_ci_0_2) CL_TH_FN(&th_vec_at_ci_0_2), 204, 2, {'X','J',0,0}};
+static const Stencil st_vec_at_ci_0_2 = {CL_NAT_INIT("\x48\x89\xd0\x48\xc1\xe8\x22\x48\x3d\x00\x00\x00\x00\x0f\x82\x00\x00\x00\x00\x49\x8b\x44\x24\x18\x48\x89\xd3\x48\xd1\xeb\x49\xba\xf8\xff\xff\xff\x01\x00\x00\x00\x49\x21\xda\x42\xf6\x04\x10\xf0\x0f\x85\x00\x00\x00\x00\x4c\x01\xd0\xbf\x00\x00\x00\x00\x48\x8b\x3c\xf8", 66, 4, ho_st_vec_at_ci_0_2) CL_TH_FN(&th_vec_at_ci_0_2), 205, 2, {'X','J',0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nilt_rr_0_2(TH_PARAMS) { if (!((int64_t)r0 <  (int64_t)r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nilt_rr_0_2[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nilt_rr_0_2 = {CL_NAT_INIT("\x48\x39\xd7\x0f\x8d\x00\x00\x00\x00", 9, 1, ho_st_br_nilt_rr_0_2) CL_TH_FN(&th_br_nilt_rr_0_2), 205, 1, {'J',0,0,0}};
+static const Stencil st_br_nilt_rr_0_2 = {CL_NAT_INIT("\x48\x39\xd7\x0f\x8d\x00\x00\x00\x00", 9, 1, ho_st_br_nilt_rr_0_2) CL_TH_FN(&th_br_nilt_rr_0_2), 206, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nile_rr_0_2(TH_PARAMS) { if (!((int64_t)r0 <= (int64_t)r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nile_rr_0_2[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nile_rr_0_2 = {CL_NAT_INIT("\x48\x39\xd7\x0f\x8f\x00\x00\x00\x00", 9, 1, ho_st_br_nile_rr_0_2) CL_TH_FN(&th_br_nile_rr_0_2), 206, 1, {'J',0,0,0}};
+static const Stencil st_br_nile_rr_0_2 = {CL_NAT_INIT("\x48\x39\xd7\x0f\x8f\x00\x00\x00\x00", 9, 1, ho_st_br_nile_rr_0_2) CL_TH_FN(&th_br_nile_rr_0_2), 207, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nigt_rr_0_2(TH_PARAMS) { if (!((int64_t)r0 >  (int64_t)r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nigt_rr_0_2[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nigt_rr_0_2 = {CL_NAT_INIT("\x48\x39\xd7\x0f\x8e\x00\x00\x00\x00", 9, 1, ho_st_br_nigt_rr_0_2) CL_TH_FN(&th_br_nigt_rr_0_2), 207, 1, {'J',0,0,0}};
+static const Stencil st_br_nigt_rr_0_2 = {CL_NAT_INIT("\x48\x39\xd7\x0f\x8e\x00\x00\x00\x00", 9, 1, ho_st_br_nigt_rr_0_2) CL_TH_FN(&th_br_nigt_rr_0_2), 208, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nige_rr_0_2(TH_PARAMS) { if (!((int64_t)r0 >= (int64_t)r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nige_rr_0_2[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nige_rr_0_2 = {CL_NAT_INIT("\x48\x39\xd7\x0f\x8c\x00\x00\x00\x00", 9, 1, ho_st_br_nige_rr_0_2) CL_TH_FN(&th_br_nige_rr_0_2), 208, 1, {'J',0,0,0}};
+static const Stencil st_br_nige_rr_0_2 = {CL_NAT_INIT("\x48\x39\xd7\x0f\x8c\x00\x00\x00\x00", 9, 1, ho_st_br_nige_rr_0_2) CL_TH_FN(&th_br_nige_rr_0_2), 209, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nieq_rr_0_2(TH_PARAMS) { if (!(r0 == r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nieq_rr_0_2[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nieq_rr_0_2 = {CL_NAT_INIT("\x48\x39\xd7\x75\x08\x48\x89\xfa\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nieq_rr_0_2) CL_TH_FN(&th_br_nieq_rr_0_2), 209, 1, {'J',0,0,0}};
+static const Stencil st_br_nieq_rr_0_2 = {CL_NAT_INIT("\x48\x39\xd7\x75\x08\x48\x89\xfa\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nieq_rr_0_2) CL_TH_FN(&th_br_nieq_rr_0_2), 210, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nine_rr_0_2(TH_PARAMS) { if (!(r0 != r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nine_rr_0_2[] = {{5,'N',-4},{13,'J',-4}};
 #endif
-static const Stencil st_br_nine_rr_0_2 = {CL_NAT_INIT("\x48\x39\xd7\x0f\x85\x00\x00\x00\x00\x48\x89\xfa\xe9\x00\x00\x00\x00", 17, 2, ho_st_br_nine_rr_0_2) CL_TH_FN(&th_br_nine_rr_0_2), 210, 1, {'J',0,0,0}};
+static const Stencil st_br_nine_rr_0_2 = {CL_NAT_INIT("\x48\x39\xd7\x0f\x85\x00\x00\x00\x00\x48\x89\xfa\xe9\x00\x00\x00\x00", 17, 2, ho_st_br_nine_rr_0_2) CL_TH_FN(&th_br_nine_rr_0_2), 211, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_0_2_0(TH_PARAMS) { r0 = r2 + r0 - 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_iadd_rrr_0_2_0 = {CL_NAT_INIT("\x48\x01\xd7\x48\xff\xcf", 6, 0, 0) CL_TH_FN(&th_iadd_rrr_0_2_0), 211, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_0_2_0 = {CL_NAT_INIT("\x48\x01\xd7\x48\xff\xcf", 6, 0, 0) CL_TH_FN(&th_iadd_rrr_0_2_0), 212, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_0_2_0(TH_PARAMS) { r0 = r2 - r0 + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_isub_rrr_0_2_0 = {CL_NAT_INIT("\x48\x89\xd0\x48\x29\xf8\x48\xff\xc0\x48\x89\xc7", 12, 0, 0) CL_TH_FN(&th_isub_rrr_0_2_0), 212, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_0_2_0 = {CL_NAT_INIT("\x48\x89\xd0\x48\x29\xf8\x48\xff\xc0\x48\x89\xc7", 12, 0, 0) CL_TH_FN(&th_isub_rrr_0_2_0), 213, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_0_2_0(TH_PARAMS) { r0 = (uint64_t)((int64_t)r2 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_imul_rrr_0_2_0 = {CL_NAT_INIT("\x48\x89\xd0\x48\xd1\xf8\x48\xff\xcf\x48\x0f\xaf\xf8\x48\xff\xc7", 16, 0, 0) CL_TH_FN(&th_imul_rrr_0_2_0), 213, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_0_2_0 = {CL_NAT_INIT("\x48\x89\xd0\x48\xd1\xf8\x48\xff\xcf\x48\x0f\xaf\xf8\x48\xff\xc7", 16, 0, 0) CL_TH_FN(&th_imul_rrr_0_2_0), 214, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_0_2_1(TH_PARAMS) { r0 = r2 + r1 - 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_iadd_rrr_0_2_1 = {CL_NAT_INIT("\x48\x8d\x3c\x16\x48\xff\xcf", 7, 0, 0) CL_TH_FN(&th_iadd_rrr_0_2_1), 214, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_0_2_1 = {CL_NAT_INIT("\x48\x8d\x3c\x16\x48\xff\xcf", 7, 0, 0) CL_TH_FN(&th_iadd_rrr_0_2_1), 215, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_0_2_1(TH_PARAMS) { r0 = r2 - r1 + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_isub_rrr_0_2_1 = {CL_NAT_INIT("\x48\x89\xd7\x48\x29\xf7\x48\xff\xc7", 9, 0, 0) CL_TH_FN(&th_isub_rrr_0_2_1), 215, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_0_2_1 = {CL_NAT_INIT("\x48\x89\xd7\x48\x29\xf7\x48\xff\xc7", 9, 0, 0) CL_TH_FN(&th_isub_rrr_0_2_1), 216, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_0_2_1(TH_PARAMS) { r0 = (uint64_t)((int64_t)r2 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_imul_rrr_0_2_1 = {CL_NAT_INIT("\x48\x89\xd0\x48\xd1\xf8\x48\x8d\x7e\xff\x48\x0f\xaf\xf8\x48\xff\xc7", 17, 0, 0) CL_TH_FN(&th_imul_rrr_0_2_1), 216, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_0_2_1 = {CL_NAT_INIT("\x48\x89\xd0\x48\xd1\xf8\x48\x8d\x7e\xff\x48\x0f\xaf\xf8\x48\xff\xc7", 17, 0, 0) CL_TH_FN(&th_imul_rrr_0_2_1), 217, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_0_2_2(TH_PARAMS) { r0 = r2 + r2 - 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_iadd_rrr_0_2_2 = {CL_NAT_INIT("\x48\x8d\x3c\x55\xff\xff\xff\xff", 8, 0, 0) CL_TH_FN(&th_iadd_rrr_0_2_2), 217, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_0_2_2 = {CL_NAT_INIT("\x48\x8d\x3c\x55\xff\xff\xff\xff", 8, 0, 0) CL_TH_FN(&th_iadd_rrr_0_2_2), 218, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_0_2_2(TH_PARAMS) { r0 = r2 - r2 + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_isub_rrr_0_2_2 = {CL_NAT_INIT("\xbf\x01\x00\x00\x00", 5, 0, 0) CL_TH_FN(&th_isub_rrr_0_2_2), 218, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_0_2_2 = {CL_NAT_INIT("\xbf\x01\x00\x00\x00", 5, 0, 0) CL_TH_FN(&th_isub_rrr_0_2_2), 219, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_0_2_2(TH_PARAMS) { r0 = (uint64_t)((int64_t)r2 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_imul_rrr_0_2_2 = {CL_NAT_INIT("\x48\x8d\x7a\xff\x48\x89\xd0\x48\xd1\xf8\x48\x0f\xaf\xf8\x48\xff\xc7", 17, 0, 0) CL_TH_FN(&th_imul_rrr_0_2_2), 219, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_0_2_2 = {CL_NAT_INIT("\x48\x8d\x7a\xff\x48\x89\xd0\x48\xd1\xf8\x48\x0f\xaf\xf8\x48\xff\xc7", 17, 0, 0) CL_TH_FN(&th_imul_rrr_0_2_2), 220, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_0_2_3(TH_PARAMS) { r0 = r2 + r3 - 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_iadd_rrr_0_2_3 = {CL_NAT_INIT("\x48\x8d\x3c\x0a\x48\xff\xcf", 7, 0, 0) CL_TH_FN(&th_iadd_rrr_0_2_3), 220, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_0_2_3 = {CL_NAT_INIT("\x48\x8d\x3c\x0a\x48\xff\xcf", 7, 0, 0) CL_TH_FN(&th_iadd_rrr_0_2_3), 221, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_0_2_3(TH_PARAMS) { r0 = r2 - r3 + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_isub_rrr_0_2_3 = {CL_NAT_INIT("\x48\x89\xd7\x48\x29\xcf\x48\xff\xc7", 9, 0, 0) CL_TH_FN(&th_isub_rrr_0_2_3), 221, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_0_2_3 = {CL_NAT_INIT("\x48\x89\xd7\x48\x29\xcf\x48\xff\xc7", 9, 0, 0) CL_TH_FN(&th_isub_rrr_0_2_3), 222, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_0_2_3(TH_PARAMS) { r0 = (uint64_t)((int64_t)r2 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_imul_rrr_0_2_3 = {CL_NAT_INIT("\x48\x89\xd0\x48\xd1\xf8\x48\x8d\x79\xff\x48\x0f\xaf\xf8\x48\xff\xc7", 17, 0, 0) CL_TH_FN(&th_imul_rrr_0_2_3), 222, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_0_2_3 = {CL_NAT_INIT("\x48\x89\xd0\x48\xd1\xf8\x48\x8d\x79\xff\x48\x0f\xaf\xf8\x48\xff\xc7", 17, 0, 0) CL_TH_FN(&th_imul_rrr_0_2_3), 223, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_0_2_4(TH_PARAMS) { r0 = r2 + r4 - 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_iadd_rrr_0_2_4 = {CL_NAT_INIT("\x4a\x8d\x3c\x02\x48\xff\xcf", 7, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_0_2_4)), 223, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_0_2_4 = {CL_NAT_INIT("\x4a\x8d\x3c\x02\x48\xff\xcf", 7, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_0_2_4)), 224, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_0_2_4(TH_PARAMS) { r0 = r2 - r4 + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_isub_rrr_0_2_4 = {CL_NAT_INIT("\x48\x89\xd7\x4c\x29\xc7\x48\xff\xc7", 9, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_0_2_4)), 224, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_0_2_4 = {CL_NAT_INIT("\x48\x89\xd7\x4c\x29\xc7\x48\xff\xc7", 9, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_0_2_4)), 225, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_0_2_4(TH_PARAMS) { r0 = (uint64_t)((int64_t)r2 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_imul_rrr_0_2_4 = {CL_NAT_INIT("\x48\x89\xd0\x48\xd1\xf8\x49\x8d\x78\xff\x48\x0f\xaf\xf8\x48\xff\xc7", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_0_2_4)), 225, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_0_2_4 = {CL_NAT_INIT("\x48\x89\xd0\x48\xd1\xf8\x49\x8d\x78\xff\x48\x0f\xaf\xf8\x48\xff\xc7", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_0_2_4)), 226, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_mov_rr_0_3(TH_PARAMS) { r0 = r3; TH_NEXT(0); }
 #endif
-static const Stencil st_mov_rr_0_3 = {CL_NAT_INIT("\x48\x89\xcf", 3, 0, 0) CL_TH_FN(&th_mov_rr_0_3), 226, 0, {0,0,0,0}};
+static const Stencil st_mov_rr_0_3 = {CL_NAT_INIT("\x48\x89\xcf", 3, 0, 0) CL_TH_FN(&th_mov_rr_0_3), 227, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rri_0_3(TH_PARAMS) { r0 = r3 + ip[0]; TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_iadd_rri_0_3[] = {{3,'X',0}};
 #endif
-static const Stencil st_iadd_rri_0_3 = {CL_NAT_INIT("\x48\x8d\xb9\x00\x00\x00\x00", 7, 1, ho_st_iadd_rri_0_3) CL_TH_FN(&th_iadd_rri_0_3), 227, 1, {'X',0,0,0}};
+static const Stencil st_iadd_rri_0_3 = {CL_NAT_INIT("\x48\x8d\xb9\x00\x00\x00\x00", 7, 1, ho_st_iadd_rri_0_3) CL_TH_FN(&th_iadd_rri_0_3), 228, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rri_0_3(TH_PARAMS) { r0 = (r3 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_imul_rri_0_3[] = {{7,'X',0}};
 #endif
-static const Stencil st_imul_rri_0_3 = {CL_NAT_INIT("\x48\x8d\x41\xff\x48\xc7\xc7\x00\x00\x00\x00\x48\x0f\xaf\xf8\x48\xff\xc7", 18, 1, ho_st_imul_rri_0_3) CL_TH_FN(&th_imul_rri_0_3), 228, 1, {'X',0,0,0}};
+static const Stencil st_imul_rri_0_3 = {CL_NAT_INIT("\x48\x8d\x41\xff\x48\xc7\xc7\x00\x00\x00\x00\x48\x0f\xaf\xf8\x48\xff\xc7", 18, 1, ho_st_imul_rri_0_3) CL_TH_FN(&th_imul_rri_0_3), 229, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_head_rr_0_3(TH_PARAMS) { r0 = P(r3)[1]; TH_NEXT(0); }
 #endif
-static const Stencil st_head_rr_0_3 = {CL_NAT_INIT("\x48\x8b\x79\x08", 4, 0, 0) CL_TH_FN(&th_head_rr_0_3), 229, 0, {0,0,0,0}};
+static const Stencil st_head_rr_0_3 = {CL_NAT_INIT("\x48\x8b\x79\x08", 4, 0, 0) CL_TH_FN(&th_head_rr_0_3), 230, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_tail_rr_0_3(TH_PARAMS) { r0 = P(r3)[2]; TH_NEXT(0); }
 #endif
-static const Stencil st_tail_rr_0_3 = {CL_NAT_INIT("\x48\x8b\x79\x10", 4, 0, 0) CL_TH_FN(&th_tail_rr_0_3), 230, 0, {0,0,0,0}};
+static const Stencil st_tail_rr_0_3 = {CL_NAT_INIT("\x48\x8b\x79\x10", 4, 0, 0) CL_TH_FN(&th_tail_rr_0_3), 231, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_upval_rr_0_3(TH_PARAMS) { r0 = *(V *)((char *)P(r3) + ((int64_t)ip[0])); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_upval_rr_0_3[] = {{3,'X',0}};
 #endif
-static const Stencil st_upval_rr_0_3 = {CL_NAT_INIT("\x48\x8b\xb9\x00\x00\x00\x00", 7, 1, ho_st_upval_rr_0_3) CL_TH_FN(&th_upval_rr_0_3), 231, 1, {'X',0,0,0}};
+static const Stencil st_upval_rr_0_3 = {CL_NAT_INIT("\x48\x8b\xb9\x00\x00\x00\x00", 7, 1, ho_st_upval_rr_0_3) CL_TH_FN(&th_upval_rr_0_3), 232, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_vec_at_ci_0_3(TH_PARAMS) {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
   if (UNLIKELY(idx > VEC_LEN(r3))) TH_GOTO(ip[1]);
@@ -1621,121 +1635,121 @@ static __attribute__((unused)) CL_CC uint64_t th_vec_at_ci_0_3(TH_PARAMS) {   ui
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_vec_at_ci_0_3[] = {{9,'X',0},{15,'J',-4},{50,'J',-4},{58,'X',0}};
 #endif
-static const Stencil st_vec_at_ci_0_3 = {CL_NAT_INIT("\x48\x89\xc8\x48\xc1\xe8\x22\x48\x3d\x00\x00\x00\x00\x0f\x82\x00\x00\x00\x00\x49\x8b\x44\x24\x18\x48\x89\xcb\x48\xd1\xeb\x49\xba\xf8\xff\xff\xff\x01\x00\x00\x00\x49\x21\xda\x42\xf6\x04\x10\xf0\x0f\x85\x00\x00\x00\x00\x4c\x01\xd0\xbf\x00\x00\x00\x00\x48\x8b\x3c\xf8", 66, 4, ho_st_vec_at_ci_0_3) CL_TH_FN(&th_vec_at_ci_0_3), 232, 2, {'X','J',0,0}};
+static const Stencil st_vec_at_ci_0_3 = {CL_NAT_INIT("\x48\x89\xc8\x48\xc1\xe8\x22\x48\x3d\x00\x00\x00\x00\x0f\x82\x00\x00\x00\x00\x49\x8b\x44\x24\x18\x48\x89\xcb\x48\xd1\xeb\x49\xba\xf8\xff\xff\xff\x01\x00\x00\x00\x49\x21\xda\x42\xf6\x04\x10\xf0\x0f\x85\x00\x00\x00\x00\x4c\x01\xd0\xbf\x00\x00\x00\x00\x48\x8b\x3c\xf8", 66, 4, ho_st_vec_at_ci_0_3) CL_TH_FN(&th_vec_at_ci_0_3), 233, 2, {'X','J',0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nilt_rr_0_3(TH_PARAMS) { if (!((int64_t)r0 <  (int64_t)r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nilt_rr_0_3[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nilt_rr_0_3 = {CL_NAT_INIT("\x48\x39\xcf\x0f\x8d\x00\x00\x00\x00", 9, 1, ho_st_br_nilt_rr_0_3) CL_TH_FN(&th_br_nilt_rr_0_3), 233, 1, {'J',0,0,0}};
+static const Stencil st_br_nilt_rr_0_3 = {CL_NAT_INIT("\x48\x39\xcf\x0f\x8d\x00\x00\x00\x00", 9, 1, ho_st_br_nilt_rr_0_3) CL_TH_FN(&th_br_nilt_rr_0_3), 234, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nile_rr_0_3(TH_PARAMS) { if (!((int64_t)r0 <= (int64_t)r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nile_rr_0_3[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nile_rr_0_3 = {CL_NAT_INIT("\x48\x39\xcf\x0f\x8f\x00\x00\x00\x00", 9, 1, ho_st_br_nile_rr_0_3) CL_TH_FN(&th_br_nile_rr_0_3), 234, 1, {'J',0,0,0}};
+static const Stencil st_br_nile_rr_0_3 = {CL_NAT_INIT("\x48\x39\xcf\x0f\x8f\x00\x00\x00\x00", 9, 1, ho_st_br_nile_rr_0_3) CL_TH_FN(&th_br_nile_rr_0_3), 235, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nigt_rr_0_3(TH_PARAMS) { if (!((int64_t)r0 >  (int64_t)r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nigt_rr_0_3[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nigt_rr_0_3 = {CL_NAT_INIT("\x48\x39\xcf\x0f\x8e\x00\x00\x00\x00", 9, 1, ho_st_br_nigt_rr_0_3) CL_TH_FN(&th_br_nigt_rr_0_3), 235, 1, {'J',0,0,0}};
+static const Stencil st_br_nigt_rr_0_3 = {CL_NAT_INIT("\x48\x39\xcf\x0f\x8e\x00\x00\x00\x00", 9, 1, ho_st_br_nigt_rr_0_3) CL_TH_FN(&th_br_nigt_rr_0_3), 236, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nige_rr_0_3(TH_PARAMS) { if (!((int64_t)r0 >= (int64_t)r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nige_rr_0_3[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nige_rr_0_3 = {CL_NAT_INIT("\x48\x39\xcf\x0f\x8c\x00\x00\x00\x00", 9, 1, ho_st_br_nige_rr_0_3) CL_TH_FN(&th_br_nige_rr_0_3), 236, 1, {'J',0,0,0}};
+static const Stencil st_br_nige_rr_0_3 = {CL_NAT_INIT("\x48\x39\xcf\x0f\x8c\x00\x00\x00\x00", 9, 1, ho_st_br_nige_rr_0_3) CL_TH_FN(&th_br_nige_rr_0_3), 237, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nieq_rr_0_3(TH_PARAMS) { if (!(r0 == r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nieq_rr_0_3[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nieq_rr_0_3 = {CL_NAT_INIT("\x48\x39\xcf\x75\x08\x48\x89\xf9\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nieq_rr_0_3) CL_TH_FN(&th_br_nieq_rr_0_3), 237, 1, {'J',0,0,0}};
+static const Stencil st_br_nieq_rr_0_3 = {CL_NAT_INIT("\x48\x39\xcf\x75\x08\x48\x89\xf9\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nieq_rr_0_3) CL_TH_FN(&th_br_nieq_rr_0_3), 238, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nine_rr_0_3(TH_PARAMS) { if (!(r0 != r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nine_rr_0_3[] = {{5,'N',-4},{13,'J',-4}};
 #endif
-static const Stencil st_br_nine_rr_0_3 = {CL_NAT_INIT("\x48\x39\xcf\x0f\x85\x00\x00\x00\x00\x48\x89\xf9\xe9\x00\x00\x00\x00", 17, 2, ho_st_br_nine_rr_0_3) CL_TH_FN(&th_br_nine_rr_0_3), 238, 1, {'J',0,0,0}};
+static const Stencil st_br_nine_rr_0_3 = {CL_NAT_INIT("\x48\x39\xcf\x0f\x85\x00\x00\x00\x00\x48\x89\xf9\xe9\x00\x00\x00\x00", 17, 2, ho_st_br_nine_rr_0_3) CL_TH_FN(&th_br_nine_rr_0_3), 239, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_0_3_0(TH_PARAMS) { r0 = r3 + r0 - 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_iadd_rrr_0_3_0 = {CL_NAT_INIT("\x48\x01\xcf\x48\xff\xcf", 6, 0, 0) CL_TH_FN(&th_iadd_rrr_0_3_0), 239, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_0_3_0 = {CL_NAT_INIT("\x48\x01\xcf\x48\xff\xcf", 6, 0, 0) CL_TH_FN(&th_iadd_rrr_0_3_0), 240, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_0_3_0(TH_PARAMS) { r0 = r3 - r0 + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_isub_rrr_0_3_0 = {CL_NAT_INIT("\x48\x89\xc8\x48\x29\xf8\x48\xff\xc0\x48\x89\xc7", 12, 0, 0) CL_TH_FN(&th_isub_rrr_0_3_0), 240, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_0_3_0 = {CL_NAT_INIT("\x48\x89\xc8\x48\x29\xf8\x48\xff\xc0\x48\x89\xc7", 12, 0, 0) CL_TH_FN(&th_isub_rrr_0_3_0), 241, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_0_3_0(TH_PARAMS) { r0 = (uint64_t)((int64_t)r3 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_imul_rrr_0_3_0 = {CL_NAT_INIT("\x48\x89\xc8\x48\xd1\xf8\x48\xff\xcf\x48\x0f\xaf\xf8\x48\xff\xc7", 16, 0, 0) CL_TH_FN(&th_imul_rrr_0_3_0), 241, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_0_3_0 = {CL_NAT_INIT("\x48\x89\xc8\x48\xd1\xf8\x48\xff\xcf\x48\x0f\xaf\xf8\x48\xff\xc7", 16, 0, 0) CL_TH_FN(&th_imul_rrr_0_3_0), 242, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_0_3_1(TH_PARAMS) { r0 = r3 + r1 - 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_iadd_rrr_0_3_1 = {CL_NAT_INIT("\x48\x8d\x3c\x0e\x48\xff\xcf", 7, 0, 0) CL_TH_FN(&th_iadd_rrr_0_3_1), 242, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_0_3_1 = {CL_NAT_INIT("\x48\x8d\x3c\x0e\x48\xff\xcf", 7, 0, 0) CL_TH_FN(&th_iadd_rrr_0_3_1), 243, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_0_3_1(TH_PARAMS) { r0 = r3 - r1 + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_isub_rrr_0_3_1 = {CL_NAT_INIT("\x48\x89\xcf\x48\x29\xf7\x48\xff\xc7", 9, 0, 0) CL_TH_FN(&th_isub_rrr_0_3_1), 243, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_0_3_1 = {CL_NAT_INIT("\x48\x89\xcf\x48\x29\xf7\x48\xff\xc7", 9, 0, 0) CL_TH_FN(&th_isub_rrr_0_3_1), 244, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_0_3_1(TH_PARAMS) { r0 = (uint64_t)((int64_t)r3 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_imul_rrr_0_3_1 = {CL_NAT_INIT("\x48\x89\xc8\x48\xd1\xf8\x48\x8d\x7e\xff\x48\x0f\xaf\xf8\x48\xff\xc7", 17, 0, 0) CL_TH_FN(&th_imul_rrr_0_3_1), 244, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_0_3_1 = {CL_NAT_INIT("\x48\x89\xc8\x48\xd1\xf8\x48\x8d\x7e\xff\x48\x0f\xaf\xf8\x48\xff\xc7", 17, 0, 0) CL_TH_FN(&th_imul_rrr_0_3_1), 245, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_0_3_2(TH_PARAMS) { r0 = r3 + r2 - 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_iadd_rrr_0_3_2 = {CL_NAT_INIT("\x48\x8d\x3c\x0a\x48\xff\xcf", 7, 0, 0) CL_TH_FN(&th_iadd_rrr_0_3_2), 245, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_0_3_2 = {CL_NAT_INIT("\x48\x8d\x3c\x0a\x48\xff\xcf", 7, 0, 0) CL_TH_FN(&th_iadd_rrr_0_3_2), 246, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_0_3_2(TH_PARAMS) { r0 = r3 - r2 + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_isub_rrr_0_3_2 = {CL_NAT_INIT("\x48\x89\xcf\x48\x29\xd7\x48\xff\xc7", 9, 0, 0) CL_TH_FN(&th_isub_rrr_0_3_2), 246, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_0_3_2 = {CL_NAT_INIT("\x48\x89\xcf\x48\x29\xd7\x48\xff\xc7", 9, 0, 0) CL_TH_FN(&th_isub_rrr_0_3_2), 247, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_0_3_2(TH_PARAMS) { r0 = (uint64_t)((int64_t)r3 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_imul_rrr_0_3_2 = {CL_NAT_INIT("\x48\x89\xc8\x48\xd1\xf8\x48\x8d\x7a\xff\x48\x0f\xaf\xf8\x48\xff\xc7", 17, 0, 0) CL_TH_FN(&th_imul_rrr_0_3_2), 247, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_0_3_2 = {CL_NAT_INIT("\x48\x89\xc8\x48\xd1\xf8\x48\x8d\x7a\xff\x48\x0f\xaf\xf8\x48\xff\xc7", 17, 0, 0) CL_TH_FN(&th_imul_rrr_0_3_2), 248, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_0_3_3(TH_PARAMS) { r0 = r3 + r3 - 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_iadd_rrr_0_3_3 = {CL_NAT_INIT("\x48\x8d\x3c\x4d\xff\xff\xff\xff", 8, 0, 0) CL_TH_FN(&th_iadd_rrr_0_3_3), 248, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_0_3_3 = {CL_NAT_INIT("\x48\x8d\x3c\x4d\xff\xff\xff\xff", 8, 0, 0) CL_TH_FN(&th_iadd_rrr_0_3_3), 249, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_0_3_3(TH_PARAMS) { r0 = r3 - r3 + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_isub_rrr_0_3_3 = {CL_NAT_INIT("\xbf\x01\x00\x00\x00", 5, 0, 0) CL_TH_FN(&th_isub_rrr_0_3_3), 249, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_0_3_3 = {CL_NAT_INIT("\xbf\x01\x00\x00\x00", 5, 0, 0) CL_TH_FN(&th_isub_rrr_0_3_3), 250, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_0_3_3(TH_PARAMS) { r0 = (uint64_t)((int64_t)r3 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_imul_rrr_0_3_3 = {CL_NAT_INIT("\x48\x8d\x79\xff\x48\x89\xc8\x48\xd1\xf8\x48\x0f\xaf\xf8\x48\xff\xc7", 17, 0, 0) CL_TH_FN(&th_imul_rrr_0_3_3), 250, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_0_3_3 = {CL_NAT_INIT("\x48\x8d\x79\xff\x48\x89\xc8\x48\xd1\xf8\x48\x0f\xaf\xf8\x48\xff\xc7", 17, 0, 0) CL_TH_FN(&th_imul_rrr_0_3_3), 251, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_0_3_4(TH_PARAMS) { r0 = r3 + r4 - 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_iadd_rrr_0_3_4 = {CL_NAT_INIT("\x4a\x8d\x3c\x01\x48\xff\xcf", 7, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_0_3_4)), 251, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_0_3_4 = {CL_NAT_INIT("\x4a\x8d\x3c\x01\x48\xff\xcf", 7, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_0_3_4)), 252, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_0_3_4(TH_PARAMS) { r0 = r3 - r4 + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_isub_rrr_0_3_4 = {CL_NAT_INIT("\x48\x89\xcf\x4c\x29\xc7\x48\xff\xc7", 9, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_0_3_4)), 252, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_0_3_4 = {CL_NAT_INIT("\x48\x89\xcf\x4c\x29\xc7\x48\xff\xc7", 9, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_0_3_4)), 253, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_0_3_4(TH_PARAMS) { r0 = (uint64_t)((int64_t)r3 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_imul_rrr_0_3_4 = {CL_NAT_INIT("\x48\x89\xc8\x48\xd1\xf8\x49\x8d\x78\xff\x48\x0f\xaf\xf8\x48\xff\xc7", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_0_3_4)), 253, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_0_3_4 = {CL_NAT_INIT("\x48\x89\xc8\x48\xd1\xf8\x49\x8d\x78\xff\x48\x0f\xaf\xf8\x48\xff\xc7", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_0_3_4)), 254, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_mov_rr_0_4(TH_PARAMS) { r0 = r4; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_mov_rr_0_4 = {CL_NAT_INIT("\x4c\x89\xc7", 3, 0, 0) CL_TH_FN(CL_TH_R4(th_mov_rr_0_4)), 254, 0, {0,0,0,0}};
+static const Stencil st_mov_rr_0_4 = {CL_NAT_INIT("\x4c\x89\xc7", 3, 0, 0) CL_TH_FN(CL_TH_R4(th_mov_rr_0_4)), 255, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rri_0_4(TH_PARAMS) { r0 = r4 + ip[0]; TH_NEXT(1); }
@@ -1744,7 +1758,7 @@ static __attribute__((unused)) CL_CC uint64_t th_iadd_rri_0_4(TH_PARAMS) { r0 = 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_iadd_rri_0_4[] = {{3,'X',0}};
 #endif
-static const Stencil st_iadd_rri_0_4 = {CL_NAT_INIT("\x49\x8d\xb8\x00\x00\x00\x00", 7, 1, ho_st_iadd_rri_0_4) CL_TH_FN(CL_TH_R4(th_iadd_rri_0_4)), 255, 1, {'X',0,0,0}};
+static const Stencil st_iadd_rri_0_4 = {CL_NAT_INIT("\x49\x8d\xb8\x00\x00\x00\x00", 7, 1, ho_st_iadd_rri_0_4) CL_TH_FN(CL_TH_R4(th_iadd_rri_0_4)), 256, 1, {'X',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_imul_rri_0_4(TH_PARAMS) { r0 = (r4 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
@@ -1753,19 +1767,19 @@ static __attribute__((unused)) CL_CC uint64_t th_imul_rri_0_4(TH_PARAMS) { r0 = 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_imul_rri_0_4[] = {{7,'X',0}};
 #endif
-static const Stencil st_imul_rri_0_4 = {CL_NAT_INIT("\x49\x8d\x40\xff\x48\xc7\xc7\x00\x00\x00\x00\x48\x0f\xaf\xf8\x48\xff\xc7", 18, 1, ho_st_imul_rri_0_4) CL_TH_FN(CL_TH_R4(th_imul_rri_0_4)), 256, 1, {'X',0,0,0}};
+static const Stencil st_imul_rri_0_4 = {CL_NAT_INIT("\x49\x8d\x40\xff\x48\xc7\xc7\x00\x00\x00\x00\x48\x0f\xaf\xf8\x48\xff\xc7", 18, 1, ho_st_imul_rri_0_4) CL_TH_FN(CL_TH_R4(th_imul_rri_0_4)), 257, 1, {'X',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_head_rr_0_4(TH_PARAMS) { r0 = P(r4)[1]; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_head_rr_0_4 = {CL_NAT_INIT("\x49\x8b\x78\x08", 4, 0, 0) CL_TH_FN(CL_TH_R4(th_head_rr_0_4)), 257, 0, {0,0,0,0}};
+static const Stencil st_head_rr_0_4 = {CL_NAT_INIT("\x49\x8b\x78\x08", 4, 0, 0) CL_TH_FN(CL_TH_R4(th_head_rr_0_4)), 258, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_tail_rr_0_4(TH_PARAMS) { r0 = P(r4)[2]; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_tail_rr_0_4 = {CL_NAT_INIT("\x49\x8b\x78\x10", 4, 0, 0) CL_TH_FN(CL_TH_R4(th_tail_rr_0_4)), 258, 0, {0,0,0,0}};
+static const Stencil st_tail_rr_0_4 = {CL_NAT_INIT("\x49\x8b\x78\x10", 4, 0, 0) CL_TH_FN(CL_TH_R4(th_tail_rr_0_4)), 259, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_upval_rr_0_4(TH_PARAMS) { r0 = *(V *)((char *)P(r4) + ((int64_t)ip[0])); TH_NEXT(1); }
@@ -1774,7 +1788,7 @@ static __attribute__((unused)) CL_CC uint64_t th_upval_rr_0_4(TH_PARAMS) { r0 = 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_upval_rr_0_4[] = {{3,'X',0}};
 #endif
-static const Stencil st_upval_rr_0_4 = {CL_NAT_INIT("\x49\x8b\xb8\x00\x00\x00\x00", 7, 1, ho_st_upval_rr_0_4) CL_TH_FN(CL_TH_R4(th_upval_rr_0_4)), 259, 1, {'X',0,0,0}};
+static const Stencil st_upval_rr_0_4 = {CL_NAT_INIT("\x49\x8b\xb8\x00\x00\x00\x00", 7, 1, ho_st_upval_rr_0_4) CL_TH_FN(CL_TH_R4(th_upval_rr_0_4)), 260, 1, {'X',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_vec_at_ci_0_4(TH_PARAMS) {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
@@ -1788,7 +1802,7 @@ static __attribute__((unused)) CL_CC uint64_t th_vec_at_ci_0_4(TH_PARAMS) {   ui
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_vec_at_ci_0_4[] = {{9,'X',0},{15,'J',-4},{50,'J',-4},{58,'X',0}};
 #endif
-static const Stencil st_vec_at_ci_0_4 = {CL_NAT_INIT("\x4c\x89\xc0\x48\xc1\xe8\x22\x48\x3d\x00\x00\x00\x00\x0f\x82\x00\x00\x00\x00\x49\x8b\x44\x24\x18\x4c\x89\xc3\x48\xd1\xeb\x49\xba\xf8\xff\xff\xff\x01\x00\x00\x00\x49\x21\xda\x42\xf6\x04\x10\xf0\x0f\x85\x00\x00\x00\x00\x4c\x01\xd0\xbf\x00\x00\x00\x00\x48\x8b\x3c\xf8", 66, 4, ho_st_vec_at_ci_0_4) CL_TH_FN(CL_TH_R4(th_vec_at_ci_0_4)), 260, 2, {'X','J',0,0}};
+static const Stencil st_vec_at_ci_0_4 = {CL_NAT_INIT("\x4c\x89\xc0\x48\xc1\xe8\x22\x48\x3d\x00\x00\x00\x00\x0f\x82\x00\x00\x00\x00\x49\x8b\x44\x24\x18\x4c\x89\xc3\x48\xd1\xeb\x49\xba\xf8\xff\xff\xff\x01\x00\x00\x00\x49\x21\xda\x42\xf6\x04\x10\xf0\x0f\x85\x00\x00\x00\x00\x4c\x01\xd0\xbf\x00\x00\x00\x00\x48\x8b\x3c\xf8", 66, 4, ho_st_vec_at_ci_0_4) CL_TH_FN(CL_TH_R4(th_vec_at_ci_0_4)), 261, 2, {'X','J',0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_br_nilt_rr_0_4(TH_PARAMS) { if (!((int64_t)r0 <  (int64_t)r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
@@ -1797,7 +1811,7 @@ static __attribute__((unused)) CL_CC uint64_t th_br_nilt_rr_0_4(TH_PARAMS) { if 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nilt_rr_0_4[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nilt_rr_0_4 = {CL_NAT_INIT("\x4c\x39\xc7\x0f\x8d\x00\x00\x00\x00", 9, 1, ho_st_br_nilt_rr_0_4) CL_TH_FN(CL_TH_R4(th_br_nilt_rr_0_4)), 261, 1, {'J',0,0,0}};
+static const Stencil st_br_nilt_rr_0_4 = {CL_NAT_INIT("\x4c\x39\xc7\x0f\x8d\x00\x00\x00\x00", 9, 1, ho_st_br_nilt_rr_0_4) CL_TH_FN(CL_TH_R4(th_br_nilt_rr_0_4)), 262, 1, {'J',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_br_nile_rr_0_4(TH_PARAMS) { if (!((int64_t)r0 <= (int64_t)r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
@@ -1806,7 +1820,7 @@ static __attribute__((unused)) CL_CC uint64_t th_br_nile_rr_0_4(TH_PARAMS) { if 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nile_rr_0_4[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nile_rr_0_4 = {CL_NAT_INIT("\x4c\x39\xc7\x0f\x8f\x00\x00\x00\x00", 9, 1, ho_st_br_nile_rr_0_4) CL_TH_FN(CL_TH_R4(th_br_nile_rr_0_4)), 262, 1, {'J',0,0,0}};
+static const Stencil st_br_nile_rr_0_4 = {CL_NAT_INIT("\x4c\x39\xc7\x0f\x8f\x00\x00\x00\x00", 9, 1, ho_st_br_nile_rr_0_4) CL_TH_FN(CL_TH_R4(th_br_nile_rr_0_4)), 263, 1, {'J',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_br_nigt_rr_0_4(TH_PARAMS) { if (!((int64_t)r0 >  (int64_t)r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
@@ -1815,7 +1829,7 @@ static __attribute__((unused)) CL_CC uint64_t th_br_nigt_rr_0_4(TH_PARAMS) { if 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nigt_rr_0_4[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nigt_rr_0_4 = {CL_NAT_INIT("\x4c\x39\xc7\x0f\x8e\x00\x00\x00\x00", 9, 1, ho_st_br_nigt_rr_0_4) CL_TH_FN(CL_TH_R4(th_br_nigt_rr_0_4)), 263, 1, {'J',0,0,0}};
+static const Stencil st_br_nigt_rr_0_4 = {CL_NAT_INIT("\x4c\x39\xc7\x0f\x8e\x00\x00\x00\x00", 9, 1, ho_st_br_nigt_rr_0_4) CL_TH_FN(CL_TH_R4(th_br_nigt_rr_0_4)), 264, 1, {'J',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_br_nige_rr_0_4(TH_PARAMS) { if (!((int64_t)r0 >= (int64_t)r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
@@ -1824,7 +1838,7 @@ static __attribute__((unused)) CL_CC uint64_t th_br_nige_rr_0_4(TH_PARAMS) { if 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nige_rr_0_4[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nige_rr_0_4 = {CL_NAT_INIT("\x4c\x39\xc7\x0f\x8c\x00\x00\x00\x00", 9, 1, ho_st_br_nige_rr_0_4) CL_TH_FN(CL_TH_R4(th_br_nige_rr_0_4)), 264, 1, {'J',0,0,0}};
+static const Stencil st_br_nige_rr_0_4 = {CL_NAT_INIT("\x4c\x39\xc7\x0f\x8c\x00\x00\x00\x00", 9, 1, ho_st_br_nige_rr_0_4) CL_TH_FN(CL_TH_R4(th_br_nige_rr_0_4)), 265, 1, {'J',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_br_nieq_rr_0_4(TH_PARAMS) { if (!(r0 == r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
@@ -1833,7 +1847,7 @@ static __attribute__((unused)) CL_CC uint64_t th_br_nieq_rr_0_4(TH_PARAMS) { if 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nieq_rr_0_4[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nieq_rr_0_4 = {CL_NAT_INIT("\x4c\x39\xc7\x75\x08\x49\x89\xf8\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nieq_rr_0_4) CL_TH_FN(CL_TH_R4(th_br_nieq_rr_0_4)), 265, 1, {'J',0,0,0}};
+static const Stencil st_br_nieq_rr_0_4 = {CL_NAT_INIT("\x4c\x39\xc7\x75\x08\x49\x89\xf8\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nieq_rr_0_4) CL_TH_FN(CL_TH_R4(th_br_nieq_rr_0_4)), 266, 1, {'J',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_br_nine_rr_0_4(TH_PARAMS) { if (!(r0 != r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
@@ -1842,230 +1856,230 @@ static __attribute__((unused)) CL_CC uint64_t th_br_nine_rr_0_4(TH_PARAMS) { if 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nine_rr_0_4[] = {{5,'N',-4},{13,'J',-4}};
 #endif
-static const Stencil st_br_nine_rr_0_4 = {CL_NAT_INIT("\x4c\x39\xc7\x0f\x85\x00\x00\x00\x00\x49\x89\xf8\xe9\x00\x00\x00\x00", 17, 2, ho_st_br_nine_rr_0_4) CL_TH_FN(CL_TH_R4(th_br_nine_rr_0_4)), 266, 1, {'J',0,0,0}};
+static const Stencil st_br_nine_rr_0_4 = {CL_NAT_INIT("\x4c\x39\xc7\x0f\x85\x00\x00\x00\x00\x49\x89\xf8\xe9\x00\x00\x00\x00", 17, 2, ho_st_br_nine_rr_0_4) CL_TH_FN(CL_TH_R4(th_br_nine_rr_0_4)), 267, 1, {'J',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_0_4_0(TH_PARAMS) { r0 = r4 + r0 - 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_iadd_rrr_0_4_0 = {CL_NAT_INIT("\x4c\x01\xc7\x48\xff\xcf", 6, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_0_4_0)), 267, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_0_4_0 = {CL_NAT_INIT("\x4c\x01\xc7\x48\xff\xcf", 6, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_0_4_0)), 268, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_0_4_0(TH_PARAMS) { r0 = r4 - r0 + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_isub_rrr_0_4_0 = {CL_NAT_INIT("\x4c\x89\xc0\x48\x29\xf8\x48\xff\xc0\x48\x89\xc7", 12, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_0_4_0)), 268, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_0_4_0 = {CL_NAT_INIT("\x4c\x89\xc0\x48\x29\xf8\x48\xff\xc0\x48\x89\xc7", 12, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_0_4_0)), 269, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_0_4_0(TH_PARAMS) { r0 = (uint64_t)((int64_t)r4 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_imul_rrr_0_4_0 = {CL_NAT_INIT("\x4c\x89\xc0\x48\xd1\xf8\x48\xff\xcf\x48\x0f\xaf\xf8\x48\xff\xc7", 16, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_0_4_0)), 269, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_0_4_0 = {CL_NAT_INIT("\x4c\x89\xc0\x48\xd1\xf8\x48\xff\xcf\x48\x0f\xaf\xf8\x48\xff\xc7", 16, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_0_4_0)), 270, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_0_4_1(TH_PARAMS) { r0 = r4 + r1 - 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_iadd_rrr_0_4_1 = {CL_NAT_INIT("\x4a\x8d\x3c\x06\x48\xff\xcf", 7, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_0_4_1)), 270, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_0_4_1 = {CL_NAT_INIT("\x4a\x8d\x3c\x06\x48\xff\xcf", 7, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_0_4_1)), 271, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_0_4_1(TH_PARAMS) { r0 = r4 - r1 + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_isub_rrr_0_4_1 = {CL_NAT_INIT("\x4c\x89\xc7\x48\x29\xf7\x48\xff\xc7", 9, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_0_4_1)), 271, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_0_4_1 = {CL_NAT_INIT("\x4c\x89\xc7\x48\x29\xf7\x48\xff\xc7", 9, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_0_4_1)), 272, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_0_4_1(TH_PARAMS) { r0 = (uint64_t)((int64_t)r4 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_imul_rrr_0_4_1 = {CL_NAT_INIT("\x4c\x89\xc0\x48\xd1\xf8\x48\x8d\x7e\xff\x48\x0f\xaf\xf8\x48\xff\xc7", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_0_4_1)), 272, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_0_4_1 = {CL_NAT_INIT("\x4c\x89\xc0\x48\xd1\xf8\x48\x8d\x7e\xff\x48\x0f\xaf\xf8\x48\xff\xc7", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_0_4_1)), 273, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_0_4_2(TH_PARAMS) { r0 = r4 + r2 - 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_iadd_rrr_0_4_2 = {CL_NAT_INIT("\x4a\x8d\x3c\x02\x48\xff\xcf", 7, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_0_4_2)), 273, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_0_4_2 = {CL_NAT_INIT("\x4a\x8d\x3c\x02\x48\xff\xcf", 7, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_0_4_2)), 274, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_0_4_2(TH_PARAMS) { r0 = r4 - r2 + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_isub_rrr_0_4_2 = {CL_NAT_INIT("\x4c\x89\xc7\x48\x29\xd7\x48\xff\xc7", 9, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_0_4_2)), 274, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_0_4_2 = {CL_NAT_INIT("\x4c\x89\xc7\x48\x29\xd7\x48\xff\xc7", 9, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_0_4_2)), 275, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_0_4_2(TH_PARAMS) { r0 = (uint64_t)((int64_t)r4 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_imul_rrr_0_4_2 = {CL_NAT_INIT("\x4c\x89\xc0\x48\xd1\xf8\x48\x8d\x7a\xff\x48\x0f\xaf\xf8\x48\xff\xc7", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_0_4_2)), 275, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_0_4_2 = {CL_NAT_INIT("\x4c\x89\xc0\x48\xd1\xf8\x48\x8d\x7a\xff\x48\x0f\xaf\xf8\x48\xff\xc7", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_0_4_2)), 276, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_0_4_3(TH_PARAMS) { r0 = r4 + r3 - 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_iadd_rrr_0_4_3 = {CL_NAT_INIT("\x4a\x8d\x3c\x01\x48\xff\xcf", 7, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_0_4_3)), 276, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_0_4_3 = {CL_NAT_INIT("\x4a\x8d\x3c\x01\x48\xff\xcf", 7, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_0_4_3)), 277, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_0_4_3(TH_PARAMS) { r0 = r4 - r3 + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_isub_rrr_0_4_3 = {CL_NAT_INIT("\x4c\x89\xc7\x48\x29\xcf\x48\xff\xc7", 9, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_0_4_3)), 277, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_0_4_3 = {CL_NAT_INIT("\x4c\x89\xc7\x48\x29\xcf\x48\xff\xc7", 9, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_0_4_3)), 278, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_0_4_3(TH_PARAMS) { r0 = (uint64_t)((int64_t)r4 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_imul_rrr_0_4_3 = {CL_NAT_INIT("\x4c\x89\xc0\x48\xd1\xf8\x48\x8d\x79\xff\x48\x0f\xaf\xf8\x48\xff\xc7", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_0_4_3)), 278, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_0_4_3 = {CL_NAT_INIT("\x4c\x89\xc0\x48\xd1\xf8\x48\x8d\x79\xff\x48\x0f\xaf\xf8\x48\xff\xc7", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_0_4_3)), 279, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_0_4_4(TH_PARAMS) { r0 = r4 + r4 - 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_iadd_rrr_0_4_4 = {CL_NAT_INIT("\x4a\x8d\x3c\x45\xff\xff\xff\xff", 8, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_0_4_4)), 279, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_0_4_4 = {CL_NAT_INIT("\x4a\x8d\x3c\x45\xff\xff\xff\xff", 8, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_0_4_4)), 280, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_0_4_4(TH_PARAMS) { r0 = r4 - r4 + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_isub_rrr_0_4_4 = {CL_NAT_INIT("\xbf\x01\x00\x00\x00", 5, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_0_4_4)), 280, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_0_4_4 = {CL_NAT_INIT("\xbf\x01\x00\x00\x00", 5, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_0_4_4)), 281, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_0_4_4(TH_PARAMS) { r0 = (uint64_t)((int64_t)r4 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_imul_rrr_0_4_4 = {CL_NAT_INIT("\x49\x8d\x78\xff\x4c\x89\xc0\x48\xd1\xf8\x48\x0f\xaf\xf8\x48\xff\xc7", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_0_4_4)), 281, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_0_4_4 = {CL_NAT_INIT("\x49\x8d\x78\xff\x4c\x89\xc0\x48\xd1\xf8\x48\x0f\xaf\xf8\x48\xff\xc7", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_0_4_4)), 282, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_get_x_1(TH_PARAMS) { x = r1; TH_NEXT(0); }
 #endif
-static const Stencil st_get_x_1 = {CL_NAT_INIT("\x49\x89\xf1", 3, 0, 0) CL_TH_FN(&th_get_x_1), 282, 0, {0,0,0,0}};
+static const Stencil st_get_x_1 = {CL_NAT_INIT("\x49\x89\xf1", 3, 0, 0) CL_TH_FN(&th_get_x_1), 283, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_put_x_1(TH_PARAMS) { r1 = x; TH_NEXT(0); }
 #endif
-static const Stencil st_put_x_1 = {CL_NAT_INIT("\x4c\x89\xce", 3, 0, 0) CL_TH_FN(&th_put_x_1), 283, 0, {0,0,0,0}};
+static const Stencil st_put_x_1 = {CL_NAT_INIT("\x4c\x89\xce", 3, 0, 0) CL_TH_FN(&th_put_x_1), 284, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_get_y_1(TH_PARAMS) { y = r1; TH_NEXT(0); }
 #endif
-static const Stencil st_get_y_1 = {CL_NAT_INIT("\x49\x89\xf3", 3, 0, 0) CL_TH_FN(&th_get_y_1), 284, 0, {0,0,0,0}};
+static const Stencil st_get_y_1 = {CL_NAT_INIT("\x49\x89\xf3", 3, 0, 0) CL_TH_FN(&th_get_y_1), 285, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_put_y_1(TH_PARAMS) { r1 = y; TH_NEXT(0); }
 #endif
-static const Stencil st_put_y_1 = {CL_NAT_INIT("\x4c\x89\xde", 3, 0, 0) CL_TH_FN(&th_put_y_1), 285, 0, {0,0,0,0}};
+static const Stencil st_put_y_1 = {CL_NAT_INIT("\x4c\x89\xde", 3, 0, 0) CL_TH_FN(&th_put_y_1), 286, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imm32_r_1(TH_PARAMS) { r1 = (uint64_t)((int64_t)ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_imm32_r_1[] = {{3,'X',0}};
 #endif
-static const Stencil st_imm32_r_1 = {CL_NAT_INIT("\x48\xc7\xc6\x00\x00\x00\x00", 7, 1, ho_st_imm32_r_1) CL_TH_FN(&th_imm32_r_1), 286, 1, {'X',0,0,0}};
+static const Stencil st_imm32_r_1 = {CL_NAT_INIT("\x48\xc7\xc6\x00\x00\x00\x00", 7, 1, ho_st_imm32_r_1) CL_TH_FN(&th_imm32_r_1), 287, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imm64_r_1(TH_PARAMS) { r1 = (ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_imm64_r_1[] = {{2,'L',0}};
 #endif
-static const Stencil st_imm64_r_1 = {CL_NAT_INIT("\x48\xbe\x00\x00\x00\x00\x00\x00\x00\x00", 10, 1, ho_st_imm64_r_1) CL_TH_FN(&th_imm64_r_1), 287, 1, {'L',0,0,0}};
+static const Stencil st_imm64_r_1 = {CL_NAT_INIT("\x48\xbe\x00\x00\x00\x00\x00\x00\x00\x00", 10, 1, ho_st_imm64_r_1) CL_TH_FN(&th_imm64_r_1), 288, 1, {'L',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_load_r_1(TH_PARAMS) { r1 = (*(uint64_t *)((char *)fp + (int64_t)ip[0])); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_load_r_1[] = {{3,'X',0}};
 #endif
-static const Stencil st_load_r_1 = {CL_NAT_INIT("\x49\x8b\xb5\x00\x00\x00\x00", 7, 1, ho_st_load_r_1) CL_TH_FN(&th_load_r_1), 288, 1, {'X',0,0,0}};
+static const Stencil st_load_r_1 = {CL_NAT_INIT("\x49\x8b\xb5\x00\x00\x00\x00", 7, 1, ho_st_load_r_1) CL_TH_FN(&th_load_r_1), 289, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_store_r_1(TH_PARAMS) { (*(uint64_t *)((char *)fp + (int64_t)ip[0])) = r1; TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_store_r_1[] = {{3,'X',0}};
 #endif
-static const Stencil st_store_r_1 = {CL_NAT_INIT("\x49\x89\xb5\x00\x00\x00\x00", 7, 1, ho_st_store_r_1) CL_TH_FN(&th_store_r_1), 289, 1, {'X',0,0,0}};
+static const Stencil st_store_r_1 = {CL_NAT_INIT("\x49\x89\xb5\x00\x00\x00\x00", 7, 1, ho_st_store_r_1) CL_TH_FN(&th_store_r_1), 290, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_not_empty_r_1(TH_PARAMS) { if (r1 != EMPTY) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_not_empty_r_1[] = {{12,'N',-4},{17,'J',-4}};
 #endif
-static const Stencil st_br_not_empty_r_1 = {CL_NAT_INIT("\x48\x83\xfe\x1a\x75\x0a\xbe\x1a\x00\x00\x00\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 21, 2, ho_st_br_not_empty_r_1) CL_TH_FN(&th_br_not_empty_r_1), 290, 1, {'J',0,0,0}};
+static const Stencil st_br_not_empty_r_1 = {CL_NAT_INIT("\x48\x83\xfe\x1a\x75\x0a\xbe\x1a\x00\x00\x00\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 21, 2, ho_st_br_not_empty_r_1) CL_TH_FN(&th_br_not_empty_r_1), 291, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_not_int_r_1(TH_PARAMS) { if (UNLIKELY(!IS_INT(r1))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_not_int_r_1[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_not_int_r_1 = {CL_NAT_INIT("\x40\xf6\xc6\x01\x0f\x84\x00\x00\x00\x00", 10, 1, ho_st_br_not_int_r_1) CL_TH_FN(&th_br_not_int_r_1), 291, 1, {'J',0,0,0}};
+static const Stencil st_br_not_int_r_1 = {CL_NAT_INIT("\x40\xf6\xc6\x01\x0f\x84\x00\x00\x00\x00", 10, 1, ho_st_br_not_int_r_1) CL_TH_FN(&th_br_not_int_r_1), 292, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nilt_ri_1(TH_PARAMS) { if (UNLIKELY(!((int64_t)r1 <  (int64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nilt_ri_1[] = {{3,'X',0},{9,'J',-4}};
 #endif
-static const Stencil st_br_nilt_ri_1 = {CL_NAT_INIT("\x48\x81\xfe\x00\x00\x00\x00\x0f\x8d\x00\x00\x00\x00", 13, 2, ho_st_br_nilt_ri_1) CL_TH_FN(&th_br_nilt_ri_1), 292, 2, {'X','J',0,0}};
+static const Stencil st_br_nilt_ri_1 = {CL_NAT_INIT("\x48\x81\xfe\x00\x00\x00\x00\x0f\x8d\x00\x00\x00\x00", 13, 2, ho_st_br_nilt_ri_1) CL_TH_FN(&th_br_nilt_ri_1), 293, 2, {'X','J',0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nile_ri_1(TH_PARAMS) { if (UNLIKELY(!((int64_t)r1 <= (int64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nile_ri_1[] = {{3,'X',0},{9,'J',-4}};
 #endif
-static const Stencil st_br_nile_ri_1 = {CL_NAT_INIT("\x48\x81\xfe\x00\x00\x00\x00\x0f\x8f\x00\x00\x00\x00", 13, 2, ho_st_br_nile_ri_1) CL_TH_FN(&th_br_nile_ri_1), 293, 2, {'X','J',0,0}};
+static const Stencil st_br_nile_ri_1 = {CL_NAT_INIT("\x48\x81\xfe\x00\x00\x00\x00\x0f\x8f\x00\x00\x00\x00", 13, 2, ho_st_br_nile_ri_1) CL_TH_FN(&th_br_nile_ri_1), 294, 2, {'X','J',0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nigt_ri_1(TH_PARAMS) { if (UNLIKELY(!((int64_t)r1 >  (int64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nigt_ri_1[] = {{3,'X',0},{9,'J',-4}};
 #endif
-static const Stencil st_br_nigt_ri_1 = {CL_NAT_INIT("\x48\x81\xfe\x00\x00\x00\x00\x0f\x8e\x00\x00\x00\x00", 13, 2, ho_st_br_nigt_ri_1) CL_TH_FN(&th_br_nigt_ri_1), 294, 2, {'X','J',0,0}};
+static const Stencil st_br_nigt_ri_1 = {CL_NAT_INIT("\x48\x81\xfe\x00\x00\x00\x00\x0f\x8e\x00\x00\x00\x00", 13, 2, ho_st_br_nigt_ri_1) CL_TH_FN(&th_br_nigt_ri_1), 295, 2, {'X','J',0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nige_ri_1(TH_PARAMS) { if (UNLIKELY(!((int64_t)r1 >= (int64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nige_ri_1[] = {{3,'X',0},{9,'J',-4}};
 #endif
-static const Stencil st_br_nige_ri_1 = {CL_NAT_INIT("\x48\x81\xfe\x00\x00\x00\x00\x0f\x8c\x00\x00\x00\x00", 13, 2, ho_st_br_nige_ri_1) CL_TH_FN(&th_br_nige_ri_1), 295, 2, {'X','J',0,0}};
+static const Stencil st_br_nige_ri_1 = {CL_NAT_INIT("\x48\x81\xfe\x00\x00\x00\x00\x0f\x8c\x00\x00\x00\x00", 13, 2, ho_st_br_nige_ri_1) CL_TH_FN(&th_br_nige_ri_1), 296, 2, {'X','J',0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nieq_ri_1(TH_PARAMS) { if (UNLIKELY(!(r1 == (uint64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nieq_ri_1[] = {{3,'X',0},{10,'X',0},{15,'N',-4},{20,'J',-4}};
 #endif
-static const Stencil st_br_nieq_ri_1 = {CL_NAT_INIT("\x48\x81\xfe\x00\x00\x00\x00\x75\x0a\xbe\x00\x00\x00\x00\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 24, 4, ho_st_br_nieq_ri_1) CL_TH_FN(&th_br_nieq_ri_1), 296, 2, {'X','J',0,0}};
+static const Stencil st_br_nieq_ri_1 = {CL_NAT_INIT("\x48\x81\xfe\x00\x00\x00\x00\x75\x0a\xbe\x00\x00\x00\x00\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 24, 4, ho_st_br_nieq_ri_1) CL_TH_FN(&th_br_nieq_ri_1), 297, 2, {'X','J',0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nine_ri_1(TH_PARAMS) { if (UNLIKELY(!(r1 != (uint64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nine_ri_1[] = {{3,'X',0},{9,'N',-4},{14,'X',0},{19,'J',-4}};
 #endif
-static const Stencil st_br_nine_ri_1 = {CL_NAT_INIT("\x48\x81\xfe\x00\x00\x00\x00\x0f\x85\x00\x00\x00\x00\xbe\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 23, 4, ho_st_br_nine_ri_1) CL_TH_FN(&th_br_nine_ri_1), 297, 2, {'X','J',0,0}};
+static const Stencil st_br_nine_ri_1 = {CL_NAT_INIT("\x48\x81\xfe\x00\x00\x00\x00\x0f\x85\x00\x00\x00\x00\xbe\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 23, 4, ho_st_br_nine_ri_1) CL_TH_FN(&th_br_nine_ri_1), 298, 2, {'X','J',0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_mov_rr_1_0(TH_PARAMS) { r1 = r0; TH_NEXT(0); }
 #endif
-static const Stencil st_mov_rr_1_0 = {CL_NAT_INIT("\x48\x89\xfe", 3, 0, 0) CL_TH_FN(&th_mov_rr_1_0), 298, 0, {0,0,0,0}};
+static const Stencil st_mov_rr_1_0 = {CL_NAT_INIT("\x48\x89\xfe", 3, 0, 0) CL_TH_FN(&th_mov_rr_1_0), 299, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rri_1_0(TH_PARAMS) { r1 = r0 + ip[0]; TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_iadd_rri_1_0[] = {{3,'X',0}};
 #endif
-static const Stencil st_iadd_rri_1_0 = {CL_NAT_INIT("\x48\x8d\xb7\x00\x00\x00\x00", 7, 1, ho_st_iadd_rri_1_0) CL_TH_FN(&th_iadd_rri_1_0), 299, 1, {'X',0,0,0}};
+static const Stencil st_iadd_rri_1_0 = {CL_NAT_INIT("\x48\x8d\xb7\x00\x00\x00\x00", 7, 1, ho_st_iadd_rri_1_0) CL_TH_FN(&th_iadd_rri_1_0), 300, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rri_1_0(TH_PARAMS) { r1 = (r0 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_imul_rri_1_0[] = {{7,'X',0}};
 #endif
-static const Stencil st_imul_rri_1_0 = {CL_NAT_INIT("\x48\x8d\x47\xff\x48\xc7\xc6\x00\x00\x00\x00\x48\x0f\xaf\xf0\x48\xff\xc6", 18, 1, ho_st_imul_rri_1_0) CL_TH_FN(&th_imul_rri_1_0), 300, 1, {'X',0,0,0}};
+static const Stencil st_imul_rri_1_0 = {CL_NAT_INIT("\x48\x8d\x47\xff\x48\xc7\xc6\x00\x00\x00\x00\x48\x0f\xaf\xf0\x48\xff\xc6", 18, 1, ho_st_imul_rri_1_0) CL_TH_FN(&th_imul_rri_1_0), 301, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_head_rr_1_0(TH_PARAMS) { r1 = P(r0)[1]; TH_NEXT(0); }
 #endif
-static const Stencil st_head_rr_1_0 = {CL_NAT_INIT("\x48\x8b\x77\x08", 4, 0, 0) CL_TH_FN(&th_head_rr_1_0), 301, 0, {0,0,0,0}};
+static const Stencil st_head_rr_1_0 = {CL_NAT_INIT("\x48\x8b\x77\x08", 4, 0, 0) CL_TH_FN(&th_head_rr_1_0), 302, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_tail_rr_1_0(TH_PARAMS) { r1 = P(r0)[2]; TH_NEXT(0); }
 #endif
-static const Stencil st_tail_rr_1_0 = {CL_NAT_INIT("\x48\x8b\x77\x10", 4, 0, 0) CL_TH_FN(&th_tail_rr_1_0), 302, 0, {0,0,0,0}};
+static const Stencil st_tail_rr_1_0 = {CL_NAT_INIT("\x48\x8b\x77\x10", 4, 0, 0) CL_TH_FN(&th_tail_rr_1_0), 303, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_upval_rr_1_0(TH_PARAMS) { r1 = *(V *)((char *)P(r0) + ((int64_t)ip[0])); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_upval_rr_1_0[] = {{3,'X',0}};
 #endif
-static const Stencil st_upval_rr_1_0 = {CL_NAT_INIT("\x48\x8b\xb7\x00\x00\x00\x00", 7, 1, ho_st_upval_rr_1_0) CL_TH_FN(&th_upval_rr_1_0), 303, 1, {'X',0,0,0}};
+static const Stencil st_upval_rr_1_0 = {CL_NAT_INIT("\x48\x8b\xb7\x00\x00\x00\x00", 7, 1, ho_st_upval_rr_1_0) CL_TH_FN(&th_upval_rr_1_0), 304, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_vec_at_ci_1_0(TH_PARAMS) {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
   if (UNLIKELY(idx > VEC_LEN(r0))) TH_GOTO(ip[1]);
@@ -2077,148 +2091,148 @@ static __attribute__((unused)) CL_CC uint64_t th_vec_at_ci_1_0(TH_PARAMS) {   ui
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_vec_at_ci_1_0[] = {{9,'X',0},{15,'J',-4},{50,'J',-4},{58,'X',0}};
 #endif
-static const Stencil st_vec_at_ci_1_0 = {CL_NAT_INIT("\x48\x89\xf8\x48\xc1\xe8\x22\x48\x3d\x00\x00\x00\x00\x0f\x82\x00\x00\x00\x00\x49\x8b\x44\x24\x18\x48\x89\xfb\x48\xd1\xeb\x49\xba\xf8\xff\xff\xff\x01\x00\x00\x00\x49\x21\xda\x42\xf6\x04\x10\xf0\x0f\x85\x00\x00\x00\x00\x4c\x01\xd0\xbe\x00\x00\x00\x00\x48\x8b\x34\xf0", 66, 4, ho_st_vec_at_ci_1_0) CL_TH_FN(&th_vec_at_ci_1_0), 304, 2, {'X','J',0,0}};
+static const Stencil st_vec_at_ci_1_0 = {CL_NAT_INIT("\x48\x89\xf8\x48\xc1\xe8\x22\x48\x3d\x00\x00\x00\x00\x0f\x82\x00\x00\x00\x00\x49\x8b\x44\x24\x18\x48\x89\xfb\x48\xd1\xeb\x49\xba\xf8\xff\xff\xff\x01\x00\x00\x00\x49\x21\xda\x42\xf6\x04\x10\xf0\x0f\x85\x00\x00\x00\x00\x4c\x01\xd0\xbe\x00\x00\x00\x00\x48\x8b\x34\xf0", 66, 4, ho_st_vec_at_ci_1_0) CL_TH_FN(&th_vec_at_ci_1_0), 305, 2, {'X','J',0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nilt_rr_1_0(TH_PARAMS) { if (!((int64_t)r1 <  (int64_t)r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nilt_rr_1_0[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nilt_rr_1_0 = {CL_NAT_INIT("\x48\x39\xfe\x0f\x8d\x00\x00\x00\x00", 9, 1, ho_st_br_nilt_rr_1_0) CL_TH_FN(&th_br_nilt_rr_1_0), 305, 1, {'J',0,0,0}};
+static const Stencil st_br_nilt_rr_1_0 = {CL_NAT_INIT("\x48\x39\xfe\x0f\x8d\x00\x00\x00\x00", 9, 1, ho_st_br_nilt_rr_1_0) CL_TH_FN(&th_br_nilt_rr_1_0), 306, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nile_rr_1_0(TH_PARAMS) { if (!((int64_t)r1 <= (int64_t)r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nile_rr_1_0[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nile_rr_1_0 = {CL_NAT_INIT("\x48\x39\xfe\x0f\x8f\x00\x00\x00\x00", 9, 1, ho_st_br_nile_rr_1_0) CL_TH_FN(&th_br_nile_rr_1_0), 306, 1, {'J',0,0,0}};
+static const Stencil st_br_nile_rr_1_0 = {CL_NAT_INIT("\x48\x39\xfe\x0f\x8f\x00\x00\x00\x00", 9, 1, ho_st_br_nile_rr_1_0) CL_TH_FN(&th_br_nile_rr_1_0), 307, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nigt_rr_1_0(TH_PARAMS) { if (!((int64_t)r1 >  (int64_t)r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nigt_rr_1_0[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nigt_rr_1_0 = {CL_NAT_INIT("\x48\x39\xfe\x0f\x8e\x00\x00\x00\x00", 9, 1, ho_st_br_nigt_rr_1_0) CL_TH_FN(&th_br_nigt_rr_1_0), 307, 1, {'J',0,0,0}};
+static const Stencil st_br_nigt_rr_1_0 = {CL_NAT_INIT("\x48\x39\xfe\x0f\x8e\x00\x00\x00\x00", 9, 1, ho_st_br_nigt_rr_1_0) CL_TH_FN(&th_br_nigt_rr_1_0), 308, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nige_rr_1_0(TH_PARAMS) { if (!((int64_t)r1 >= (int64_t)r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nige_rr_1_0[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nige_rr_1_0 = {CL_NAT_INIT("\x48\x39\xfe\x0f\x8c\x00\x00\x00\x00", 9, 1, ho_st_br_nige_rr_1_0) CL_TH_FN(&th_br_nige_rr_1_0), 308, 1, {'J',0,0,0}};
+static const Stencil st_br_nige_rr_1_0 = {CL_NAT_INIT("\x48\x39\xfe\x0f\x8c\x00\x00\x00\x00", 9, 1, ho_st_br_nige_rr_1_0) CL_TH_FN(&th_br_nige_rr_1_0), 309, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nieq_rr_1_0(TH_PARAMS) { if (!(r1 == r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nieq_rr_1_0[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nieq_rr_1_0 = {CL_NAT_INIT("\x48\x39\xfe\x75\x08\x48\x89\xf7\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nieq_rr_1_0) CL_TH_FN(&th_br_nieq_rr_1_0), 309, 1, {'J',0,0,0}};
+static const Stencil st_br_nieq_rr_1_0 = {CL_NAT_INIT("\x48\x39\xfe\x75\x08\x48\x89\xf7\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nieq_rr_1_0) CL_TH_FN(&th_br_nieq_rr_1_0), 310, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nine_rr_1_0(TH_PARAMS) { if (!(r1 != r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nine_rr_1_0[] = {{5,'N',-4},{13,'J',-4}};
 #endif
-static const Stencil st_br_nine_rr_1_0 = {CL_NAT_INIT("\x48\x39\xfe\x0f\x85\x00\x00\x00\x00\x48\x89\xf7\xe9\x00\x00\x00\x00", 17, 2, ho_st_br_nine_rr_1_0) CL_TH_FN(&th_br_nine_rr_1_0), 310, 1, {'J',0,0,0}};
+static const Stencil st_br_nine_rr_1_0 = {CL_NAT_INIT("\x48\x39\xfe\x0f\x85\x00\x00\x00\x00\x48\x89\xf7\xe9\x00\x00\x00\x00", 17, 2, ho_st_br_nine_rr_1_0) CL_TH_FN(&th_br_nine_rr_1_0), 311, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_1_0_0(TH_PARAMS) { r1 = r0 + r0 - 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_iadd_rrr_1_0_0 = {CL_NAT_INIT("\x48\x8d\x34\x7d\xff\xff\xff\xff", 8, 0, 0) CL_TH_FN(&th_iadd_rrr_1_0_0), 311, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_1_0_0 = {CL_NAT_INIT("\x48\x8d\x34\x7d\xff\xff\xff\xff", 8, 0, 0) CL_TH_FN(&th_iadd_rrr_1_0_0), 312, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_1_0_0(TH_PARAMS) { r1 = r0 - r0 + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_isub_rrr_1_0_0 = {CL_NAT_INIT("\xbe\x01\x00\x00\x00", 5, 0, 0) CL_TH_FN(&th_isub_rrr_1_0_0), 312, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_1_0_0 = {CL_NAT_INIT("\xbe\x01\x00\x00\x00", 5, 0, 0) CL_TH_FN(&th_isub_rrr_1_0_0), 313, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_1_0_0(TH_PARAMS) { r1 = (uint64_t)((int64_t)r0 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_imul_rrr_1_0_0 = {CL_NAT_INIT("\x48\x8d\x77\xff\x48\x89\xf8\x48\xd1\xf8\x48\x0f\xaf\xf0\x48\xff\xc6", 17, 0, 0) CL_TH_FN(&th_imul_rrr_1_0_0), 313, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_1_0_0 = {CL_NAT_INIT("\x48\x8d\x77\xff\x48\x89\xf8\x48\xd1\xf8\x48\x0f\xaf\xf0\x48\xff\xc6", 17, 0, 0) CL_TH_FN(&th_imul_rrr_1_0_0), 314, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_1_0_1(TH_PARAMS) { r1 = r0 + r1 - 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_iadd_rrr_1_0_1 = {CL_NAT_INIT("\x48\x01\xfe\x48\xff\xce", 6, 0, 0) CL_TH_FN(&th_iadd_rrr_1_0_1), 314, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_1_0_1 = {CL_NAT_INIT("\x48\x01\xfe\x48\xff\xce", 6, 0, 0) CL_TH_FN(&th_iadd_rrr_1_0_1), 315, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_1_0_1(TH_PARAMS) { r1 = r0 - r1 + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_isub_rrr_1_0_1 = {CL_NAT_INIT("\x48\x89\xf8\x48\x29\xf0\x48\xff\xc0\x48\x89\xc6", 12, 0, 0) CL_TH_FN(&th_isub_rrr_1_0_1), 315, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_1_0_1 = {CL_NAT_INIT("\x48\x89\xf8\x48\x29\xf0\x48\xff\xc0\x48\x89\xc6", 12, 0, 0) CL_TH_FN(&th_isub_rrr_1_0_1), 316, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_1_0_1(TH_PARAMS) { r1 = (uint64_t)((int64_t)r0 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_imul_rrr_1_0_1 = {CL_NAT_INIT("\x48\x89\xf8\x48\xd1\xf8\x48\xff\xce\x48\x0f\xaf\xf0\x48\xff\xc6", 16, 0, 0) CL_TH_FN(&th_imul_rrr_1_0_1), 316, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_1_0_1 = {CL_NAT_INIT("\x48\x89\xf8\x48\xd1\xf8\x48\xff\xce\x48\x0f\xaf\xf0\x48\xff\xc6", 16, 0, 0) CL_TH_FN(&th_imul_rrr_1_0_1), 317, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_1_0_2(TH_PARAMS) { r1 = r0 + r2 - 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_iadd_rrr_1_0_2 = {CL_NAT_INIT("\x48\x8d\x34\x17\x48\xff\xce", 7, 0, 0) CL_TH_FN(&th_iadd_rrr_1_0_2), 317, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_1_0_2 = {CL_NAT_INIT("\x48\x8d\x34\x17\x48\xff\xce", 7, 0, 0) CL_TH_FN(&th_iadd_rrr_1_0_2), 318, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_1_0_2(TH_PARAMS) { r1 = r0 - r2 + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_isub_rrr_1_0_2 = {CL_NAT_INIT("\x48\x89\xfe\x48\x29\xd6\x48\xff\xc6", 9, 0, 0) CL_TH_FN(&th_isub_rrr_1_0_2), 318, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_1_0_2 = {CL_NAT_INIT("\x48\x89\xfe\x48\x29\xd6\x48\xff\xc6", 9, 0, 0) CL_TH_FN(&th_isub_rrr_1_0_2), 319, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_1_0_2(TH_PARAMS) { r1 = (uint64_t)((int64_t)r0 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_imul_rrr_1_0_2 = {CL_NAT_INIT("\x48\x89\xf8\x48\xd1\xf8\x48\x8d\x72\xff\x48\x0f\xaf\xf0\x48\xff\xc6", 17, 0, 0) CL_TH_FN(&th_imul_rrr_1_0_2), 319, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_1_0_2 = {CL_NAT_INIT("\x48\x89\xf8\x48\xd1\xf8\x48\x8d\x72\xff\x48\x0f\xaf\xf0\x48\xff\xc6", 17, 0, 0) CL_TH_FN(&th_imul_rrr_1_0_2), 320, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_1_0_3(TH_PARAMS) { r1 = r0 + r3 - 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_iadd_rrr_1_0_3 = {CL_NAT_INIT("\x48\x8d\x34\x0f\x48\xff\xce", 7, 0, 0) CL_TH_FN(&th_iadd_rrr_1_0_3), 320, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_1_0_3 = {CL_NAT_INIT("\x48\x8d\x34\x0f\x48\xff\xce", 7, 0, 0) CL_TH_FN(&th_iadd_rrr_1_0_3), 321, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_1_0_3(TH_PARAMS) { r1 = r0 - r3 + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_isub_rrr_1_0_3 = {CL_NAT_INIT("\x48\x89\xfe\x48\x29\xce\x48\xff\xc6", 9, 0, 0) CL_TH_FN(&th_isub_rrr_1_0_3), 321, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_1_0_3 = {CL_NAT_INIT("\x48\x89\xfe\x48\x29\xce\x48\xff\xc6", 9, 0, 0) CL_TH_FN(&th_isub_rrr_1_0_3), 322, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_1_0_3(TH_PARAMS) { r1 = (uint64_t)((int64_t)r0 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_imul_rrr_1_0_3 = {CL_NAT_INIT("\x48\x89\xf8\x48\xd1\xf8\x48\x8d\x71\xff\x48\x0f\xaf\xf0\x48\xff\xc6", 17, 0, 0) CL_TH_FN(&th_imul_rrr_1_0_3), 322, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_1_0_3 = {CL_NAT_INIT("\x48\x89\xf8\x48\xd1\xf8\x48\x8d\x71\xff\x48\x0f\xaf\xf0\x48\xff\xc6", 17, 0, 0) CL_TH_FN(&th_imul_rrr_1_0_3), 323, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_1_0_4(TH_PARAMS) { r1 = r0 + r4 - 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_iadd_rrr_1_0_4 = {CL_NAT_INIT("\x4a\x8d\x34\x07\x48\xff\xce", 7, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_1_0_4)), 323, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_1_0_4 = {CL_NAT_INIT("\x4a\x8d\x34\x07\x48\xff\xce", 7, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_1_0_4)), 324, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_1_0_4(TH_PARAMS) { r1 = r0 - r4 + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_isub_rrr_1_0_4 = {CL_NAT_INIT("\x48\x89\xfe\x4c\x29\xc6\x48\xff\xc6", 9, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_1_0_4)), 324, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_1_0_4 = {CL_NAT_INIT("\x48\x89\xfe\x4c\x29\xc6\x48\xff\xc6", 9, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_1_0_4)), 325, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_1_0_4(TH_PARAMS) { r1 = (uint64_t)((int64_t)r0 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_imul_rrr_1_0_4 = {CL_NAT_INIT("\x48\x89\xf8\x48\xd1\xf8\x49\x8d\x70\xff\x48\x0f\xaf\xf0\x48\xff\xc6", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_1_0_4)), 325, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_1_0_4 = {CL_NAT_INIT("\x48\x89\xf8\x48\xd1\xf8\x49\x8d\x70\xff\x48\x0f\xaf\xf0\x48\xff\xc6", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_1_0_4)), 326, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_mov_rr_1_1(TH_PARAMS) { r1 = r1; TH_NEXT(0); }
 #endif
-static const Stencil st_mov_rr_1_1 = {CL_NAT_INIT("", 0, 0, 0) CL_TH_FN(&th_mov_rr_1_1), 326, 0, {0,0,0,0}};
+static const Stencil st_mov_rr_1_1 = {CL_NAT_INIT("", 0, 0, 0) CL_TH_FN(&th_mov_rr_1_1), 327, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rri_1_1(TH_PARAMS) { r1 = r1 + ip[0]; TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_iadd_rri_1_1[] = {{3,'X',0}};
 #endif
-static const Stencil st_iadd_rri_1_1 = {CL_NAT_INIT("\x48\x8d\xb6\x00\x00\x00\x00", 7, 1, ho_st_iadd_rri_1_1) CL_TH_FN(&th_iadd_rri_1_1), 327, 1, {'X',0,0,0}};
+static const Stencil st_iadd_rri_1_1 = {CL_NAT_INIT("\x48\x8d\xb6\x00\x00\x00\x00", 7, 1, ho_st_iadd_rri_1_1) CL_TH_FN(&th_iadd_rri_1_1), 328, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rri_1_1(TH_PARAMS) { r1 = (r1 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_imul_rri_1_1[] = {{6,'X',0}};
 #endif
-static const Stencil st_imul_rri_1_1 = {CL_NAT_INIT("\x48\xff\xce\x48\xc7\xc0\x00\x00\x00\x00\x48\x0f\xaf\xf0\x48\xff\xc6", 17, 1, ho_st_imul_rri_1_1) CL_TH_FN(&th_imul_rri_1_1), 328, 1, {'X',0,0,0}};
+static const Stencil st_imul_rri_1_1 = {CL_NAT_INIT("\x48\xff\xce\x48\xc7\xc0\x00\x00\x00\x00\x48\x0f\xaf\xf0\x48\xff\xc6", 17, 1, ho_st_imul_rri_1_1) CL_TH_FN(&th_imul_rri_1_1), 329, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_head_rr_1_1(TH_PARAMS) { r1 = P(r1)[1]; TH_NEXT(0); }
 #endif
-static const Stencil st_head_rr_1_1 = {CL_NAT_INIT("\x48\x8b\x76\x08", 4, 0, 0) CL_TH_FN(&th_head_rr_1_1), 329, 0, {0,0,0,0}};
+static const Stencil st_head_rr_1_1 = {CL_NAT_INIT("\x48\x8b\x76\x08", 4, 0, 0) CL_TH_FN(&th_head_rr_1_1), 330, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_tail_rr_1_1(TH_PARAMS) { r1 = P(r1)[2]; TH_NEXT(0); }
 #endif
-static const Stencil st_tail_rr_1_1 = {CL_NAT_INIT("\x48\x8b\x76\x10", 4, 0, 0) CL_TH_FN(&th_tail_rr_1_1), 330, 0, {0,0,0,0}};
+static const Stencil st_tail_rr_1_1 = {CL_NAT_INIT("\x48\x8b\x76\x10", 4, 0, 0) CL_TH_FN(&th_tail_rr_1_1), 331, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_upval_rr_1_1(TH_PARAMS) { r1 = *(V *)((char *)P(r1) + ((int64_t)ip[0])); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_upval_rr_1_1[] = {{3,'X',0}};
 #endif
-static const Stencil st_upval_rr_1_1 = {CL_NAT_INIT("\x48\x8b\xb6\x00\x00\x00\x00", 7, 1, ho_st_upval_rr_1_1) CL_TH_FN(&th_upval_rr_1_1), 331, 1, {'X',0,0,0}};
+static const Stencil st_upval_rr_1_1 = {CL_NAT_INIT("\x48\x8b\xb6\x00\x00\x00\x00", 7, 1, ho_st_upval_rr_1_1) CL_TH_FN(&th_upval_rr_1_1), 332, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_vec_at_ci_1_1(TH_PARAMS) {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
   if (UNLIKELY(idx > VEC_LEN(r1))) TH_GOTO(ip[1]);
@@ -2230,139 +2244,139 @@ static __attribute__((unused)) CL_CC uint64_t th_vec_at_ci_1_1(TH_PARAMS) {   ui
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_vec_at_ci_1_1[] = {{9,'X',0},{15,'J',-4},{50,'J',-4},{58,'X',0}};
 #endif
-static const Stencil st_vec_at_ci_1_1 = {CL_NAT_INIT("\x48\x89\xf0\x48\xc1\xe8\x22\x48\x3d\x00\x00\x00\x00\x0f\x82\x00\x00\x00\x00\x49\x8b\x44\x24\x18\x48\x89\xf3\x48\xd1\xeb\x49\xba\xf8\xff\xff\xff\x01\x00\x00\x00\x49\x21\xda\x42\xf6\x04\x10\xf0\x0f\x85\x00\x00\x00\x00\x4c\x01\xd0\xbe\x00\x00\x00\x00\x48\x8b\x34\xf0", 66, 4, ho_st_vec_at_ci_1_1) CL_TH_FN(&th_vec_at_ci_1_1), 332, 2, {'X','J',0,0}};
+static const Stencil st_vec_at_ci_1_1 = {CL_NAT_INIT("\x48\x89\xf0\x48\xc1\xe8\x22\x48\x3d\x00\x00\x00\x00\x0f\x82\x00\x00\x00\x00\x49\x8b\x44\x24\x18\x48\x89\xf3\x48\xd1\xeb\x49\xba\xf8\xff\xff\xff\x01\x00\x00\x00\x49\x21\xda\x42\xf6\x04\x10\xf0\x0f\x85\x00\x00\x00\x00\x4c\x01\xd0\xbe\x00\x00\x00\x00\x48\x8b\x34\xf0", 66, 4, ho_st_vec_at_ci_1_1) CL_TH_FN(&th_vec_at_ci_1_1), 333, 2, {'X','J',0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nilt_rr_1_1(TH_PARAMS) { if (!((int64_t)r1 <  (int64_t)r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nilt_rr_1_1[] = {{1,'J',-4}};
 #endif
-static const Stencil st_br_nilt_rr_1_1 = {CL_NAT_INIT("\xe9\x00\x00\x00\x00", 5, 1, ho_st_br_nilt_rr_1_1) CL_TH_FN(&th_br_nilt_rr_1_1), 333, 1, {'J',0,0,0}};
+static const Stencil st_br_nilt_rr_1_1 = {CL_NAT_INIT("\xe9\x00\x00\x00\x00", 5, 1, ho_st_br_nilt_rr_1_1) CL_TH_FN(&th_br_nilt_rr_1_1), 334, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nile_rr_1_1(TH_PARAMS) { if (!((int64_t)r1 <= (int64_t)r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
-static const Stencil st_br_nile_rr_1_1 = {CL_NAT_INIT("", 0, 0, 0) CL_TH_FN(&th_br_nile_rr_1_1), 334, 1, {'J',0,0,0}};
+static const Stencil st_br_nile_rr_1_1 = {CL_NAT_INIT("", 0, 0, 0) CL_TH_FN(&th_br_nile_rr_1_1), 335, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nigt_rr_1_1(TH_PARAMS) { if (!((int64_t)r1 >  (int64_t)r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nigt_rr_1_1[] = {{1,'J',-4}};
 #endif
-static const Stencil st_br_nigt_rr_1_1 = {CL_NAT_INIT("\xe9\x00\x00\x00\x00", 5, 1, ho_st_br_nigt_rr_1_1) CL_TH_FN(&th_br_nigt_rr_1_1), 335, 1, {'J',0,0,0}};
+static const Stencil st_br_nigt_rr_1_1 = {CL_NAT_INIT("\xe9\x00\x00\x00\x00", 5, 1, ho_st_br_nigt_rr_1_1) CL_TH_FN(&th_br_nigt_rr_1_1), 336, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nige_rr_1_1(TH_PARAMS) { if (!((int64_t)r1 >= (int64_t)r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
-static const Stencil st_br_nige_rr_1_1 = {CL_NAT_INIT("", 0, 0, 0) CL_TH_FN(&th_br_nige_rr_1_1), 336, 1, {'J',0,0,0}};
+static const Stencil st_br_nige_rr_1_1 = {CL_NAT_INIT("", 0, 0, 0) CL_TH_FN(&th_br_nige_rr_1_1), 337, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nieq_rr_1_1(TH_PARAMS) { if (!(r1 == r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
-static const Stencil st_br_nieq_rr_1_1 = {CL_NAT_INIT("", 0, 0, 0) CL_TH_FN(&th_br_nieq_rr_1_1), 337, 1, {'J',0,0,0}};
+static const Stencil st_br_nieq_rr_1_1 = {CL_NAT_INIT("", 0, 0, 0) CL_TH_FN(&th_br_nieq_rr_1_1), 338, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nine_rr_1_1(TH_PARAMS) { if (!(r1 != r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nine_rr_1_1[] = {{1,'J',-4}};
 #endif
-static const Stencil st_br_nine_rr_1_1 = {CL_NAT_INIT("\xe9\x00\x00\x00\x00", 5, 1, ho_st_br_nine_rr_1_1) CL_TH_FN(&th_br_nine_rr_1_1), 338, 1, {'J',0,0,0}};
+static const Stencil st_br_nine_rr_1_1 = {CL_NAT_INIT("\xe9\x00\x00\x00\x00", 5, 1, ho_st_br_nine_rr_1_1) CL_TH_FN(&th_br_nine_rr_1_1), 339, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_1_1_0(TH_PARAMS) { r1 = r1 + r0 - 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_iadd_rrr_1_1_0 = {CL_NAT_INIT("\x48\x01\xfe\x48\xff\xce", 6, 0, 0) CL_TH_FN(&th_iadd_rrr_1_1_0), 339, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_1_1_0 = {CL_NAT_INIT("\x48\x01\xfe\x48\xff\xce", 6, 0, 0) CL_TH_FN(&th_iadd_rrr_1_1_0), 340, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_1_1_0(TH_PARAMS) { r1 = r1 - r0 + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_isub_rrr_1_1_0 = {CL_NAT_INIT("\x48\x29\xfe\x48\xff\xc6", 6, 0, 0) CL_TH_FN(&th_isub_rrr_1_1_0), 340, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_1_1_0 = {CL_NAT_INIT("\x48\x29\xfe\x48\xff\xc6", 6, 0, 0) CL_TH_FN(&th_isub_rrr_1_1_0), 341, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_1_1_0(TH_PARAMS) { r1 = (uint64_t)((int64_t)r1 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_imul_rrr_1_1_0 = {CL_NAT_INIT("\x48\xd1\xfe\x48\x8d\x47\xff\x48\x0f\xaf\xf0\x48\xff\xc6", 14, 0, 0) CL_TH_FN(&th_imul_rrr_1_1_0), 341, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_1_1_0 = {CL_NAT_INIT("\x48\xd1\xfe\x48\x8d\x47\xff\x48\x0f\xaf\xf0\x48\xff\xc6", 14, 0, 0) CL_TH_FN(&th_imul_rrr_1_1_0), 342, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_1_1_1(TH_PARAMS) { r1 = r1 + r1 - 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_iadd_rrr_1_1_1 = {CL_NAT_INIT("\x48\x8d\x34\x75\xff\xff\xff\xff", 8, 0, 0) CL_TH_FN(&th_iadd_rrr_1_1_1), 342, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_1_1_1 = {CL_NAT_INIT("\x48\x8d\x34\x75\xff\xff\xff\xff", 8, 0, 0) CL_TH_FN(&th_iadd_rrr_1_1_1), 343, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_1_1_1(TH_PARAMS) { r1 = r1 - r1 + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_isub_rrr_1_1_1 = {CL_NAT_INIT("\xbe\x01\x00\x00\x00", 5, 0, 0) CL_TH_FN(&th_isub_rrr_1_1_1), 343, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_1_1_1 = {CL_NAT_INIT("\xbe\x01\x00\x00\x00", 5, 0, 0) CL_TH_FN(&th_isub_rrr_1_1_1), 344, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_1_1_1(TH_PARAMS) { r1 = (uint64_t)((int64_t)r1 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_imul_rrr_1_1_1 = {CL_NAT_INIT("\x48\x89\xf0\x48\xd1\xf8\x48\xff\xce\x48\x0f\xaf\xf0\x48\xff\xc6", 16, 0, 0) CL_TH_FN(&th_imul_rrr_1_1_1), 344, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_1_1_1 = {CL_NAT_INIT("\x48\x89\xf0\x48\xd1\xf8\x48\xff\xce\x48\x0f\xaf\xf0\x48\xff\xc6", 16, 0, 0) CL_TH_FN(&th_imul_rrr_1_1_1), 345, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_1_1_2(TH_PARAMS) { r1 = r1 + r2 - 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_iadd_rrr_1_1_2 = {CL_NAT_INIT("\x48\x01\xd6\x48\xff\xce", 6, 0, 0) CL_TH_FN(&th_iadd_rrr_1_1_2), 345, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_1_1_2 = {CL_NAT_INIT("\x48\x01\xd6\x48\xff\xce", 6, 0, 0) CL_TH_FN(&th_iadd_rrr_1_1_2), 346, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_1_1_2(TH_PARAMS) { r1 = r1 - r2 + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_isub_rrr_1_1_2 = {CL_NAT_INIT("\x48\x29\xd6\x48\xff\xc6", 6, 0, 0) CL_TH_FN(&th_isub_rrr_1_1_2), 346, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_1_1_2 = {CL_NAT_INIT("\x48\x29\xd6\x48\xff\xc6", 6, 0, 0) CL_TH_FN(&th_isub_rrr_1_1_2), 347, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_1_1_2(TH_PARAMS) { r1 = (uint64_t)((int64_t)r1 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_imul_rrr_1_1_2 = {CL_NAT_INIT("\x48\xd1\xfe\x48\x8d\x42\xff\x48\x0f\xaf\xf0\x48\xff\xc6", 14, 0, 0) CL_TH_FN(&th_imul_rrr_1_1_2), 347, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_1_1_2 = {CL_NAT_INIT("\x48\xd1\xfe\x48\x8d\x42\xff\x48\x0f\xaf\xf0\x48\xff\xc6", 14, 0, 0) CL_TH_FN(&th_imul_rrr_1_1_2), 348, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_1_1_3(TH_PARAMS) { r1 = r1 + r3 - 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_iadd_rrr_1_1_3 = {CL_NAT_INIT("\x48\x01\xce\x48\xff\xce", 6, 0, 0) CL_TH_FN(&th_iadd_rrr_1_1_3), 348, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_1_1_3 = {CL_NAT_INIT("\x48\x01\xce\x48\xff\xce", 6, 0, 0) CL_TH_FN(&th_iadd_rrr_1_1_3), 349, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_1_1_3(TH_PARAMS) { r1 = r1 - r3 + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_isub_rrr_1_1_3 = {CL_NAT_INIT("\x48\x29\xce\x48\xff\xc6", 6, 0, 0) CL_TH_FN(&th_isub_rrr_1_1_3), 349, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_1_1_3 = {CL_NAT_INIT("\x48\x29\xce\x48\xff\xc6", 6, 0, 0) CL_TH_FN(&th_isub_rrr_1_1_3), 350, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_1_1_3(TH_PARAMS) { r1 = (uint64_t)((int64_t)r1 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_imul_rrr_1_1_3 = {CL_NAT_INIT("\x48\xd1\xfe\x48\x8d\x41\xff\x48\x0f\xaf\xf0\x48\xff\xc6", 14, 0, 0) CL_TH_FN(&th_imul_rrr_1_1_3), 350, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_1_1_3 = {CL_NAT_INIT("\x48\xd1\xfe\x48\x8d\x41\xff\x48\x0f\xaf\xf0\x48\xff\xc6", 14, 0, 0) CL_TH_FN(&th_imul_rrr_1_1_3), 351, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_1_1_4(TH_PARAMS) { r1 = r1 + r4 - 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_iadd_rrr_1_1_4 = {CL_NAT_INIT("\x4c\x01\xc6\x48\xff\xce", 6, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_1_1_4)), 351, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_1_1_4 = {CL_NAT_INIT("\x4c\x01\xc6\x48\xff\xce", 6, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_1_1_4)), 352, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_1_1_4(TH_PARAMS) { r1 = r1 - r4 + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_isub_rrr_1_1_4 = {CL_NAT_INIT("\x4c\x29\xc6\x48\xff\xc6", 6, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_1_1_4)), 352, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_1_1_4 = {CL_NAT_INIT("\x4c\x29\xc6\x48\xff\xc6", 6, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_1_1_4)), 353, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_1_1_4(TH_PARAMS) { r1 = (uint64_t)((int64_t)r1 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_imul_rrr_1_1_4 = {CL_NAT_INIT("\x48\xd1\xfe\x49\x8d\x40\xff\x48\x0f\xaf\xf0\x48\xff\xc6", 14, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_1_1_4)), 353, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_1_1_4 = {CL_NAT_INIT("\x48\xd1\xfe\x49\x8d\x40\xff\x48\x0f\xaf\xf0\x48\xff\xc6", 14, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_1_1_4)), 354, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_mov_rr_1_2(TH_PARAMS) { r1 = r2; TH_NEXT(0); }
 #endif
-static const Stencil st_mov_rr_1_2 = {CL_NAT_INIT("\x48\x89\xd6", 3, 0, 0) CL_TH_FN(&th_mov_rr_1_2), 354, 0, {0,0,0,0}};
+static const Stencil st_mov_rr_1_2 = {CL_NAT_INIT("\x48\x89\xd6", 3, 0, 0) CL_TH_FN(&th_mov_rr_1_2), 355, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rri_1_2(TH_PARAMS) { r1 = r2 + ip[0]; TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_iadd_rri_1_2[] = {{3,'X',0}};
 #endif
-static const Stencil st_iadd_rri_1_2 = {CL_NAT_INIT("\x48\x8d\xb2\x00\x00\x00\x00", 7, 1, ho_st_iadd_rri_1_2) CL_TH_FN(&th_iadd_rri_1_2), 355, 1, {'X',0,0,0}};
+static const Stencil st_iadd_rri_1_2 = {CL_NAT_INIT("\x48\x8d\xb2\x00\x00\x00\x00", 7, 1, ho_st_iadd_rri_1_2) CL_TH_FN(&th_iadd_rri_1_2), 356, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rri_1_2(TH_PARAMS) { r1 = (r2 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_imul_rri_1_2[] = {{7,'X',0}};
 #endif
-static const Stencil st_imul_rri_1_2 = {CL_NAT_INIT("\x48\x8d\x42\xff\x48\xc7\xc6\x00\x00\x00\x00\x48\x0f\xaf\xf0\x48\xff\xc6", 18, 1, ho_st_imul_rri_1_2) CL_TH_FN(&th_imul_rri_1_2), 356, 1, {'X',0,0,0}};
+static const Stencil st_imul_rri_1_2 = {CL_NAT_INIT("\x48\x8d\x42\xff\x48\xc7\xc6\x00\x00\x00\x00\x48\x0f\xaf\xf0\x48\xff\xc6", 18, 1, ho_st_imul_rri_1_2) CL_TH_FN(&th_imul_rri_1_2), 357, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_head_rr_1_2(TH_PARAMS) { r1 = P(r2)[1]; TH_NEXT(0); }
 #endif
-static const Stencil st_head_rr_1_2 = {CL_NAT_INIT("\x48\x8b\x72\x08", 4, 0, 0) CL_TH_FN(&th_head_rr_1_2), 357, 0, {0,0,0,0}};
+static const Stencil st_head_rr_1_2 = {CL_NAT_INIT("\x48\x8b\x72\x08", 4, 0, 0) CL_TH_FN(&th_head_rr_1_2), 358, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_tail_rr_1_2(TH_PARAMS) { r1 = P(r2)[2]; TH_NEXT(0); }
 #endif
-static const Stencil st_tail_rr_1_2 = {CL_NAT_INIT("\x48\x8b\x72\x10", 4, 0, 0) CL_TH_FN(&th_tail_rr_1_2), 358, 0, {0,0,0,0}};
+static const Stencil st_tail_rr_1_2 = {CL_NAT_INIT("\x48\x8b\x72\x10", 4, 0, 0) CL_TH_FN(&th_tail_rr_1_2), 359, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_upval_rr_1_2(TH_PARAMS) { r1 = *(V *)((char *)P(r2) + ((int64_t)ip[0])); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_upval_rr_1_2[] = {{3,'X',0}};
 #endif
-static const Stencil st_upval_rr_1_2 = {CL_NAT_INIT("\x48\x8b\xb2\x00\x00\x00\x00", 7, 1, ho_st_upval_rr_1_2) CL_TH_FN(&th_upval_rr_1_2), 359, 1, {'X',0,0,0}};
+static const Stencil st_upval_rr_1_2 = {CL_NAT_INIT("\x48\x8b\xb2\x00\x00\x00\x00", 7, 1, ho_st_upval_rr_1_2) CL_TH_FN(&th_upval_rr_1_2), 360, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_vec_at_ci_1_2(TH_PARAMS) {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
   if (UNLIKELY(idx > VEC_LEN(r2))) TH_GOTO(ip[1]);
@@ -2374,148 +2388,148 @@ static __attribute__((unused)) CL_CC uint64_t th_vec_at_ci_1_2(TH_PARAMS) {   ui
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_vec_at_ci_1_2[] = {{9,'X',0},{15,'J',-4},{50,'J',-4},{58,'X',0}};
 #endif
-static const Stencil st_vec_at_ci_1_2 = {CL_NAT_INIT("\x48\x89\xd0\x48\xc1\xe8\x22\x48\x3d\x00\x00\x00\x00\x0f\x82\x00\x00\x00\x00\x49\x8b\x44\x24\x18\x48\x89\xd3\x48\xd1\xeb\x49\xba\xf8\xff\xff\xff\x01\x00\x00\x00\x49\x21\xda\x42\xf6\x04\x10\xf0\x0f\x85\x00\x00\x00\x00\x4c\x01\xd0\xbe\x00\x00\x00\x00\x48\x8b\x34\xf0", 66, 4, ho_st_vec_at_ci_1_2) CL_TH_FN(&th_vec_at_ci_1_2), 360, 2, {'X','J',0,0}};
+static const Stencil st_vec_at_ci_1_2 = {CL_NAT_INIT("\x48\x89\xd0\x48\xc1\xe8\x22\x48\x3d\x00\x00\x00\x00\x0f\x82\x00\x00\x00\x00\x49\x8b\x44\x24\x18\x48\x89\xd3\x48\xd1\xeb\x49\xba\xf8\xff\xff\xff\x01\x00\x00\x00\x49\x21\xda\x42\xf6\x04\x10\xf0\x0f\x85\x00\x00\x00\x00\x4c\x01\xd0\xbe\x00\x00\x00\x00\x48\x8b\x34\xf0", 66, 4, ho_st_vec_at_ci_1_2) CL_TH_FN(&th_vec_at_ci_1_2), 361, 2, {'X','J',0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nilt_rr_1_2(TH_PARAMS) { if (!((int64_t)r1 <  (int64_t)r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nilt_rr_1_2[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nilt_rr_1_2 = {CL_NAT_INIT("\x48\x39\xd6\x0f\x8d\x00\x00\x00\x00", 9, 1, ho_st_br_nilt_rr_1_2) CL_TH_FN(&th_br_nilt_rr_1_2), 361, 1, {'J',0,0,0}};
+static const Stencil st_br_nilt_rr_1_2 = {CL_NAT_INIT("\x48\x39\xd6\x0f\x8d\x00\x00\x00\x00", 9, 1, ho_st_br_nilt_rr_1_2) CL_TH_FN(&th_br_nilt_rr_1_2), 362, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nile_rr_1_2(TH_PARAMS) { if (!((int64_t)r1 <= (int64_t)r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nile_rr_1_2[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nile_rr_1_2 = {CL_NAT_INIT("\x48\x39\xd6\x0f\x8f\x00\x00\x00\x00", 9, 1, ho_st_br_nile_rr_1_2) CL_TH_FN(&th_br_nile_rr_1_2), 362, 1, {'J',0,0,0}};
+static const Stencil st_br_nile_rr_1_2 = {CL_NAT_INIT("\x48\x39\xd6\x0f\x8f\x00\x00\x00\x00", 9, 1, ho_st_br_nile_rr_1_2) CL_TH_FN(&th_br_nile_rr_1_2), 363, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nigt_rr_1_2(TH_PARAMS) { if (!((int64_t)r1 >  (int64_t)r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nigt_rr_1_2[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nigt_rr_1_2 = {CL_NAT_INIT("\x48\x39\xd6\x0f\x8e\x00\x00\x00\x00", 9, 1, ho_st_br_nigt_rr_1_2) CL_TH_FN(&th_br_nigt_rr_1_2), 363, 1, {'J',0,0,0}};
+static const Stencil st_br_nigt_rr_1_2 = {CL_NAT_INIT("\x48\x39\xd6\x0f\x8e\x00\x00\x00\x00", 9, 1, ho_st_br_nigt_rr_1_2) CL_TH_FN(&th_br_nigt_rr_1_2), 364, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nige_rr_1_2(TH_PARAMS) { if (!((int64_t)r1 >= (int64_t)r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nige_rr_1_2[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nige_rr_1_2 = {CL_NAT_INIT("\x48\x39\xd6\x0f\x8c\x00\x00\x00\x00", 9, 1, ho_st_br_nige_rr_1_2) CL_TH_FN(&th_br_nige_rr_1_2), 364, 1, {'J',0,0,0}};
+static const Stencil st_br_nige_rr_1_2 = {CL_NAT_INIT("\x48\x39\xd6\x0f\x8c\x00\x00\x00\x00", 9, 1, ho_st_br_nige_rr_1_2) CL_TH_FN(&th_br_nige_rr_1_2), 365, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nieq_rr_1_2(TH_PARAMS) { if (!(r1 == r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nieq_rr_1_2[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nieq_rr_1_2 = {CL_NAT_INIT("\x48\x39\xd6\x75\x08\x48\x89\xf2\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nieq_rr_1_2) CL_TH_FN(&th_br_nieq_rr_1_2), 365, 1, {'J',0,0,0}};
+static const Stencil st_br_nieq_rr_1_2 = {CL_NAT_INIT("\x48\x39\xd6\x75\x08\x48\x89\xf2\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nieq_rr_1_2) CL_TH_FN(&th_br_nieq_rr_1_2), 366, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nine_rr_1_2(TH_PARAMS) { if (!(r1 != r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nine_rr_1_2[] = {{5,'N',-4},{13,'J',-4}};
 #endif
-static const Stencil st_br_nine_rr_1_2 = {CL_NAT_INIT("\x48\x39\xd6\x0f\x85\x00\x00\x00\x00\x48\x89\xf2\xe9\x00\x00\x00\x00", 17, 2, ho_st_br_nine_rr_1_2) CL_TH_FN(&th_br_nine_rr_1_2), 366, 1, {'J',0,0,0}};
+static const Stencil st_br_nine_rr_1_2 = {CL_NAT_INIT("\x48\x39\xd6\x0f\x85\x00\x00\x00\x00\x48\x89\xf2\xe9\x00\x00\x00\x00", 17, 2, ho_st_br_nine_rr_1_2) CL_TH_FN(&th_br_nine_rr_1_2), 367, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_1_2_0(TH_PARAMS) { r1 = r2 + r0 - 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_iadd_rrr_1_2_0 = {CL_NAT_INIT("\x48\x8d\x34\x17\x48\xff\xce", 7, 0, 0) CL_TH_FN(&th_iadd_rrr_1_2_0), 367, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_1_2_0 = {CL_NAT_INIT("\x48\x8d\x34\x17\x48\xff\xce", 7, 0, 0) CL_TH_FN(&th_iadd_rrr_1_2_0), 368, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_1_2_0(TH_PARAMS) { r1 = r2 - r0 + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_isub_rrr_1_2_0 = {CL_NAT_INIT("\x48\x89\xd6\x48\x29\xfe\x48\xff\xc6", 9, 0, 0) CL_TH_FN(&th_isub_rrr_1_2_0), 368, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_1_2_0 = {CL_NAT_INIT("\x48\x89\xd6\x48\x29\xfe\x48\xff\xc6", 9, 0, 0) CL_TH_FN(&th_isub_rrr_1_2_0), 369, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_1_2_0(TH_PARAMS) { r1 = (uint64_t)((int64_t)r2 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_imul_rrr_1_2_0 = {CL_NAT_INIT("\x48\x89\xd0\x48\xd1\xf8\x48\x8d\x77\xff\x48\x0f\xaf\xf0\x48\xff\xc6", 17, 0, 0) CL_TH_FN(&th_imul_rrr_1_2_0), 369, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_1_2_0 = {CL_NAT_INIT("\x48\x89\xd0\x48\xd1\xf8\x48\x8d\x77\xff\x48\x0f\xaf\xf0\x48\xff\xc6", 17, 0, 0) CL_TH_FN(&th_imul_rrr_1_2_0), 370, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_1_2_1(TH_PARAMS) { r1 = r2 + r1 - 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_iadd_rrr_1_2_1 = {CL_NAT_INIT("\x48\x01\xd6\x48\xff\xce", 6, 0, 0) CL_TH_FN(&th_iadd_rrr_1_2_1), 370, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_1_2_1 = {CL_NAT_INIT("\x48\x01\xd6\x48\xff\xce", 6, 0, 0) CL_TH_FN(&th_iadd_rrr_1_2_1), 371, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_1_2_1(TH_PARAMS) { r1 = r2 - r1 + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_isub_rrr_1_2_1 = {CL_NAT_INIT("\x48\x89\xd0\x48\x29\xf0\x48\xff\xc0\x48\x89\xc6", 12, 0, 0) CL_TH_FN(&th_isub_rrr_1_2_1), 371, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_1_2_1 = {CL_NAT_INIT("\x48\x89\xd0\x48\x29\xf0\x48\xff\xc0\x48\x89\xc6", 12, 0, 0) CL_TH_FN(&th_isub_rrr_1_2_1), 372, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_1_2_1(TH_PARAMS) { r1 = (uint64_t)((int64_t)r2 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_imul_rrr_1_2_1 = {CL_NAT_INIT("\x48\x89\xd0\x48\xd1\xf8\x48\xff\xce\x48\x0f\xaf\xf0\x48\xff\xc6", 16, 0, 0) CL_TH_FN(&th_imul_rrr_1_2_1), 372, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_1_2_1 = {CL_NAT_INIT("\x48\x89\xd0\x48\xd1\xf8\x48\xff\xce\x48\x0f\xaf\xf0\x48\xff\xc6", 16, 0, 0) CL_TH_FN(&th_imul_rrr_1_2_1), 373, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_1_2_2(TH_PARAMS) { r1 = r2 + r2 - 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_iadd_rrr_1_2_2 = {CL_NAT_INIT("\x48\x8d\x34\x55\xff\xff\xff\xff", 8, 0, 0) CL_TH_FN(&th_iadd_rrr_1_2_2), 373, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_1_2_2 = {CL_NAT_INIT("\x48\x8d\x34\x55\xff\xff\xff\xff", 8, 0, 0) CL_TH_FN(&th_iadd_rrr_1_2_2), 374, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_1_2_2(TH_PARAMS) { r1 = r2 - r2 + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_isub_rrr_1_2_2 = {CL_NAT_INIT("\xbe\x01\x00\x00\x00", 5, 0, 0) CL_TH_FN(&th_isub_rrr_1_2_2), 374, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_1_2_2 = {CL_NAT_INIT("\xbe\x01\x00\x00\x00", 5, 0, 0) CL_TH_FN(&th_isub_rrr_1_2_2), 375, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_1_2_2(TH_PARAMS) { r1 = (uint64_t)((int64_t)r2 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_imul_rrr_1_2_2 = {CL_NAT_INIT("\x48\x8d\x72\xff\x48\x89\xd0\x48\xd1\xf8\x48\x0f\xaf\xf0\x48\xff\xc6", 17, 0, 0) CL_TH_FN(&th_imul_rrr_1_2_2), 375, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_1_2_2 = {CL_NAT_INIT("\x48\x8d\x72\xff\x48\x89\xd0\x48\xd1\xf8\x48\x0f\xaf\xf0\x48\xff\xc6", 17, 0, 0) CL_TH_FN(&th_imul_rrr_1_2_2), 376, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_1_2_3(TH_PARAMS) { r1 = r2 + r3 - 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_iadd_rrr_1_2_3 = {CL_NAT_INIT("\x48\x8d\x34\x0a\x48\xff\xce", 7, 0, 0) CL_TH_FN(&th_iadd_rrr_1_2_3), 376, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_1_2_3 = {CL_NAT_INIT("\x48\x8d\x34\x0a\x48\xff\xce", 7, 0, 0) CL_TH_FN(&th_iadd_rrr_1_2_3), 377, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_1_2_3(TH_PARAMS) { r1 = r2 - r3 + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_isub_rrr_1_2_3 = {CL_NAT_INIT("\x48\x89\xd6\x48\x29\xce\x48\xff\xc6", 9, 0, 0) CL_TH_FN(&th_isub_rrr_1_2_3), 377, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_1_2_3 = {CL_NAT_INIT("\x48\x89\xd6\x48\x29\xce\x48\xff\xc6", 9, 0, 0) CL_TH_FN(&th_isub_rrr_1_2_3), 378, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_1_2_3(TH_PARAMS) { r1 = (uint64_t)((int64_t)r2 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_imul_rrr_1_2_3 = {CL_NAT_INIT("\x48\x89\xd0\x48\xd1\xf8\x48\x8d\x71\xff\x48\x0f\xaf\xf0\x48\xff\xc6", 17, 0, 0) CL_TH_FN(&th_imul_rrr_1_2_3), 378, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_1_2_3 = {CL_NAT_INIT("\x48\x89\xd0\x48\xd1\xf8\x48\x8d\x71\xff\x48\x0f\xaf\xf0\x48\xff\xc6", 17, 0, 0) CL_TH_FN(&th_imul_rrr_1_2_3), 379, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_1_2_4(TH_PARAMS) { r1 = r2 + r4 - 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_iadd_rrr_1_2_4 = {CL_NAT_INIT("\x4a\x8d\x34\x02\x48\xff\xce", 7, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_1_2_4)), 379, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_1_2_4 = {CL_NAT_INIT("\x4a\x8d\x34\x02\x48\xff\xce", 7, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_1_2_4)), 380, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_1_2_4(TH_PARAMS) { r1 = r2 - r4 + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_isub_rrr_1_2_4 = {CL_NAT_INIT("\x48\x89\xd6\x4c\x29\xc6\x48\xff\xc6", 9, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_1_2_4)), 380, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_1_2_4 = {CL_NAT_INIT("\x48\x89\xd6\x4c\x29\xc6\x48\xff\xc6", 9, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_1_2_4)), 381, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_1_2_4(TH_PARAMS) { r1 = (uint64_t)((int64_t)r2 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_imul_rrr_1_2_4 = {CL_NAT_INIT("\x48\x89\xd0\x48\xd1\xf8\x49\x8d\x70\xff\x48\x0f\xaf\xf0\x48\xff\xc6", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_1_2_4)), 381, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_1_2_4 = {CL_NAT_INIT("\x48\x89\xd0\x48\xd1\xf8\x49\x8d\x70\xff\x48\x0f\xaf\xf0\x48\xff\xc6", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_1_2_4)), 382, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_mov_rr_1_3(TH_PARAMS) { r1 = r3; TH_NEXT(0); }
 #endif
-static const Stencil st_mov_rr_1_3 = {CL_NAT_INIT("\x48\x89\xce", 3, 0, 0) CL_TH_FN(&th_mov_rr_1_3), 382, 0, {0,0,0,0}};
+static const Stencil st_mov_rr_1_3 = {CL_NAT_INIT("\x48\x89\xce", 3, 0, 0) CL_TH_FN(&th_mov_rr_1_3), 383, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rri_1_3(TH_PARAMS) { r1 = r3 + ip[0]; TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_iadd_rri_1_3[] = {{3,'X',0}};
 #endif
-static const Stencil st_iadd_rri_1_3 = {CL_NAT_INIT("\x48\x8d\xb1\x00\x00\x00\x00", 7, 1, ho_st_iadd_rri_1_3) CL_TH_FN(&th_iadd_rri_1_3), 383, 1, {'X',0,0,0}};
+static const Stencil st_iadd_rri_1_3 = {CL_NAT_INIT("\x48\x8d\xb1\x00\x00\x00\x00", 7, 1, ho_st_iadd_rri_1_3) CL_TH_FN(&th_iadd_rri_1_3), 384, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rri_1_3(TH_PARAMS) { r1 = (r3 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_imul_rri_1_3[] = {{7,'X',0}};
 #endif
-static const Stencil st_imul_rri_1_3 = {CL_NAT_INIT("\x48\x8d\x41\xff\x48\xc7\xc6\x00\x00\x00\x00\x48\x0f\xaf\xf0\x48\xff\xc6", 18, 1, ho_st_imul_rri_1_3) CL_TH_FN(&th_imul_rri_1_3), 384, 1, {'X',0,0,0}};
+static const Stencil st_imul_rri_1_3 = {CL_NAT_INIT("\x48\x8d\x41\xff\x48\xc7\xc6\x00\x00\x00\x00\x48\x0f\xaf\xf0\x48\xff\xc6", 18, 1, ho_st_imul_rri_1_3) CL_TH_FN(&th_imul_rri_1_3), 385, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_head_rr_1_3(TH_PARAMS) { r1 = P(r3)[1]; TH_NEXT(0); }
 #endif
-static const Stencil st_head_rr_1_3 = {CL_NAT_INIT("\x48\x8b\x71\x08", 4, 0, 0) CL_TH_FN(&th_head_rr_1_3), 385, 0, {0,0,0,0}};
+static const Stencil st_head_rr_1_3 = {CL_NAT_INIT("\x48\x8b\x71\x08", 4, 0, 0) CL_TH_FN(&th_head_rr_1_3), 386, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_tail_rr_1_3(TH_PARAMS) { r1 = P(r3)[2]; TH_NEXT(0); }
 #endif
-static const Stencil st_tail_rr_1_3 = {CL_NAT_INIT("\x48\x8b\x71\x10", 4, 0, 0) CL_TH_FN(&th_tail_rr_1_3), 386, 0, {0,0,0,0}};
+static const Stencil st_tail_rr_1_3 = {CL_NAT_INIT("\x48\x8b\x71\x10", 4, 0, 0) CL_TH_FN(&th_tail_rr_1_3), 387, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_upval_rr_1_3(TH_PARAMS) { r1 = *(V *)((char *)P(r3) + ((int64_t)ip[0])); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_upval_rr_1_3[] = {{3,'X',0}};
 #endif
-static const Stencil st_upval_rr_1_3 = {CL_NAT_INIT("\x48\x8b\xb1\x00\x00\x00\x00", 7, 1, ho_st_upval_rr_1_3) CL_TH_FN(&th_upval_rr_1_3), 387, 1, {'X',0,0,0}};
+static const Stencil st_upval_rr_1_3 = {CL_NAT_INIT("\x48\x8b\xb1\x00\x00\x00\x00", 7, 1, ho_st_upval_rr_1_3) CL_TH_FN(&th_upval_rr_1_3), 388, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_vec_at_ci_1_3(TH_PARAMS) {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
   if (UNLIKELY(idx > VEC_LEN(r3))) TH_GOTO(ip[1]);
@@ -2527,121 +2541,121 @@ static __attribute__((unused)) CL_CC uint64_t th_vec_at_ci_1_3(TH_PARAMS) {   ui
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_vec_at_ci_1_3[] = {{9,'X',0},{15,'J',-4},{50,'J',-4},{58,'X',0}};
 #endif
-static const Stencil st_vec_at_ci_1_3 = {CL_NAT_INIT("\x48\x89\xc8\x48\xc1\xe8\x22\x48\x3d\x00\x00\x00\x00\x0f\x82\x00\x00\x00\x00\x49\x8b\x44\x24\x18\x48\x89\xcb\x48\xd1\xeb\x49\xba\xf8\xff\xff\xff\x01\x00\x00\x00\x49\x21\xda\x42\xf6\x04\x10\xf0\x0f\x85\x00\x00\x00\x00\x4c\x01\xd0\xbe\x00\x00\x00\x00\x48\x8b\x34\xf0", 66, 4, ho_st_vec_at_ci_1_3) CL_TH_FN(&th_vec_at_ci_1_3), 388, 2, {'X','J',0,0}};
+static const Stencil st_vec_at_ci_1_3 = {CL_NAT_INIT("\x48\x89\xc8\x48\xc1\xe8\x22\x48\x3d\x00\x00\x00\x00\x0f\x82\x00\x00\x00\x00\x49\x8b\x44\x24\x18\x48\x89\xcb\x48\xd1\xeb\x49\xba\xf8\xff\xff\xff\x01\x00\x00\x00\x49\x21\xda\x42\xf6\x04\x10\xf0\x0f\x85\x00\x00\x00\x00\x4c\x01\xd0\xbe\x00\x00\x00\x00\x48\x8b\x34\xf0", 66, 4, ho_st_vec_at_ci_1_3) CL_TH_FN(&th_vec_at_ci_1_3), 389, 2, {'X','J',0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nilt_rr_1_3(TH_PARAMS) { if (!((int64_t)r1 <  (int64_t)r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nilt_rr_1_3[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nilt_rr_1_3 = {CL_NAT_INIT("\x48\x39\xce\x0f\x8d\x00\x00\x00\x00", 9, 1, ho_st_br_nilt_rr_1_3) CL_TH_FN(&th_br_nilt_rr_1_3), 389, 1, {'J',0,0,0}};
+static const Stencil st_br_nilt_rr_1_3 = {CL_NAT_INIT("\x48\x39\xce\x0f\x8d\x00\x00\x00\x00", 9, 1, ho_st_br_nilt_rr_1_3) CL_TH_FN(&th_br_nilt_rr_1_3), 390, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nile_rr_1_3(TH_PARAMS) { if (!((int64_t)r1 <= (int64_t)r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nile_rr_1_3[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nile_rr_1_3 = {CL_NAT_INIT("\x48\x39\xce\x0f\x8f\x00\x00\x00\x00", 9, 1, ho_st_br_nile_rr_1_3) CL_TH_FN(&th_br_nile_rr_1_3), 390, 1, {'J',0,0,0}};
+static const Stencil st_br_nile_rr_1_3 = {CL_NAT_INIT("\x48\x39\xce\x0f\x8f\x00\x00\x00\x00", 9, 1, ho_st_br_nile_rr_1_3) CL_TH_FN(&th_br_nile_rr_1_3), 391, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nigt_rr_1_3(TH_PARAMS) { if (!((int64_t)r1 >  (int64_t)r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nigt_rr_1_3[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nigt_rr_1_3 = {CL_NAT_INIT("\x48\x39\xce\x0f\x8e\x00\x00\x00\x00", 9, 1, ho_st_br_nigt_rr_1_3) CL_TH_FN(&th_br_nigt_rr_1_3), 391, 1, {'J',0,0,0}};
+static const Stencil st_br_nigt_rr_1_3 = {CL_NAT_INIT("\x48\x39\xce\x0f\x8e\x00\x00\x00\x00", 9, 1, ho_st_br_nigt_rr_1_3) CL_TH_FN(&th_br_nigt_rr_1_3), 392, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nige_rr_1_3(TH_PARAMS) { if (!((int64_t)r1 >= (int64_t)r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nige_rr_1_3[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nige_rr_1_3 = {CL_NAT_INIT("\x48\x39\xce\x0f\x8c\x00\x00\x00\x00", 9, 1, ho_st_br_nige_rr_1_3) CL_TH_FN(&th_br_nige_rr_1_3), 392, 1, {'J',0,0,0}};
+static const Stencil st_br_nige_rr_1_3 = {CL_NAT_INIT("\x48\x39\xce\x0f\x8c\x00\x00\x00\x00", 9, 1, ho_st_br_nige_rr_1_3) CL_TH_FN(&th_br_nige_rr_1_3), 393, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nieq_rr_1_3(TH_PARAMS) { if (!(r1 == r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nieq_rr_1_3[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nieq_rr_1_3 = {CL_NAT_INIT("\x48\x39\xce\x75\x08\x48\x89\xf1\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nieq_rr_1_3) CL_TH_FN(&th_br_nieq_rr_1_3), 393, 1, {'J',0,0,0}};
+static const Stencil st_br_nieq_rr_1_3 = {CL_NAT_INIT("\x48\x39\xce\x75\x08\x48\x89\xf1\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nieq_rr_1_3) CL_TH_FN(&th_br_nieq_rr_1_3), 394, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nine_rr_1_3(TH_PARAMS) { if (!(r1 != r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nine_rr_1_3[] = {{5,'N',-4},{13,'J',-4}};
 #endif
-static const Stencil st_br_nine_rr_1_3 = {CL_NAT_INIT("\x48\x39\xce\x0f\x85\x00\x00\x00\x00\x48\x89\xf1\xe9\x00\x00\x00\x00", 17, 2, ho_st_br_nine_rr_1_3) CL_TH_FN(&th_br_nine_rr_1_3), 394, 1, {'J',0,0,0}};
+static const Stencil st_br_nine_rr_1_3 = {CL_NAT_INIT("\x48\x39\xce\x0f\x85\x00\x00\x00\x00\x48\x89\xf1\xe9\x00\x00\x00\x00", 17, 2, ho_st_br_nine_rr_1_3) CL_TH_FN(&th_br_nine_rr_1_3), 395, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_1_3_0(TH_PARAMS) { r1 = r3 + r0 - 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_iadd_rrr_1_3_0 = {CL_NAT_INIT("\x48\x8d\x34\x0f\x48\xff\xce", 7, 0, 0) CL_TH_FN(&th_iadd_rrr_1_3_0), 395, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_1_3_0 = {CL_NAT_INIT("\x48\x8d\x34\x0f\x48\xff\xce", 7, 0, 0) CL_TH_FN(&th_iadd_rrr_1_3_0), 396, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_1_3_0(TH_PARAMS) { r1 = r3 - r0 + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_isub_rrr_1_3_0 = {CL_NAT_INIT("\x48\x89\xce\x48\x29\xfe\x48\xff\xc6", 9, 0, 0) CL_TH_FN(&th_isub_rrr_1_3_0), 396, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_1_3_0 = {CL_NAT_INIT("\x48\x89\xce\x48\x29\xfe\x48\xff\xc6", 9, 0, 0) CL_TH_FN(&th_isub_rrr_1_3_0), 397, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_1_3_0(TH_PARAMS) { r1 = (uint64_t)((int64_t)r3 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_imul_rrr_1_3_0 = {CL_NAT_INIT("\x48\x89\xc8\x48\xd1\xf8\x48\x8d\x77\xff\x48\x0f\xaf\xf0\x48\xff\xc6", 17, 0, 0) CL_TH_FN(&th_imul_rrr_1_3_0), 397, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_1_3_0 = {CL_NAT_INIT("\x48\x89\xc8\x48\xd1\xf8\x48\x8d\x77\xff\x48\x0f\xaf\xf0\x48\xff\xc6", 17, 0, 0) CL_TH_FN(&th_imul_rrr_1_3_0), 398, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_1_3_1(TH_PARAMS) { r1 = r3 + r1 - 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_iadd_rrr_1_3_1 = {CL_NAT_INIT("\x48\x01\xce\x48\xff\xce", 6, 0, 0) CL_TH_FN(&th_iadd_rrr_1_3_1), 398, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_1_3_1 = {CL_NAT_INIT("\x48\x01\xce\x48\xff\xce", 6, 0, 0) CL_TH_FN(&th_iadd_rrr_1_3_1), 399, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_1_3_1(TH_PARAMS) { r1 = r3 - r1 + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_isub_rrr_1_3_1 = {CL_NAT_INIT("\x48\x89\xc8\x48\x29\xf0\x48\xff\xc0\x48\x89\xc6", 12, 0, 0) CL_TH_FN(&th_isub_rrr_1_3_1), 399, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_1_3_1 = {CL_NAT_INIT("\x48\x89\xc8\x48\x29\xf0\x48\xff\xc0\x48\x89\xc6", 12, 0, 0) CL_TH_FN(&th_isub_rrr_1_3_1), 400, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_1_3_1(TH_PARAMS) { r1 = (uint64_t)((int64_t)r3 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_imul_rrr_1_3_1 = {CL_NAT_INIT("\x48\x89\xc8\x48\xd1\xf8\x48\xff\xce\x48\x0f\xaf\xf0\x48\xff\xc6", 16, 0, 0) CL_TH_FN(&th_imul_rrr_1_3_1), 400, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_1_3_1 = {CL_NAT_INIT("\x48\x89\xc8\x48\xd1\xf8\x48\xff\xce\x48\x0f\xaf\xf0\x48\xff\xc6", 16, 0, 0) CL_TH_FN(&th_imul_rrr_1_3_1), 401, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_1_3_2(TH_PARAMS) { r1 = r3 + r2 - 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_iadd_rrr_1_3_2 = {CL_NAT_INIT("\x48\x8d\x34\x0a\x48\xff\xce", 7, 0, 0) CL_TH_FN(&th_iadd_rrr_1_3_2), 401, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_1_3_2 = {CL_NAT_INIT("\x48\x8d\x34\x0a\x48\xff\xce", 7, 0, 0) CL_TH_FN(&th_iadd_rrr_1_3_2), 402, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_1_3_2(TH_PARAMS) { r1 = r3 - r2 + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_isub_rrr_1_3_2 = {CL_NAT_INIT("\x48\x89\xce\x48\x29\xd6\x48\xff\xc6", 9, 0, 0) CL_TH_FN(&th_isub_rrr_1_3_2), 402, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_1_3_2 = {CL_NAT_INIT("\x48\x89\xce\x48\x29\xd6\x48\xff\xc6", 9, 0, 0) CL_TH_FN(&th_isub_rrr_1_3_2), 403, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_1_3_2(TH_PARAMS) { r1 = (uint64_t)((int64_t)r3 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_imul_rrr_1_3_2 = {CL_NAT_INIT("\x48\x89\xc8\x48\xd1\xf8\x48\x8d\x72\xff\x48\x0f\xaf\xf0\x48\xff\xc6", 17, 0, 0) CL_TH_FN(&th_imul_rrr_1_3_2), 403, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_1_3_2 = {CL_NAT_INIT("\x48\x89\xc8\x48\xd1\xf8\x48\x8d\x72\xff\x48\x0f\xaf\xf0\x48\xff\xc6", 17, 0, 0) CL_TH_FN(&th_imul_rrr_1_3_2), 404, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_1_3_3(TH_PARAMS) { r1 = r3 + r3 - 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_iadd_rrr_1_3_3 = {CL_NAT_INIT("\x48\x8d\x34\x4d\xff\xff\xff\xff", 8, 0, 0) CL_TH_FN(&th_iadd_rrr_1_3_3), 404, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_1_3_3 = {CL_NAT_INIT("\x48\x8d\x34\x4d\xff\xff\xff\xff", 8, 0, 0) CL_TH_FN(&th_iadd_rrr_1_3_3), 405, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_1_3_3(TH_PARAMS) { r1 = r3 - r3 + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_isub_rrr_1_3_3 = {CL_NAT_INIT("\xbe\x01\x00\x00\x00", 5, 0, 0) CL_TH_FN(&th_isub_rrr_1_3_3), 405, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_1_3_3 = {CL_NAT_INIT("\xbe\x01\x00\x00\x00", 5, 0, 0) CL_TH_FN(&th_isub_rrr_1_3_3), 406, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_1_3_3(TH_PARAMS) { r1 = (uint64_t)((int64_t)r3 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_imul_rrr_1_3_3 = {CL_NAT_INIT("\x48\x8d\x71\xff\x48\x89\xc8\x48\xd1\xf8\x48\x0f\xaf\xf0\x48\xff\xc6", 17, 0, 0) CL_TH_FN(&th_imul_rrr_1_3_3), 406, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_1_3_3 = {CL_NAT_INIT("\x48\x8d\x71\xff\x48\x89\xc8\x48\xd1\xf8\x48\x0f\xaf\xf0\x48\xff\xc6", 17, 0, 0) CL_TH_FN(&th_imul_rrr_1_3_3), 407, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_1_3_4(TH_PARAMS) { r1 = r3 + r4 - 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_iadd_rrr_1_3_4 = {CL_NAT_INIT("\x4a\x8d\x34\x01\x48\xff\xce", 7, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_1_3_4)), 407, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_1_3_4 = {CL_NAT_INIT("\x4a\x8d\x34\x01\x48\xff\xce", 7, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_1_3_4)), 408, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_1_3_4(TH_PARAMS) { r1 = r3 - r4 + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_isub_rrr_1_3_4 = {CL_NAT_INIT("\x48\x89\xce\x4c\x29\xc6\x48\xff\xc6", 9, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_1_3_4)), 408, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_1_3_4 = {CL_NAT_INIT("\x48\x89\xce\x4c\x29\xc6\x48\xff\xc6", 9, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_1_3_4)), 409, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_1_3_4(TH_PARAMS) { r1 = (uint64_t)((int64_t)r3 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_imul_rrr_1_3_4 = {CL_NAT_INIT("\x48\x89\xc8\x48\xd1\xf8\x49\x8d\x70\xff\x48\x0f\xaf\xf0\x48\xff\xc6", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_1_3_4)), 409, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_1_3_4 = {CL_NAT_INIT("\x48\x89\xc8\x48\xd1\xf8\x49\x8d\x70\xff\x48\x0f\xaf\xf0\x48\xff\xc6", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_1_3_4)), 410, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_mov_rr_1_4(TH_PARAMS) { r1 = r4; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_mov_rr_1_4 = {CL_NAT_INIT("\x4c\x89\xc6", 3, 0, 0) CL_TH_FN(CL_TH_R4(th_mov_rr_1_4)), 410, 0, {0,0,0,0}};
+static const Stencil st_mov_rr_1_4 = {CL_NAT_INIT("\x4c\x89\xc6", 3, 0, 0) CL_TH_FN(CL_TH_R4(th_mov_rr_1_4)), 411, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rri_1_4(TH_PARAMS) { r1 = r4 + ip[0]; TH_NEXT(1); }
@@ -2650,7 +2664,7 @@ static __attribute__((unused)) CL_CC uint64_t th_iadd_rri_1_4(TH_PARAMS) { r1 = 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_iadd_rri_1_4[] = {{3,'X',0}};
 #endif
-static const Stencil st_iadd_rri_1_4 = {CL_NAT_INIT("\x49\x8d\xb0\x00\x00\x00\x00", 7, 1, ho_st_iadd_rri_1_4) CL_TH_FN(CL_TH_R4(th_iadd_rri_1_4)), 411, 1, {'X',0,0,0}};
+static const Stencil st_iadd_rri_1_4 = {CL_NAT_INIT("\x49\x8d\xb0\x00\x00\x00\x00", 7, 1, ho_st_iadd_rri_1_4) CL_TH_FN(CL_TH_R4(th_iadd_rri_1_4)), 412, 1, {'X',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_imul_rri_1_4(TH_PARAMS) { r1 = (r4 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
@@ -2659,19 +2673,19 @@ static __attribute__((unused)) CL_CC uint64_t th_imul_rri_1_4(TH_PARAMS) { r1 = 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_imul_rri_1_4[] = {{7,'X',0}};
 #endif
-static const Stencil st_imul_rri_1_4 = {CL_NAT_INIT("\x49\x8d\x40\xff\x48\xc7\xc6\x00\x00\x00\x00\x48\x0f\xaf\xf0\x48\xff\xc6", 18, 1, ho_st_imul_rri_1_4) CL_TH_FN(CL_TH_R4(th_imul_rri_1_4)), 412, 1, {'X',0,0,0}};
+static const Stencil st_imul_rri_1_4 = {CL_NAT_INIT("\x49\x8d\x40\xff\x48\xc7\xc6\x00\x00\x00\x00\x48\x0f\xaf\xf0\x48\xff\xc6", 18, 1, ho_st_imul_rri_1_4) CL_TH_FN(CL_TH_R4(th_imul_rri_1_4)), 413, 1, {'X',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_head_rr_1_4(TH_PARAMS) { r1 = P(r4)[1]; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_head_rr_1_4 = {CL_NAT_INIT("\x49\x8b\x70\x08", 4, 0, 0) CL_TH_FN(CL_TH_R4(th_head_rr_1_4)), 413, 0, {0,0,0,0}};
+static const Stencil st_head_rr_1_4 = {CL_NAT_INIT("\x49\x8b\x70\x08", 4, 0, 0) CL_TH_FN(CL_TH_R4(th_head_rr_1_4)), 414, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_tail_rr_1_4(TH_PARAMS) { r1 = P(r4)[2]; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_tail_rr_1_4 = {CL_NAT_INIT("\x49\x8b\x70\x10", 4, 0, 0) CL_TH_FN(CL_TH_R4(th_tail_rr_1_4)), 414, 0, {0,0,0,0}};
+static const Stencil st_tail_rr_1_4 = {CL_NAT_INIT("\x49\x8b\x70\x10", 4, 0, 0) CL_TH_FN(CL_TH_R4(th_tail_rr_1_4)), 415, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_upval_rr_1_4(TH_PARAMS) { r1 = *(V *)((char *)P(r4) + ((int64_t)ip[0])); TH_NEXT(1); }
@@ -2680,7 +2694,7 @@ static __attribute__((unused)) CL_CC uint64_t th_upval_rr_1_4(TH_PARAMS) { r1 = 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_upval_rr_1_4[] = {{3,'X',0}};
 #endif
-static const Stencil st_upval_rr_1_4 = {CL_NAT_INIT("\x49\x8b\xb0\x00\x00\x00\x00", 7, 1, ho_st_upval_rr_1_4) CL_TH_FN(CL_TH_R4(th_upval_rr_1_4)), 415, 1, {'X',0,0,0}};
+static const Stencil st_upval_rr_1_4 = {CL_NAT_INIT("\x49\x8b\xb0\x00\x00\x00\x00", 7, 1, ho_st_upval_rr_1_4) CL_TH_FN(CL_TH_R4(th_upval_rr_1_4)), 416, 1, {'X',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_vec_at_ci_1_4(TH_PARAMS) {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
@@ -2694,7 +2708,7 @@ static __attribute__((unused)) CL_CC uint64_t th_vec_at_ci_1_4(TH_PARAMS) {   ui
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_vec_at_ci_1_4[] = {{9,'X',0},{15,'J',-4},{50,'J',-4},{58,'X',0}};
 #endif
-static const Stencil st_vec_at_ci_1_4 = {CL_NAT_INIT("\x4c\x89\xc0\x48\xc1\xe8\x22\x48\x3d\x00\x00\x00\x00\x0f\x82\x00\x00\x00\x00\x49\x8b\x44\x24\x18\x4c\x89\xc3\x48\xd1\xeb\x49\xba\xf8\xff\xff\xff\x01\x00\x00\x00\x49\x21\xda\x42\xf6\x04\x10\xf0\x0f\x85\x00\x00\x00\x00\x4c\x01\xd0\xbe\x00\x00\x00\x00\x48\x8b\x34\xf0", 66, 4, ho_st_vec_at_ci_1_4) CL_TH_FN(CL_TH_R4(th_vec_at_ci_1_4)), 416, 2, {'X','J',0,0}};
+static const Stencil st_vec_at_ci_1_4 = {CL_NAT_INIT("\x4c\x89\xc0\x48\xc1\xe8\x22\x48\x3d\x00\x00\x00\x00\x0f\x82\x00\x00\x00\x00\x49\x8b\x44\x24\x18\x4c\x89\xc3\x48\xd1\xeb\x49\xba\xf8\xff\xff\xff\x01\x00\x00\x00\x49\x21\xda\x42\xf6\x04\x10\xf0\x0f\x85\x00\x00\x00\x00\x4c\x01\xd0\xbe\x00\x00\x00\x00\x48\x8b\x34\xf0", 66, 4, ho_st_vec_at_ci_1_4) CL_TH_FN(CL_TH_R4(th_vec_at_ci_1_4)), 417, 2, {'X','J',0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_br_nilt_rr_1_4(TH_PARAMS) { if (!((int64_t)r1 <  (int64_t)r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
@@ -2703,7 +2717,7 @@ static __attribute__((unused)) CL_CC uint64_t th_br_nilt_rr_1_4(TH_PARAMS) { if 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nilt_rr_1_4[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nilt_rr_1_4 = {CL_NAT_INIT("\x4c\x39\xc6\x0f\x8d\x00\x00\x00\x00", 9, 1, ho_st_br_nilt_rr_1_4) CL_TH_FN(CL_TH_R4(th_br_nilt_rr_1_4)), 417, 1, {'J',0,0,0}};
+static const Stencil st_br_nilt_rr_1_4 = {CL_NAT_INIT("\x4c\x39\xc6\x0f\x8d\x00\x00\x00\x00", 9, 1, ho_st_br_nilt_rr_1_4) CL_TH_FN(CL_TH_R4(th_br_nilt_rr_1_4)), 418, 1, {'J',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_br_nile_rr_1_4(TH_PARAMS) { if (!((int64_t)r1 <= (int64_t)r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
@@ -2712,7 +2726,7 @@ static __attribute__((unused)) CL_CC uint64_t th_br_nile_rr_1_4(TH_PARAMS) { if 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nile_rr_1_4[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nile_rr_1_4 = {CL_NAT_INIT("\x4c\x39\xc6\x0f\x8f\x00\x00\x00\x00", 9, 1, ho_st_br_nile_rr_1_4) CL_TH_FN(CL_TH_R4(th_br_nile_rr_1_4)), 418, 1, {'J',0,0,0}};
+static const Stencil st_br_nile_rr_1_4 = {CL_NAT_INIT("\x4c\x39\xc6\x0f\x8f\x00\x00\x00\x00", 9, 1, ho_st_br_nile_rr_1_4) CL_TH_FN(CL_TH_R4(th_br_nile_rr_1_4)), 419, 1, {'J',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_br_nigt_rr_1_4(TH_PARAMS) { if (!((int64_t)r1 >  (int64_t)r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
@@ -2721,7 +2735,7 @@ static __attribute__((unused)) CL_CC uint64_t th_br_nigt_rr_1_4(TH_PARAMS) { if 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nigt_rr_1_4[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nigt_rr_1_4 = {CL_NAT_INIT("\x4c\x39\xc6\x0f\x8e\x00\x00\x00\x00", 9, 1, ho_st_br_nigt_rr_1_4) CL_TH_FN(CL_TH_R4(th_br_nigt_rr_1_4)), 419, 1, {'J',0,0,0}};
+static const Stencil st_br_nigt_rr_1_4 = {CL_NAT_INIT("\x4c\x39\xc6\x0f\x8e\x00\x00\x00\x00", 9, 1, ho_st_br_nigt_rr_1_4) CL_TH_FN(CL_TH_R4(th_br_nigt_rr_1_4)), 420, 1, {'J',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_br_nige_rr_1_4(TH_PARAMS) { if (!((int64_t)r1 >= (int64_t)r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
@@ -2730,7 +2744,7 @@ static __attribute__((unused)) CL_CC uint64_t th_br_nige_rr_1_4(TH_PARAMS) { if 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nige_rr_1_4[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nige_rr_1_4 = {CL_NAT_INIT("\x4c\x39\xc6\x0f\x8c\x00\x00\x00\x00", 9, 1, ho_st_br_nige_rr_1_4) CL_TH_FN(CL_TH_R4(th_br_nige_rr_1_4)), 420, 1, {'J',0,0,0}};
+static const Stencil st_br_nige_rr_1_4 = {CL_NAT_INIT("\x4c\x39\xc6\x0f\x8c\x00\x00\x00\x00", 9, 1, ho_st_br_nige_rr_1_4) CL_TH_FN(CL_TH_R4(th_br_nige_rr_1_4)), 421, 1, {'J',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_br_nieq_rr_1_4(TH_PARAMS) { if (!(r1 == r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
@@ -2739,7 +2753,7 @@ static __attribute__((unused)) CL_CC uint64_t th_br_nieq_rr_1_4(TH_PARAMS) { if 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nieq_rr_1_4[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nieq_rr_1_4 = {CL_NAT_INIT("\x4c\x39\xc6\x75\x08\x49\x89\xf0\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nieq_rr_1_4) CL_TH_FN(CL_TH_R4(th_br_nieq_rr_1_4)), 421, 1, {'J',0,0,0}};
+static const Stencil st_br_nieq_rr_1_4 = {CL_NAT_INIT("\x4c\x39\xc6\x75\x08\x49\x89\xf0\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nieq_rr_1_4) CL_TH_FN(CL_TH_R4(th_br_nieq_rr_1_4)), 422, 1, {'J',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_br_nine_rr_1_4(TH_PARAMS) { if (!(r1 != r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
@@ -2748,230 +2762,230 @@ static __attribute__((unused)) CL_CC uint64_t th_br_nine_rr_1_4(TH_PARAMS) { if 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nine_rr_1_4[] = {{5,'N',-4},{13,'J',-4}};
 #endif
-static const Stencil st_br_nine_rr_1_4 = {CL_NAT_INIT("\x4c\x39\xc6\x0f\x85\x00\x00\x00\x00\x49\x89\xf0\xe9\x00\x00\x00\x00", 17, 2, ho_st_br_nine_rr_1_4) CL_TH_FN(CL_TH_R4(th_br_nine_rr_1_4)), 422, 1, {'J',0,0,0}};
+static const Stencil st_br_nine_rr_1_4 = {CL_NAT_INIT("\x4c\x39\xc6\x0f\x85\x00\x00\x00\x00\x49\x89\xf0\xe9\x00\x00\x00\x00", 17, 2, ho_st_br_nine_rr_1_4) CL_TH_FN(CL_TH_R4(th_br_nine_rr_1_4)), 423, 1, {'J',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_1_4_0(TH_PARAMS) { r1 = r4 + r0 - 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_iadd_rrr_1_4_0 = {CL_NAT_INIT("\x4a\x8d\x34\x07\x48\xff\xce", 7, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_1_4_0)), 423, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_1_4_0 = {CL_NAT_INIT("\x4a\x8d\x34\x07\x48\xff\xce", 7, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_1_4_0)), 424, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_1_4_0(TH_PARAMS) { r1 = r4 - r0 + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_isub_rrr_1_4_0 = {CL_NAT_INIT("\x4c\x89\xc6\x48\x29\xfe\x48\xff\xc6", 9, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_1_4_0)), 424, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_1_4_0 = {CL_NAT_INIT("\x4c\x89\xc6\x48\x29\xfe\x48\xff\xc6", 9, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_1_4_0)), 425, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_1_4_0(TH_PARAMS) { r1 = (uint64_t)((int64_t)r4 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_imul_rrr_1_4_0 = {CL_NAT_INIT("\x4c\x89\xc0\x48\xd1\xf8\x48\x8d\x77\xff\x48\x0f\xaf\xf0\x48\xff\xc6", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_1_4_0)), 425, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_1_4_0 = {CL_NAT_INIT("\x4c\x89\xc0\x48\xd1\xf8\x48\x8d\x77\xff\x48\x0f\xaf\xf0\x48\xff\xc6", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_1_4_0)), 426, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_1_4_1(TH_PARAMS) { r1 = r4 + r1 - 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_iadd_rrr_1_4_1 = {CL_NAT_INIT("\x4c\x01\xc6\x48\xff\xce", 6, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_1_4_1)), 426, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_1_4_1 = {CL_NAT_INIT("\x4c\x01\xc6\x48\xff\xce", 6, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_1_4_1)), 427, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_1_4_1(TH_PARAMS) { r1 = r4 - r1 + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_isub_rrr_1_4_1 = {CL_NAT_INIT("\x4c\x89\xc0\x48\x29\xf0\x48\xff\xc0\x48\x89\xc6", 12, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_1_4_1)), 427, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_1_4_1 = {CL_NAT_INIT("\x4c\x89\xc0\x48\x29\xf0\x48\xff\xc0\x48\x89\xc6", 12, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_1_4_1)), 428, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_1_4_1(TH_PARAMS) { r1 = (uint64_t)((int64_t)r4 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_imul_rrr_1_4_1 = {CL_NAT_INIT("\x4c\x89\xc0\x48\xd1\xf8\x48\xff\xce\x48\x0f\xaf\xf0\x48\xff\xc6", 16, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_1_4_1)), 428, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_1_4_1 = {CL_NAT_INIT("\x4c\x89\xc0\x48\xd1\xf8\x48\xff\xce\x48\x0f\xaf\xf0\x48\xff\xc6", 16, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_1_4_1)), 429, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_1_4_2(TH_PARAMS) { r1 = r4 + r2 - 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_iadd_rrr_1_4_2 = {CL_NAT_INIT("\x4a\x8d\x34\x02\x48\xff\xce", 7, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_1_4_2)), 429, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_1_4_2 = {CL_NAT_INIT("\x4a\x8d\x34\x02\x48\xff\xce", 7, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_1_4_2)), 430, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_1_4_2(TH_PARAMS) { r1 = r4 - r2 + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_isub_rrr_1_4_2 = {CL_NAT_INIT("\x4c\x89\xc6\x48\x29\xd6\x48\xff\xc6", 9, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_1_4_2)), 430, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_1_4_2 = {CL_NAT_INIT("\x4c\x89\xc6\x48\x29\xd6\x48\xff\xc6", 9, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_1_4_2)), 431, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_1_4_2(TH_PARAMS) { r1 = (uint64_t)((int64_t)r4 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_imul_rrr_1_4_2 = {CL_NAT_INIT("\x4c\x89\xc0\x48\xd1\xf8\x48\x8d\x72\xff\x48\x0f\xaf\xf0\x48\xff\xc6", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_1_4_2)), 431, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_1_4_2 = {CL_NAT_INIT("\x4c\x89\xc0\x48\xd1\xf8\x48\x8d\x72\xff\x48\x0f\xaf\xf0\x48\xff\xc6", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_1_4_2)), 432, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_1_4_3(TH_PARAMS) { r1 = r4 + r3 - 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_iadd_rrr_1_4_3 = {CL_NAT_INIT("\x4a\x8d\x34\x01\x48\xff\xce", 7, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_1_4_3)), 432, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_1_4_3 = {CL_NAT_INIT("\x4a\x8d\x34\x01\x48\xff\xce", 7, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_1_4_3)), 433, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_1_4_3(TH_PARAMS) { r1 = r4 - r3 + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_isub_rrr_1_4_3 = {CL_NAT_INIT("\x4c\x89\xc6\x48\x29\xce\x48\xff\xc6", 9, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_1_4_3)), 433, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_1_4_3 = {CL_NAT_INIT("\x4c\x89\xc6\x48\x29\xce\x48\xff\xc6", 9, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_1_4_3)), 434, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_1_4_3(TH_PARAMS) { r1 = (uint64_t)((int64_t)r4 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_imul_rrr_1_4_3 = {CL_NAT_INIT("\x4c\x89\xc0\x48\xd1\xf8\x48\x8d\x71\xff\x48\x0f\xaf\xf0\x48\xff\xc6", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_1_4_3)), 434, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_1_4_3 = {CL_NAT_INIT("\x4c\x89\xc0\x48\xd1\xf8\x48\x8d\x71\xff\x48\x0f\xaf\xf0\x48\xff\xc6", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_1_4_3)), 435, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_1_4_4(TH_PARAMS) { r1 = r4 + r4 - 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_iadd_rrr_1_4_4 = {CL_NAT_INIT("\x4a\x8d\x34\x45\xff\xff\xff\xff", 8, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_1_4_4)), 435, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_1_4_4 = {CL_NAT_INIT("\x4a\x8d\x34\x45\xff\xff\xff\xff", 8, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_1_4_4)), 436, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_1_4_4(TH_PARAMS) { r1 = r4 - r4 + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_isub_rrr_1_4_4 = {CL_NAT_INIT("\xbe\x01\x00\x00\x00", 5, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_1_4_4)), 436, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_1_4_4 = {CL_NAT_INIT("\xbe\x01\x00\x00\x00", 5, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_1_4_4)), 437, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_1_4_4(TH_PARAMS) { r1 = (uint64_t)((int64_t)r4 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_imul_rrr_1_4_4 = {CL_NAT_INIT("\x49\x8d\x70\xff\x4c\x89\xc0\x48\xd1\xf8\x48\x0f\xaf\xf0\x48\xff\xc6", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_1_4_4)), 437, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_1_4_4 = {CL_NAT_INIT("\x49\x8d\x70\xff\x4c\x89\xc0\x48\xd1\xf8\x48\x0f\xaf\xf0\x48\xff\xc6", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_1_4_4)), 438, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_get_x_2(TH_PARAMS) { x = r2; TH_NEXT(0); }
 #endif
-static const Stencil st_get_x_2 = {CL_NAT_INIT("\x49\x89\xd1", 3, 0, 0) CL_TH_FN(&th_get_x_2), 438, 0, {0,0,0,0}};
+static const Stencil st_get_x_2 = {CL_NAT_INIT("\x49\x89\xd1", 3, 0, 0) CL_TH_FN(&th_get_x_2), 439, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_put_x_2(TH_PARAMS) { r2 = x; TH_NEXT(0); }
 #endif
-static const Stencil st_put_x_2 = {CL_NAT_INIT("\x4c\x89\xca", 3, 0, 0) CL_TH_FN(&th_put_x_2), 439, 0, {0,0,0,0}};
+static const Stencil st_put_x_2 = {CL_NAT_INIT("\x4c\x89\xca", 3, 0, 0) CL_TH_FN(&th_put_x_2), 440, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_get_y_2(TH_PARAMS) { y = r2; TH_NEXT(0); }
 #endif
-static const Stencil st_get_y_2 = {CL_NAT_INIT("\x49\x89\xd3", 3, 0, 0) CL_TH_FN(&th_get_y_2), 440, 0, {0,0,0,0}};
+static const Stencil st_get_y_2 = {CL_NAT_INIT("\x49\x89\xd3", 3, 0, 0) CL_TH_FN(&th_get_y_2), 441, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_put_y_2(TH_PARAMS) { r2 = y; TH_NEXT(0); }
 #endif
-static const Stencil st_put_y_2 = {CL_NAT_INIT("\x4c\x89\xda", 3, 0, 0) CL_TH_FN(&th_put_y_2), 441, 0, {0,0,0,0}};
+static const Stencil st_put_y_2 = {CL_NAT_INIT("\x4c\x89\xda", 3, 0, 0) CL_TH_FN(&th_put_y_2), 442, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imm32_r_2(TH_PARAMS) { r2 = (uint64_t)((int64_t)ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_imm32_r_2[] = {{3,'X',0}};
 #endif
-static const Stencil st_imm32_r_2 = {CL_NAT_INIT("\x48\xc7\xc2\x00\x00\x00\x00", 7, 1, ho_st_imm32_r_2) CL_TH_FN(&th_imm32_r_2), 442, 1, {'X',0,0,0}};
+static const Stencil st_imm32_r_2 = {CL_NAT_INIT("\x48\xc7\xc2\x00\x00\x00\x00", 7, 1, ho_st_imm32_r_2) CL_TH_FN(&th_imm32_r_2), 443, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imm64_r_2(TH_PARAMS) { r2 = (ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_imm64_r_2[] = {{2,'L',0}};
 #endif
-static const Stencil st_imm64_r_2 = {CL_NAT_INIT("\x48\xba\x00\x00\x00\x00\x00\x00\x00\x00", 10, 1, ho_st_imm64_r_2) CL_TH_FN(&th_imm64_r_2), 443, 1, {'L',0,0,0}};
+static const Stencil st_imm64_r_2 = {CL_NAT_INIT("\x48\xba\x00\x00\x00\x00\x00\x00\x00\x00", 10, 1, ho_st_imm64_r_2) CL_TH_FN(&th_imm64_r_2), 444, 1, {'L',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_load_r_2(TH_PARAMS) { r2 = (*(uint64_t *)((char *)fp + (int64_t)ip[0])); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_load_r_2[] = {{3,'X',0}};
 #endif
-static const Stencil st_load_r_2 = {CL_NAT_INIT("\x49\x8b\x95\x00\x00\x00\x00", 7, 1, ho_st_load_r_2) CL_TH_FN(&th_load_r_2), 444, 1, {'X',0,0,0}};
+static const Stencil st_load_r_2 = {CL_NAT_INIT("\x49\x8b\x95\x00\x00\x00\x00", 7, 1, ho_st_load_r_2) CL_TH_FN(&th_load_r_2), 445, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_store_r_2(TH_PARAMS) { (*(uint64_t *)((char *)fp + (int64_t)ip[0])) = r2; TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_store_r_2[] = {{3,'X',0}};
 #endif
-static const Stencil st_store_r_2 = {CL_NAT_INIT("\x49\x89\x95\x00\x00\x00\x00", 7, 1, ho_st_store_r_2) CL_TH_FN(&th_store_r_2), 445, 1, {'X',0,0,0}};
+static const Stencil st_store_r_2 = {CL_NAT_INIT("\x49\x89\x95\x00\x00\x00\x00", 7, 1, ho_st_store_r_2) CL_TH_FN(&th_store_r_2), 446, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_not_empty_r_2(TH_PARAMS) { if (r2 != EMPTY) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_not_empty_r_2[] = {{12,'N',-4},{17,'J',-4}};
 #endif
-static const Stencil st_br_not_empty_r_2 = {CL_NAT_INIT("\x48\x83\xfa\x1a\x75\x0a\xba\x1a\x00\x00\x00\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 21, 2, ho_st_br_not_empty_r_2) CL_TH_FN(&th_br_not_empty_r_2), 446, 1, {'J',0,0,0}};
+static const Stencil st_br_not_empty_r_2 = {CL_NAT_INIT("\x48\x83\xfa\x1a\x75\x0a\xba\x1a\x00\x00\x00\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 21, 2, ho_st_br_not_empty_r_2) CL_TH_FN(&th_br_not_empty_r_2), 447, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_not_int_r_2(TH_PARAMS) { if (UNLIKELY(!IS_INT(r2))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_not_int_r_2[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_not_int_r_2 = {CL_NAT_INIT("\xf6\xc2\x01\x0f\x84\x00\x00\x00\x00", 9, 1, ho_st_br_not_int_r_2) CL_TH_FN(&th_br_not_int_r_2), 447, 1, {'J',0,0,0}};
+static const Stencil st_br_not_int_r_2 = {CL_NAT_INIT("\xf6\xc2\x01\x0f\x84\x00\x00\x00\x00", 9, 1, ho_st_br_not_int_r_2) CL_TH_FN(&th_br_not_int_r_2), 448, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nilt_ri_2(TH_PARAMS) { if (UNLIKELY(!((int64_t)r2 <  (int64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nilt_ri_2[] = {{3,'X',0},{9,'J',-4}};
 #endif
-static const Stencil st_br_nilt_ri_2 = {CL_NAT_INIT("\x48\x81\xfa\x00\x00\x00\x00\x0f\x8d\x00\x00\x00\x00", 13, 2, ho_st_br_nilt_ri_2) CL_TH_FN(&th_br_nilt_ri_2), 448, 2, {'X','J',0,0}};
+static const Stencil st_br_nilt_ri_2 = {CL_NAT_INIT("\x48\x81\xfa\x00\x00\x00\x00\x0f\x8d\x00\x00\x00\x00", 13, 2, ho_st_br_nilt_ri_2) CL_TH_FN(&th_br_nilt_ri_2), 449, 2, {'X','J',0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nile_ri_2(TH_PARAMS) { if (UNLIKELY(!((int64_t)r2 <= (int64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nile_ri_2[] = {{3,'X',0},{9,'J',-4}};
 #endif
-static const Stencil st_br_nile_ri_2 = {CL_NAT_INIT("\x48\x81\xfa\x00\x00\x00\x00\x0f\x8f\x00\x00\x00\x00", 13, 2, ho_st_br_nile_ri_2) CL_TH_FN(&th_br_nile_ri_2), 449, 2, {'X','J',0,0}};
+static const Stencil st_br_nile_ri_2 = {CL_NAT_INIT("\x48\x81\xfa\x00\x00\x00\x00\x0f\x8f\x00\x00\x00\x00", 13, 2, ho_st_br_nile_ri_2) CL_TH_FN(&th_br_nile_ri_2), 450, 2, {'X','J',0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nigt_ri_2(TH_PARAMS) { if (UNLIKELY(!((int64_t)r2 >  (int64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nigt_ri_2[] = {{3,'X',0},{9,'J',-4}};
 #endif
-static const Stencil st_br_nigt_ri_2 = {CL_NAT_INIT("\x48\x81\xfa\x00\x00\x00\x00\x0f\x8e\x00\x00\x00\x00", 13, 2, ho_st_br_nigt_ri_2) CL_TH_FN(&th_br_nigt_ri_2), 450, 2, {'X','J',0,0}};
+static const Stencil st_br_nigt_ri_2 = {CL_NAT_INIT("\x48\x81\xfa\x00\x00\x00\x00\x0f\x8e\x00\x00\x00\x00", 13, 2, ho_st_br_nigt_ri_2) CL_TH_FN(&th_br_nigt_ri_2), 451, 2, {'X','J',0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nige_ri_2(TH_PARAMS) { if (UNLIKELY(!((int64_t)r2 >= (int64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nige_ri_2[] = {{3,'X',0},{9,'J',-4}};
 #endif
-static const Stencil st_br_nige_ri_2 = {CL_NAT_INIT("\x48\x81\xfa\x00\x00\x00\x00\x0f\x8c\x00\x00\x00\x00", 13, 2, ho_st_br_nige_ri_2) CL_TH_FN(&th_br_nige_ri_2), 451, 2, {'X','J',0,0}};
+static const Stencil st_br_nige_ri_2 = {CL_NAT_INIT("\x48\x81\xfa\x00\x00\x00\x00\x0f\x8c\x00\x00\x00\x00", 13, 2, ho_st_br_nige_ri_2) CL_TH_FN(&th_br_nige_ri_2), 452, 2, {'X','J',0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nieq_ri_2(TH_PARAMS) { if (UNLIKELY(!(r2 == (uint64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nieq_ri_2[] = {{3,'X',0},{10,'X',0},{15,'N',-4},{20,'J',-4}};
 #endif
-static const Stencil st_br_nieq_ri_2 = {CL_NAT_INIT("\x48\x81\xfa\x00\x00\x00\x00\x75\x0a\xba\x00\x00\x00\x00\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 24, 4, ho_st_br_nieq_ri_2) CL_TH_FN(&th_br_nieq_ri_2), 452, 2, {'X','J',0,0}};
+static const Stencil st_br_nieq_ri_2 = {CL_NAT_INIT("\x48\x81\xfa\x00\x00\x00\x00\x75\x0a\xba\x00\x00\x00\x00\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 24, 4, ho_st_br_nieq_ri_2) CL_TH_FN(&th_br_nieq_ri_2), 453, 2, {'X','J',0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nine_ri_2(TH_PARAMS) { if (UNLIKELY(!(r2 != (uint64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nine_ri_2[] = {{3,'X',0},{9,'N',-4},{14,'X',0},{19,'J',-4}};
 #endif
-static const Stencil st_br_nine_ri_2 = {CL_NAT_INIT("\x48\x81\xfa\x00\x00\x00\x00\x0f\x85\x00\x00\x00\x00\xba\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 23, 4, ho_st_br_nine_ri_2) CL_TH_FN(&th_br_nine_ri_2), 453, 2, {'X','J',0,0}};
+static const Stencil st_br_nine_ri_2 = {CL_NAT_INIT("\x48\x81\xfa\x00\x00\x00\x00\x0f\x85\x00\x00\x00\x00\xba\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 23, 4, ho_st_br_nine_ri_2) CL_TH_FN(&th_br_nine_ri_2), 454, 2, {'X','J',0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_mov_rr_2_0(TH_PARAMS) { r2 = r0; TH_NEXT(0); }
 #endif
-static const Stencil st_mov_rr_2_0 = {CL_NAT_INIT("\x48\x89\xfa", 3, 0, 0) CL_TH_FN(&th_mov_rr_2_0), 454, 0, {0,0,0,0}};
+static const Stencil st_mov_rr_2_0 = {CL_NAT_INIT("\x48\x89\xfa", 3, 0, 0) CL_TH_FN(&th_mov_rr_2_0), 455, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rri_2_0(TH_PARAMS) { r2 = r0 + ip[0]; TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_iadd_rri_2_0[] = {{3,'X',0}};
 #endif
-static const Stencil st_iadd_rri_2_0 = {CL_NAT_INIT("\x48\x8d\x97\x00\x00\x00\x00", 7, 1, ho_st_iadd_rri_2_0) CL_TH_FN(&th_iadd_rri_2_0), 455, 1, {'X',0,0,0}};
+static const Stencil st_iadd_rri_2_0 = {CL_NAT_INIT("\x48\x8d\x97\x00\x00\x00\x00", 7, 1, ho_st_iadd_rri_2_0) CL_TH_FN(&th_iadd_rri_2_0), 456, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rri_2_0(TH_PARAMS) { r2 = (r0 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_imul_rri_2_0[] = {{7,'X',0}};
 #endif
-static const Stencil st_imul_rri_2_0 = {CL_NAT_INIT("\x48\x8d\x47\xff\x48\xc7\xc2\x00\x00\x00\x00\x48\x0f\xaf\xd0\x48\xff\xc2", 18, 1, ho_st_imul_rri_2_0) CL_TH_FN(&th_imul_rri_2_0), 456, 1, {'X',0,0,0}};
+static const Stencil st_imul_rri_2_0 = {CL_NAT_INIT("\x48\x8d\x47\xff\x48\xc7\xc2\x00\x00\x00\x00\x48\x0f\xaf\xd0\x48\xff\xc2", 18, 1, ho_st_imul_rri_2_0) CL_TH_FN(&th_imul_rri_2_0), 457, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_head_rr_2_0(TH_PARAMS) { r2 = P(r0)[1]; TH_NEXT(0); }
 #endif
-static const Stencil st_head_rr_2_0 = {CL_NAT_INIT("\x48\x8b\x57\x08", 4, 0, 0) CL_TH_FN(&th_head_rr_2_0), 457, 0, {0,0,0,0}};
+static const Stencil st_head_rr_2_0 = {CL_NAT_INIT("\x48\x8b\x57\x08", 4, 0, 0) CL_TH_FN(&th_head_rr_2_0), 458, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_tail_rr_2_0(TH_PARAMS) { r2 = P(r0)[2]; TH_NEXT(0); }
 #endif
-static const Stencil st_tail_rr_2_0 = {CL_NAT_INIT("\x48\x8b\x57\x10", 4, 0, 0) CL_TH_FN(&th_tail_rr_2_0), 458, 0, {0,0,0,0}};
+static const Stencil st_tail_rr_2_0 = {CL_NAT_INIT("\x48\x8b\x57\x10", 4, 0, 0) CL_TH_FN(&th_tail_rr_2_0), 459, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_upval_rr_2_0(TH_PARAMS) { r2 = *(V *)((char *)P(r0) + ((int64_t)ip[0])); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_upval_rr_2_0[] = {{3,'X',0}};
 #endif
-static const Stencil st_upval_rr_2_0 = {CL_NAT_INIT("\x48\x8b\x97\x00\x00\x00\x00", 7, 1, ho_st_upval_rr_2_0) CL_TH_FN(&th_upval_rr_2_0), 459, 1, {'X',0,0,0}};
+static const Stencil st_upval_rr_2_0 = {CL_NAT_INIT("\x48\x8b\x97\x00\x00\x00\x00", 7, 1, ho_st_upval_rr_2_0) CL_TH_FN(&th_upval_rr_2_0), 460, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_vec_at_ci_2_0(TH_PARAMS) {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
   if (UNLIKELY(idx > VEC_LEN(r0))) TH_GOTO(ip[1]);
@@ -2983,148 +2997,148 @@ static __attribute__((unused)) CL_CC uint64_t th_vec_at_ci_2_0(TH_PARAMS) {   ui
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_vec_at_ci_2_0[] = {{9,'X',0},{15,'J',-4},{50,'J',-4},{58,'X',0}};
 #endif
-static const Stencil st_vec_at_ci_2_0 = {CL_NAT_INIT("\x48\x89\xf8\x48\xc1\xe8\x22\x48\x3d\x00\x00\x00\x00\x0f\x82\x00\x00\x00\x00\x49\x8b\x44\x24\x18\x48\x89\xfb\x48\xd1\xeb\x49\xba\xf8\xff\xff\xff\x01\x00\x00\x00\x49\x21\xda\x42\xf6\x04\x10\xf0\x0f\x85\x00\x00\x00\x00\x4c\x01\xd0\xba\x00\x00\x00\x00\x48\x8b\x14\xd0", 66, 4, ho_st_vec_at_ci_2_0) CL_TH_FN(&th_vec_at_ci_2_0), 460, 2, {'X','J',0,0}};
+static const Stencil st_vec_at_ci_2_0 = {CL_NAT_INIT("\x48\x89\xf8\x48\xc1\xe8\x22\x48\x3d\x00\x00\x00\x00\x0f\x82\x00\x00\x00\x00\x49\x8b\x44\x24\x18\x48\x89\xfb\x48\xd1\xeb\x49\xba\xf8\xff\xff\xff\x01\x00\x00\x00\x49\x21\xda\x42\xf6\x04\x10\xf0\x0f\x85\x00\x00\x00\x00\x4c\x01\xd0\xba\x00\x00\x00\x00\x48\x8b\x14\xd0", 66, 4, ho_st_vec_at_ci_2_0) CL_TH_FN(&th_vec_at_ci_2_0), 461, 2, {'X','J',0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nilt_rr_2_0(TH_PARAMS) { if (!((int64_t)r2 <  (int64_t)r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nilt_rr_2_0[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nilt_rr_2_0 = {CL_NAT_INIT("\x48\x39\xfa\x0f\x8d\x00\x00\x00\x00", 9, 1, ho_st_br_nilt_rr_2_0) CL_TH_FN(&th_br_nilt_rr_2_0), 461, 1, {'J',0,0,0}};
+static const Stencil st_br_nilt_rr_2_0 = {CL_NAT_INIT("\x48\x39\xfa\x0f\x8d\x00\x00\x00\x00", 9, 1, ho_st_br_nilt_rr_2_0) CL_TH_FN(&th_br_nilt_rr_2_0), 462, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nile_rr_2_0(TH_PARAMS) { if (!((int64_t)r2 <= (int64_t)r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nile_rr_2_0[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nile_rr_2_0 = {CL_NAT_INIT("\x48\x39\xfa\x0f\x8f\x00\x00\x00\x00", 9, 1, ho_st_br_nile_rr_2_0) CL_TH_FN(&th_br_nile_rr_2_0), 462, 1, {'J',0,0,0}};
+static const Stencil st_br_nile_rr_2_0 = {CL_NAT_INIT("\x48\x39\xfa\x0f\x8f\x00\x00\x00\x00", 9, 1, ho_st_br_nile_rr_2_0) CL_TH_FN(&th_br_nile_rr_2_0), 463, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nigt_rr_2_0(TH_PARAMS) { if (!((int64_t)r2 >  (int64_t)r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nigt_rr_2_0[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nigt_rr_2_0 = {CL_NAT_INIT("\x48\x39\xfa\x0f\x8e\x00\x00\x00\x00", 9, 1, ho_st_br_nigt_rr_2_0) CL_TH_FN(&th_br_nigt_rr_2_0), 463, 1, {'J',0,0,0}};
+static const Stencil st_br_nigt_rr_2_0 = {CL_NAT_INIT("\x48\x39\xfa\x0f\x8e\x00\x00\x00\x00", 9, 1, ho_st_br_nigt_rr_2_0) CL_TH_FN(&th_br_nigt_rr_2_0), 464, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nige_rr_2_0(TH_PARAMS) { if (!((int64_t)r2 >= (int64_t)r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nige_rr_2_0[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nige_rr_2_0 = {CL_NAT_INIT("\x48\x39\xfa\x0f\x8c\x00\x00\x00\x00", 9, 1, ho_st_br_nige_rr_2_0) CL_TH_FN(&th_br_nige_rr_2_0), 464, 1, {'J',0,0,0}};
+static const Stencil st_br_nige_rr_2_0 = {CL_NAT_INIT("\x48\x39\xfa\x0f\x8c\x00\x00\x00\x00", 9, 1, ho_st_br_nige_rr_2_0) CL_TH_FN(&th_br_nige_rr_2_0), 465, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nieq_rr_2_0(TH_PARAMS) { if (!(r2 == r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nieq_rr_2_0[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nieq_rr_2_0 = {CL_NAT_INIT("\x48\x39\xfa\x75\x08\x48\x89\xd7\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nieq_rr_2_0) CL_TH_FN(&th_br_nieq_rr_2_0), 465, 1, {'J',0,0,0}};
+static const Stencil st_br_nieq_rr_2_0 = {CL_NAT_INIT("\x48\x39\xfa\x75\x08\x48\x89\xd7\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nieq_rr_2_0) CL_TH_FN(&th_br_nieq_rr_2_0), 466, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nine_rr_2_0(TH_PARAMS) { if (!(r2 != r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nine_rr_2_0[] = {{5,'N',-4},{13,'J',-4}};
 #endif
-static const Stencil st_br_nine_rr_2_0 = {CL_NAT_INIT("\x48\x39\xfa\x0f\x85\x00\x00\x00\x00\x48\x89\xd7\xe9\x00\x00\x00\x00", 17, 2, ho_st_br_nine_rr_2_0) CL_TH_FN(&th_br_nine_rr_2_0), 466, 1, {'J',0,0,0}};
+static const Stencil st_br_nine_rr_2_0 = {CL_NAT_INIT("\x48\x39\xfa\x0f\x85\x00\x00\x00\x00\x48\x89\xd7\xe9\x00\x00\x00\x00", 17, 2, ho_st_br_nine_rr_2_0) CL_TH_FN(&th_br_nine_rr_2_0), 467, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_2_0_0(TH_PARAMS) { r2 = r0 + r0 - 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_iadd_rrr_2_0_0 = {CL_NAT_INIT("\x48\x8d\x14\x7d\xff\xff\xff\xff", 8, 0, 0) CL_TH_FN(&th_iadd_rrr_2_0_0), 467, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_2_0_0 = {CL_NAT_INIT("\x48\x8d\x14\x7d\xff\xff\xff\xff", 8, 0, 0) CL_TH_FN(&th_iadd_rrr_2_0_0), 468, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_2_0_0(TH_PARAMS) { r2 = r0 - r0 + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_isub_rrr_2_0_0 = {CL_NAT_INIT("\xba\x01\x00\x00\x00", 5, 0, 0) CL_TH_FN(&th_isub_rrr_2_0_0), 468, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_2_0_0 = {CL_NAT_INIT("\xba\x01\x00\x00\x00", 5, 0, 0) CL_TH_FN(&th_isub_rrr_2_0_0), 469, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_2_0_0(TH_PARAMS) { r2 = (uint64_t)((int64_t)r0 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_imul_rrr_2_0_0 = {CL_NAT_INIT("\x48\x8d\x57\xff\x48\x89\xf8\x48\xd1\xf8\x48\x0f\xaf\xd0\x48\xff\xc2", 17, 0, 0) CL_TH_FN(&th_imul_rrr_2_0_0), 469, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_2_0_0 = {CL_NAT_INIT("\x48\x8d\x57\xff\x48\x89\xf8\x48\xd1\xf8\x48\x0f\xaf\xd0\x48\xff\xc2", 17, 0, 0) CL_TH_FN(&th_imul_rrr_2_0_0), 470, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_2_0_1(TH_PARAMS) { r2 = r0 + r1 - 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_iadd_rrr_2_0_1 = {CL_NAT_INIT("\x48\x8d\x14\x37\x48\xff\xca", 7, 0, 0) CL_TH_FN(&th_iadd_rrr_2_0_1), 470, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_2_0_1 = {CL_NAT_INIT("\x48\x8d\x14\x37\x48\xff\xca", 7, 0, 0) CL_TH_FN(&th_iadd_rrr_2_0_1), 471, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_2_0_1(TH_PARAMS) { r2 = r0 - r1 + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_isub_rrr_2_0_1 = {CL_NAT_INIT("\x48\x89\xfa\x48\x29\xf2\x48\xff\xc2", 9, 0, 0) CL_TH_FN(&th_isub_rrr_2_0_1), 471, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_2_0_1 = {CL_NAT_INIT("\x48\x89\xfa\x48\x29\xf2\x48\xff\xc2", 9, 0, 0) CL_TH_FN(&th_isub_rrr_2_0_1), 472, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_2_0_1(TH_PARAMS) { r2 = (uint64_t)((int64_t)r0 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_imul_rrr_2_0_1 = {CL_NAT_INIT("\x48\x89\xf8\x48\xd1\xf8\x48\x8d\x56\xff\x48\x0f\xaf\xd0\x48\xff\xc2", 17, 0, 0) CL_TH_FN(&th_imul_rrr_2_0_1), 472, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_2_0_1 = {CL_NAT_INIT("\x48\x89\xf8\x48\xd1\xf8\x48\x8d\x56\xff\x48\x0f\xaf\xd0\x48\xff\xc2", 17, 0, 0) CL_TH_FN(&th_imul_rrr_2_0_1), 473, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_2_0_2(TH_PARAMS) { r2 = r0 + r2 - 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_iadd_rrr_2_0_2 = {CL_NAT_INIT("\x48\x01\xfa\x48\xff\xca", 6, 0, 0) CL_TH_FN(&th_iadd_rrr_2_0_2), 473, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_2_0_2 = {CL_NAT_INIT("\x48\x01\xfa\x48\xff\xca", 6, 0, 0) CL_TH_FN(&th_iadd_rrr_2_0_2), 474, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_2_0_2(TH_PARAMS) { r2 = r0 - r2 + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_isub_rrr_2_0_2 = {CL_NAT_INIT("\x48\x89\xf8\x48\x29\xd0\x48\xff\xc0\x48\x89\xc2", 12, 0, 0) CL_TH_FN(&th_isub_rrr_2_0_2), 474, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_2_0_2 = {CL_NAT_INIT("\x48\x89\xf8\x48\x29\xd0\x48\xff\xc0\x48\x89\xc2", 12, 0, 0) CL_TH_FN(&th_isub_rrr_2_0_2), 475, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_2_0_2(TH_PARAMS) { r2 = (uint64_t)((int64_t)r0 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_imul_rrr_2_0_2 = {CL_NAT_INIT("\x48\x89\xf8\x48\xd1\xf8\x48\xff\xca\x48\x0f\xaf\xd0\x48\xff\xc2", 16, 0, 0) CL_TH_FN(&th_imul_rrr_2_0_2), 475, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_2_0_2 = {CL_NAT_INIT("\x48\x89\xf8\x48\xd1\xf8\x48\xff\xca\x48\x0f\xaf\xd0\x48\xff\xc2", 16, 0, 0) CL_TH_FN(&th_imul_rrr_2_0_2), 476, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_2_0_3(TH_PARAMS) { r2 = r0 + r3 - 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_iadd_rrr_2_0_3 = {CL_NAT_INIT("\x48\x8d\x14\x0f\x48\xff\xca", 7, 0, 0) CL_TH_FN(&th_iadd_rrr_2_0_3), 476, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_2_0_3 = {CL_NAT_INIT("\x48\x8d\x14\x0f\x48\xff\xca", 7, 0, 0) CL_TH_FN(&th_iadd_rrr_2_0_3), 477, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_2_0_3(TH_PARAMS) { r2 = r0 - r3 + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_isub_rrr_2_0_3 = {CL_NAT_INIT("\x48\x89\xfa\x48\x29\xca\x48\xff\xc2", 9, 0, 0) CL_TH_FN(&th_isub_rrr_2_0_3), 477, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_2_0_3 = {CL_NAT_INIT("\x48\x89\xfa\x48\x29\xca\x48\xff\xc2", 9, 0, 0) CL_TH_FN(&th_isub_rrr_2_0_3), 478, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_2_0_3(TH_PARAMS) { r2 = (uint64_t)((int64_t)r0 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_imul_rrr_2_0_3 = {CL_NAT_INIT("\x48\x89\xf8\x48\xd1\xf8\x48\x8d\x51\xff\x48\x0f\xaf\xd0\x48\xff\xc2", 17, 0, 0) CL_TH_FN(&th_imul_rrr_2_0_3), 478, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_2_0_3 = {CL_NAT_INIT("\x48\x89\xf8\x48\xd1\xf8\x48\x8d\x51\xff\x48\x0f\xaf\xd0\x48\xff\xc2", 17, 0, 0) CL_TH_FN(&th_imul_rrr_2_0_3), 479, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_2_0_4(TH_PARAMS) { r2 = r0 + r4 - 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_iadd_rrr_2_0_4 = {CL_NAT_INIT("\x4a\x8d\x14\x07\x48\xff\xca", 7, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_2_0_4)), 479, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_2_0_4 = {CL_NAT_INIT("\x4a\x8d\x14\x07\x48\xff\xca", 7, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_2_0_4)), 480, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_2_0_4(TH_PARAMS) { r2 = r0 - r4 + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_isub_rrr_2_0_4 = {CL_NAT_INIT("\x48\x89\xfa\x4c\x29\xc2\x48\xff\xc2", 9, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_2_0_4)), 480, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_2_0_4 = {CL_NAT_INIT("\x48\x89\xfa\x4c\x29\xc2\x48\xff\xc2", 9, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_2_0_4)), 481, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_2_0_4(TH_PARAMS) { r2 = (uint64_t)((int64_t)r0 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_imul_rrr_2_0_4 = {CL_NAT_INIT("\x48\x89\xf8\x48\xd1\xf8\x49\x8d\x50\xff\x48\x0f\xaf\xd0\x48\xff\xc2", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_2_0_4)), 481, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_2_0_4 = {CL_NAT_INIT("\x48\x89\xf8\x48\xd1\xf8\x49\x8d\x50\xff\x48\x0f\xaf\xd0\x48\xff\xc2", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_2_0_4)), 482, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_mov_rr_2_1(TH_PARAMS) { r2 = r1; TH_NEXT(0); }
 #endif
-static const Stencil st_mov_rr_2_1 = {CL_NAT_INIT("\x48\x89\xf2", 3, 0, 0) CL_TH_FN(&th_mov_rr_2_1), 482, 0, {0,0,0,0}};
+static const Stencil st_mov_rr_2_1 = {CL_NAT_INIT("\x48\x89\xf2", 3, 0, 0) CL_TH_FN(&th_mov_rr_2_1), 483, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rri_2_1(TH_PARAMS) { r2 = r1 + ip[0]; TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_iadd_rri_2_1[] = {{3,'X',0}};
 #endif
-static const Stencil st_iadd_rri_2_1 = {CL_NAT_INIT("\x48\x8d\x96\x00\x00\x00\x00", 7, 1, ho_st_iadd_rri_2_1) CL_TH_FN(&th_iadd_rri_2_1), 483, 1, {'X',0,0,0}};
+static const Stencil st_iadd_rri_2_1 = {CL_NAT_INIT("\x48\x8d\x96\x00\x00\x00\x00", 7, 1, ho_st_iadd_rri_2_1) CL_TH_FN(&th_iadd_rri_2_1), 484, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rri_2_1(TH_PARAMS) { r2 = (r1 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_imul_rri_2_1[] = {{7,'X',0}};
 #endif
-static const Stencil st_imul_rri_2_1 = {CL_NAT_INIT("\x48\x8d\x46\xff\x48\xc7\xc2\x00\x00\x00\x00\x48\x0f\xaf\xd0\x48\xff\xc2", 18, 1, ho_st_imul_rri_2_1) CL_TH_FN(&th_imul_rri_2_1), 484, 1, {'X',0,0,0}};
+static const Stencil st_imul_rri_2_1 = {CL_NAT_INIT("\x48\x8d\x46\xff\x48\xc7\xc2\x00\x00\x00\x00\x48\x0f\xaf\xd0\x48\xff\xc2", 18, 1, ho_st_imul_rri_2_1) CL_TH_FN(&th_imul_rri_2_1), 485, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_head_rr_2_1(TH_PARAMS) { r2 = P(r1)[1]; TH_NEXT(0); }
 #endif
-static const Stencil st_head_rr_2_1 = {CL_NAT_INIT("\x48\x8b\x56\x08", 4, 0, 0) CL_TH_FN(&th_head_rr_2_1), 485, 0, {0,0,0,0}};
+static const Stencil st_head_rr_2_1 = {CL_NAT_INIT("\x48\x8b\x56\x08", 4, 0, 0) CL_TH_FN(&th_head_rr_2_1), 486, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_tail_rr_2_1(TH_PARAMS) { r2 = P(r1)[2]; TH_NEXT(0); }
 #endif
-static const Stencil st_tail_rr_2_1 = {CL_NAT_INIT("\x48\x8b\x56\x10", 4, 0, 0) CL_TH_FN(&th_tail_rr_2_1), 486, 0, {0,0,0,0}};
+static const Stencil st_tail_rr_2_1 = {CL_NAT_INIT("\x48\x8b\x56\x10", 4, 0, 0) CL_TH_FN(&th_tail_rr_2_1), 487, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_upval_rr_2_1(TH_PARAMS) { r2 = *(V *)((char *)P(r1) + ((int64_t)ip[0])); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_upval_rr_2_1[] = {{3,'X',0}};
 #endif
-static const Stencil st_upval_rr_2_1 = {CL_NAT_INIT("\x48\x8b\x96\x00\x00\x00\x00", 7, 1, ho_st_upval_rr_2_1) CL_TH_FN(&th_upval_rr_2_1), 487, 1, {'X',0,0,0}};
+static const Stencil st_upval_rr_2_1 = {CL_NAT_INIT("\x48\x8b\x96\x00\x00\x00\x00", 7, 1, ho_st_upval_rr_2_1) CL_TH_FN(&th_upval_rr_2_1), 488, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_vec_at_ci_2_1(TH_PARAMS) {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
   if (UNLIKELY(idx > VEC_LEN(r1))) TH_GOTO(ip[1]);
@@ -3136,148 +3150,148 @@ static __attribute__((unused)) CL_CC uint64_t th_vec_at_ci_2_1(TH_PARAMS) {   ui
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_vec_at_ci_2_1[] = {{9,'X',0},{15,'J',-4},{50,'J',-4},{58,'X',0}};
 #endif
-static const Stencil st_vec_at_ci_2_1 = {CL_NAT_INIT("\x48\x89\xf0\x48\xc1\xe8\x22\x48\x3d\x00\x00\x00\x00\x0f\x82\x00\x00\x00\x00\x49\x8b\x44\x24\x18\x48\x89\xf3\x48\xd1\xeb\x49\xba\xf8\xff\xff\xff\x01\x00\x00\x00\x49\x21\xda\x42\xf6\x04\x10\xf0\x0f\x85\x00\x00\x00\x00\x4c\x01\xd0\xba\x00\x00\x00\x00\x48\x8b\x14\xd0", 66, 4, ho_st_vec_at_ci_2_1) CL_TH_FN(&th_vec_at_ci_2_1), 488, 2, {'X','J',0,0}};
+static const Stencil st_vec_at_ci_2_1 = {CL_NAT_INIT("\x48\x89\xf0\x48\xc1\xe8\x22\x48\x3d\x00\x00\x00\x00\x0f\x82\x00\x00\x00\x00\x49\x8b\x44\x24\x18\x48\x89\xf3\x48\xd1\xeb\x49\xba\xf8\xff\xff\xff\x01\x00\x00\x00\x49\x21\xda\x42\xf6\x04\x10\xf0\x0f\x85\x00\x00\x00\x00\x4c\x01\xd0\xba\x00\x00\x00\x00\x48\x8b\x14\xd0", 66, 4, ho_st_vec_at_ci_2_1) CL_TH_FN(&th_vec_at_ci_2_1), 489, 2, {'X','J',0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nilt_rr_2_1(TH_PARAMS) { if (!((int64_t)r2 <  (int64_t)r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nilt_rr_2_1[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nilt_rr_2_1 = {CL_NAT_INIT("\x48\x39\xf2\x0f\x8d\x00\x00\x00\x00", 9, 1, ho_st_br_nilt_rr_2_1) CL_TH_FN(&th_br_nilt_rr_2_1), 489, 1, {'J',0,0,0}};
+static const Stencil st_br_nilt_rr_2_1 = {CL_NAT_INIT("\x48\x39\xf2\x0f\x8d\x00\x00\x00\x00", 9, 1, ho_st_br_nilt_rr_2_1) CL_TH_FN(&th_br_nilt_rr_2_1), 490, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nile_rr_2_1(TH_PARAMS) { if (!((int64_t)r2 <= (int64_t)r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nile_rr_2_1[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nile_rr_2_1 = {CL_NAT_INIT("\x48\x39\xf2\x0f\x8f\x00\x00\x00\x00", 9, 1, ho_st_br_nile_rr_2_1) CL_TH_FN(&th_br_nile_rr_2_1), 490, 1, {'J',0,0,0}};
+static const Stencil st_br_nile_rr_2_1 = {CL_NAT_INIT("\x48\x39\xf2\x0f\x8f\x00\x00\x00\x00", 9, 1, ho_st_br_nile_rr_2_1) CL_TH_FN(&th_br_nile_rr_2_1), 491, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nigt_rr_2_1(TH_PARAMS) { if (!((int64_t)r2 >  (int64_t)r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nigt_rr_2_1[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nigt_rr_2_1 = {CL_NAT_INIT("\x48\x39\xf2\x0f\x8e\x00\x00\x00\x00", 9, 1, ho_st_br_nigt_rr_2_1) CL_TH_FN(&th_br_nigt_rr_2_1), 491, 1, {'J',0,0,0}};
+static const Stencil st_br_nigt_rr_2_1 = {CL_NAT_INIT("\x48\x39\xf2\x0f\x8e\x00\x00\x00\x00", 9, 1, ho_st_br_nigt_rr_2_1) CL_TH_FN(&th_br_nigt_rr_2_1), 492, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nige_rr_2_1(TH_PARAMS) { if (!((int64_t)r2 >= (int64_t)r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nige_rr_2_1[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nige_rr_2_1 = {CL_NAT_INIT("\x48\x39\xf2\x0f\x8c\x00\x00\x00\x00", 9, 1, ho_st_br_nige_rr_2_1) CL_TH_FN(&th_br_nige_rr_2_1), 492, 1, {'J',0,0,0}};
+static const Stencil st_br_nige_rr_2_1 = {CL_NAT_INIT("\x48\x39\xf2\x0f\x8c\x00\x00\x00\x00", 9, 1, ho_st_br_nige_rr_2_1) CL_TH_FN(&th_br_nige_rr_2_1), 493, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nieq_rr_2_1(TH_PARAMS) { if (!(r2 == r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nieq_rr_2_1[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nieq_rr_2_1 = {CL_NAT_INIT("\x48\x39\xf2\x75\x08\x48\x89\xd6\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nieq_rr_2_1) CL_TH_FN(&th_br_nieq_rr_2_1), 493, 1, {'J',0,0,0}};
+static const Stencil st_br_nieq_rr_2_1 = {CL_NAT_INIT("\x48\x39\xf2\x75\x08\x48\x89\xd6\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nieq_rr_2_1) CL_TH_FN(&th_br_nieq_rr_2_1), 494, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nine_rr_2_1(TH_PARAMS) { if (!(r2 != r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nine_rr_2_1[] = {{5,'N',-4},{13,'J',-4}};
 #endif
-static const Stencil st_br_nine_rr_2_1 = {CL_NAT_INIT("\x48\x39\xf2\x0f\x85\x00\x00\x00\x00\x48\x89\xd6\xe9\x00\x00\x00\x00", 17, 2, ho_st_br_nine_rr_2_1) CL_TH_FN(&th_br_nine_rr_2_1), 494, 1, {'J',0,0,0}};
+static const Stencil st_br_nine_rr_2_1 = {CL_NAT_INIT("\x48\x39\xf2\x0f\x85\x00\x00\x00\x00\x48\x89\xd6\xe9\x00\x00\x00\x00", 17, 2, ho_st_br_nine_rr_2_1) CL_TH_FN(&th_br_nine_rr_2_1), 495, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_2_1_0(TH_PARAMS) { r2 = r1 + r0 - 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_iadd_rrr_2_1_0 = {CL_NAT_INIT("\x48\x8d\x14\x37\x48\xff\xca", 7, 0, 0) CL_TH_FN(&th_iadd_rrr_2_1_0), 495, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_2_1_0 = {CL_NAT_INIT("\x48\x8d\x14\x37\x48\xff\xca", 7, 0, 0) CL_TH_FN(&th_iadd_rrr_2_1_0), 496, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_2_1_0(TH_PARAMS) { r2 = r1 - r0 + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_isub_rrr_2_1_0 = {CL_NAT_INIT("\x48\x89\xf2\x48\x29\xfa\x48\xff\xc2", 9, 0, 0) CL_TH_FN(&th_isub_rrr_2_1_0), 496, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_2_1_0 = {CL_NAT_INIT("\x48\x89\xf2\x48\x29\xfa\x48\xff\xc2", 9, 0, 0) CL_TH_FN(&th_isub_rrr_2_1_0), 497, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_2_1_0(TH_PARAMS) { r2 = (uint64_t)((int64_t)r1 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_imul_rrr_2_1_0 = {CL_NAT_INIT("\x48\x89\xf0\x48\xd1\xf8\x48\x8d\x57\xff\x48\x0f\xaf\xd0\x48\xff\xc2", 17, 0, 0) CL_TH_FN(&th_imul_rrr_2_1_0), 497, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_2_1_0 = {CL_NAT_INIT("\x48\x89\xf0\x48\xd1\xf8\x48\x8d\x57\xff\x48\x0f\xaf\xd0\x48\xff\xc2", 17, 0, 0) CL_TH_FN(&th_imul_rrr_2_1_0), 498, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_2_1_1(TH_PARAMS) { r2 = r1 + r1 - 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_iadd_rrr_2_1_1 = {CL_NAT_INIT("\x48\x8d\x14\x75\xff\xff\xff\xff", 8, 0, 0) CL_TH_FN(&th_iadd_rrr_2_1_1), 498, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_2_1_1 = {CL_NAT_INIT("\x48\x8d\x14\x75\xff\xff\xff\xff", 8, 0, 0) CL_TH_FN(&th_iadd_rrr_2_1_1), 499, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_2_1_1(TH_PARAMS) { r2 = r1 - r1 + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_isub_rrr_2_1_1 = {CL_NAT_INIT("\xba\x01\x00\x00\x00", 5, 0, 0) CL_TH_FN(&th_isub_rrr_2_1_1), 499, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_2_1_1 = {CL_NAT_INIT("\xba\x01\x00\x00\x00", 5, 0, 0) CL_TH_FN(&th_isub_rrr_2_1_1), 500, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_2_1_1(TH_PARAMS) { r2 = (uint64_t)((int64_t)r1 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_imul_rrr_2_1_1 = {CL_NAT_INIT("\x48\x8d\x56\xff\x48\x89\xf0\x48\xd1\xf8\x48\x0f\xaf\xd0\x48\xff\xc2", 17, 0, 0) CL_TH_FN(&th_imul_rrr_2_1_1), 500, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_2_1_1 = {CL_NAT_INIT("\x48\x8d\x56\xff\x48\x89\xf0\x48\xd1\xf8\x48\x0f\xaf\xd0\x48\xff\xc2", 17, 0, 0) CL_TH_FN(&th_imul_rrr_2_1_1), 501, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_2_1_2(TH_PARAMS) { r2 = r1 + r2 - 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_iadd_rrr_2_1_2 = {CL_NAT_INIT("\x48\x01\xf2\x48\xff\xca", 6, 0, 0) CL_TH_FN(&th_iadd_rrr_2_1_2), 501, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_2_1_2 = {CL_NAT_INIT("\x48\x01\xf2\x48\xff\xca", 6, 0, 0) CL_TH_FN(&th_iadd_rrr_2_1_2), 502, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_2_1_2(TH_PARAMS) { r2 = r1 - r2 + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_isub_rrr_2_1_2 = {CL_NAT_INIT("\x48\x89\xf0\x48\x29\xd0\x48\xff\xc0\x48\x89\xc2", 12, 0, 0) CL_TH_FN(&th_isub_rrr_2_1_2), 502, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_2_1_2 = {CL_NAT_INIT("\x48\x89\xf0\x48\x29\xd0\x48\xff\xc0\x48\x89\xc2", 12, 0, 0) CL_TH_FN(&th_isub_rrr_2_1_2), 503, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_2_1_2(TH_PARAMS) { r2 = (uint64_t)((int64_t)r1 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_imul_rrr_2_1_2 = {CL_NAT_INIT("\x48\x89\xf0\x48\xd1\xf8\x48\xff\xca\x48\x0f\xaf\xd0\x48\xff\xc2", 16, 0, 0) CL_TH_FN(&th_imul_rrr_2_1_2), 503, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_2_1_2 = {CL_NAT_INIT("\x48\x89\xf0\x48\xd1\xf8\x48\xff\xca\x48\x0f\xaf\xd0\x48\xff\xc2", 16, 0, 0) CL_TH_FN(&th_imul_rrr_2_1_2), 504, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_2_1_3(TH_PARAMS) { r2 = r1 + r3 - 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_iadd_rrr_2_1_3 = {CL_NAT_INIT("\x48\x8d\x14\x0e\x48\xff\xca", 7, 0, 0) CL_TH_FN(&th_iadd_rrr_2_1_3), 504, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_2_1_3 = {CL_NAT_INIT("\x48\x8d\x14\x0e\x48\xff\xca", 7, 0, 0) CL_TH_FN(&th_iadd_rrr_2_1_3), 505, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_2_1_3(TH_PARAMS) { r2 = r1 - r3 + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_isub_rrr_2_1_3 = {CL_NAT_INIT("\x48\x89\xf2\x48\x29\xca\x48\xff\xc2", 9, 0, 0) CL_TH_FN(&th_isub_rrr_2_1_3), 505, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_2_1_3 = {CL_NAT_INIT("\x48\x89\xf2\x48\x29\xca\x48\xff\xc2", 9, 0, 0) CL_TH_FN(&th_isub_rrr_2_1_3), 506, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_2_1_3(TH_PARAMS) { r2 = (uint64_t)((int64_t)r1 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_imul_rrr_2_1_3 = {CL_NAT_INIT("\x48\x89\xf0\x48\xd1\xf8\x48\x8d\x51\xff\x48\x0f\xaf\xd0\x48\xff\xc2", 17, 0, 0) CL_TH_FN(&th_imul_rrr_2_1_3), 506, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_2_1_3 = {CL_NAT_INIT("\x48\x89\xf0\x48\xd1\xf8\x48\x8d\x51\xff\x48\x0f\xaf\xd0\x48\xff\xc2", 17, 0, 0) CL_TH_FN(&th_imul_rrr_2_1_3), 507, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_2_1_4(TH_PARAMS) { r2 = r1 + r4 - 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_iadd_rrr_2_1_4 = {CL_NAT_INIT("\x4a\x8d\x14\x06\x48\xff\xca", 7, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_2_1_4)), 507, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_2_1_4 = {CL_NAT_INIT("\x4a\x8d\x14\x06\x48\xff\xca", 7, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_2_1_4)), 508, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_2_1_4(TH_PARAMS) { r2 = r1 - r4 + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_isub_rrr_2_1_4 = {CL_NAT_INIT("\x48\x89\xf2\x4c\x29\xc2\x48\xff\xc2", 9, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_2_1_4)), 508, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_2_1_4 = {CL_NAT_INIT("\x48\x89\xf2\x4c\x29\xc2\x48\xff\xc2", 9, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_2_1_4)), 509, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_2_1_4(TH_PARAMS) { r2 = (uint64_t)((int64_t)r1 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_imul_rrr_2_1_4 = {CL_NAT_INIT("\x48\x89\xf0\x48\xd1\xf8\x49\x8d\x50\xff\x48\x0f\xaf\xd0\x48\xff\xc2", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_2_1_4)), 509, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_2_1_4 = {CL_NAT_INIT("\x48\x89\xf0\x48\xd1\xf8\x49\x8d\x50\xff\x48\x0f\xaf\xd0\x48\xff\xc2", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_2_1_4)), 510, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_mov_rr_2_2(TH_PARAMS) { r2 = r2; TH_NEXT(0); }
 #endif
-static const Stencil st_mov_rr_2_2 = {CL_NAT_INIT("", 0, 0, 0) CL_TH_FN(&th_mov_rr_2_2), 510, 0, {0,0,0,0}};
+static const Stencil st_mov_rr_2_2 = {CL_NAT_INIT("", 0, 0, 0) CL_TH_FN(&th_mov_rr_2_2), 511, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rri_2_2(TH_PARAMS) { r2 = r2 + ip[0]; TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_iadd_rri_2_2[] = {{3,'X',0}};
 #endif
-static const Stencil st_iadd_rri_2_2 = {CL_NAT_INIT("\x48\x8d\x92\x00\x00\x00\x00", 7, 1, ho_st_iadd_rri_2_2) CL_TH_FN(&th_iadd_rri_2_2), 511, 1, {'X',0,0,0}};
+static const Stencil st_iadd_rri_2_2 = {CL_NAT_INIT("\x48\x8d\x92\x00\x00\x00\x00", 7, 1, ho_st_iadd_rri_2_2) CL_TH_FN(&th_iadd_rri_2_2), 512, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rri_2_2(TH_PARAMS) { r2 = (r2 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_imul_rri_2_2[] = {{6,'X',0}};
 #endif
-static const Stencil st_imul_rri_2_2 = {CL_NAT_INIT("\x48\xff\xca\x48\xc7\xc0\x00\x00\x00\x00\x48\x0f\xaf\xd0\x48\xff\xc2", 17, 1, ho_st_imul_rri_2_2) CL_TH_FN(&th_imul_rri_2_2), 512, 1, {'X',0,0,0}};
+static const Stencil st_imul_rri_2_2 = {CL_NAT_INIT("\x48\xff\xca\x48\xc7\xc0\x00\x00\x00\x00\x48\x0f\xaf\xd0\x48\xff\xc2", 17, 1, ho_st_imul_rri_2_2) CL_TH_FN(&th_imul_rri_2_2), 513, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_head_rr_2_2(TH_PARAMS) { r2 = P(r2)[1]; TH_NEXT(0); }
 #endif
-static const Stencil st_head_rr_2_2 = {CL_NAT_INIT("\x48\x8b\x52\x08", 4, 0, 0) CL_TH_FN(&th_head_rr_2_2), 513, 0, {0,0,0,0}};
+static const Stencil st_head_rr_2_2 = {CL_NAT_INIT("\x48\x8b\x52\x08", 4, 0, 0) CL_TH_FN(&th_head_rr_2_2), 514, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_tail_rr_2_2(TH_PARAMS) { r2 = P(r2)[2]; TH_NEXT(0); }
 #endif
-static const Stencil st_tail_rr_2_2 = {CL_NAT_INIT("\x48\x8b\x52\x10", 4, 0, 0) CL_TH_FN(&th_tail_rr_2_2), 514, 0, {0,0,0,0}};
+static const Stencil st_tail_rr_2_2 = {CL_NAT_INIT("\x48\x8b\x52\x10", 4, 0, 0) CL_TH_FN(&th_tail_rr_2_2), 515, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_upval_rr_2_2(TH_PARAMS) { r2 = *(V *)((char *)P(r2) + ((int64_t)ip[0])); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_upval_rr_2_2[] = {{3,'X',0}};
 #endif
-static const Stencil st_upval_rr_2_2 = {CL_NAT_INIT("\x48\x8b\x92\x00\x00\x00\x00", 7, 1, ho_st_upval_rr_2_2) CL_TH_FN(&th_upval_rr_2_2), 515, 1, {'X',0,0,0}};
+static const Stencil st_upval_rr_2_2 = {CL_NAT_INIT("\x48\x8b\x92\x00\x00\x00\x00", 7, 1, ho_st_upval_rr_2_2) CL_TH_FN(&th_upval_rr_2_2), 516, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_vec_at_ci_2_2(TH_PARAMS) {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
   if (UNLIKELY(idx > VEC_LEN(r2))) TH_GOTO(ip[1]);
@@ -3289,139 +3303,139 @@ static __attribute__((unused)) CL_CC uint64_t th_vec_at_ci_2_2(TH_PARAMS) {   ui
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_vec_at_ci_2_2[] = {{9,'X',0},{15,'J',-4},{50,'J',-4},{58,'X',0}};
 #endif
-static const Stencil st_vec_at_ci_2_2 = {CL_NAT_INIT("\x48\x89\xd0\x48\xc1\xe8\x22\x48\x3d\x00\x00\x00\x00\x0f\x82\x00\x00\x00\x00\x49\x8b\x44\x24\x18\x48\x89\xd3\x48\xd1\xeb\x49\xba\xf8\xff\xff\xff\x01\x00\x00\x00\x49\x21\xda\x42\xf6\x04\x10\xf0\x0f\x85\x00\x00\x00\x00\x4c\x01\xd0\xba\x00\x00\x00\x00\x48\x8b\x14\xd0", 66, 4, ho_st_vec_at_ci_2_2) CL_TH_FN(&th_vec_at_ci_2_2), 516, 2, {'X','J',0,0}};
+static const Stencil st_vec_at_ci_2_2 = {CL_NAT_INIT("\x48\x89\xd0\x48\xc1\xe8\x22\x48\x3d\x00\x00\x00\x00\x0f\x82\x00\x00\x00\x00\x49\x8b\x44\x24\x18\x48\x89\xd3\x48\xd1\xeb\x49\xba\xf8\xff\xff\xff\x01\x00\x00\x00\x49\x21\xda\x42\xf6\x04\x10\xf0\x0f\x85\x00\x00\x00\x00\x4c\x01\xd0\xba\x00\x00\x00\x00\x48\x8b\x14\xd0", 66, 4, ho_st_vec_at_ci_2_2) CL_TH_FN(&th_vec_at_ci_2_2), 517, 2, {'X','J',0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nilt_rr_2_2(TH_PARAMS) { if (!((int64_t)r2 <  (int64_t)r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nilt_rr_2_2[] = {{1,'J',-4}};
 #endif
-static const Stencil st_br_nilt_rr_2_2 = {CL_NAT_INIT("\xe9\x00\x00\x00\x00", 5, 1, ho_st_br_nilt_rr_2_2) CL_TH_FN(&th_br_nilt_rr_2_2), 517, 1, {'J',0,0,0}};
+static const Stencil st_br_nilt_rr_2_2 = {CL_NAT_INIT("\xe9\x00\x00\x00\x00", 5, 1, ho_st_br_nilt_rr_2_2) CL_TH_FN(&th_br_nilt_rr_2_2), 518, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nile_rr_2_2(TH_PARAMS) { if (!((int64_t)r2 <= (int64_t)r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
-static const Stencil st_br_nile_rr_2_2 = {CL_NAT_INIT("", 0, 0, 0) CL_TH_FN(&th_br_nile_rr_2_2), 518, 1, {'J',0,0,0}};
+static const Stencil st_br_nile_rr_2_2 = {CL_NAT_INIT("", 0, 0, 0) CL_TH_FN(&th_br_nile_rr_2_2), 519, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nigt_rr_2_2(TH_PARAMS) { if (!((int64_t)r2 >  (int64_t)r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nigt_rr_2_2[] = {{1,'J',-4}};
 #endif
-static const Stencil st_br_nigt_rr_2_2 = {CL_NAT_INIT("\xe9\x00\x00\x00\x00", 5, 1, ho_st_br_nigt_rr_2_2) CL_TH_FN(&th_br_nigt_rr_2_2), 519, 1, {'J',0,0,0}};
+static const Stencil st_br_nigt_rr_2_2 = {CL_NAT_INIT("\xe9\x00\x00\x00\x00", 5, 1, ho_st_br_nigt_rr_2_2) CL_TH_FN(&th_br_nigt_rr_2_2), 520, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nige_rr_2_2(TH_PARAMS) { if (!((int64_t)r2 >= (int64_t)r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
-static const Stencil st_br_nige_rr_2_2 = {CL_NAT_INIT("", 0, 0, 0) CL_TH_FN(&th_br_nige_rr_2_2), 520, 1, {'J',0,0,0}};
+static const Stencil st_br_nige_rr_2_2 = {CL_NAT_INIT("", 0, 0, 0) CL_TH_FN(&th_br_nige_rr_2_2), 521, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nieq_rr_2_2(TH_PARAMS) { if (!(r2 == r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
-static const Stencil st_br_nieq_rr_2_2 = {CL_NAT_INIT("", 0, 0, 0) CL_TH_FN(&th_br_nieq_rr_2_2), 521, 1, {'J',0,0,0}};
+static const Stencil st_br_nieq_rr_2_2 = {CL_NAT_INIT("", 0, 0, 0) CL_TH_FN(&th_br_nieq_rr_2_2), 522, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nine_rr_2_2(TH_PARAMS) { if (!(r2 != r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nine_rr_2_2[] = {{1,'J',-4}};
 #endif
-static const Stencil st_br_nine_rr_2_2 = {CL_NAT_INIT("\xe9\x00\x00\x00\x00", 5, 1, ho_st_br_nine_rr_2_2) CL_TH_FN(&th_br_nine_rr_2_2), 522, 1, {'J',0,0,0}};
+static const Stencil st_br_nine_rr_2_2 = {CL_NAT_INIT("\xe9\x00\x00\x00\x00", 5, 1, ho_st_br_nine_rr_2_2) CL_TH_FN(&th_br_nine_rr_2_2), 523, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_2_2_0(TH_PARAMS) { r2 = r2 + r0 - 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_iadd_rrr_2_2_0 = {CL_NAT_INIT("\x48\x01\xfa\x48\xff\xca", 6, 0, 0) CL_TH_FN(&th_iadd_rrr_2_2_0), 523, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_2_2_0 = {CL_NAT_INIT("\x48\x01\xfa\x48\xff\xca", 6, 0, 0) CL_TH_FN(&th_iadd_rrr_2_2_0), 524, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_2_2_0(TH_PARAMS) { r2 = r2 - r0 + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_isub_rrr_2_2_0 = {CL_NAT_INIT("\x48\x29\xfa\x48\xff\xc2", 6, 0, 0) CL_TH_FN(&th_isub_rrr_2_2_0), 524, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_2_2_0 = {CL_NAT_INIT("\x48\x29\xfa\x48\xff\xc2", 6, 0, 0) CL_TH_FN(&th_isub_rrr_2_2_0), 525, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_2_2_0(TH_PARAMS) { r2 = (uint64_t)((int64_t)r2 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_imul_rrr_2_2_0 = {CL_NAT_INIT("\x48\xd1\xfa\x48\x8d\x47\xff\x48\x0f\xaf\xd0\x48\xff\xc2", 14, 0, 0) CL_TH_FN(&th_imul_rrr_2_2_0), 525, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_2_2_0 = {CL_NAT_INIT("\x48\xd1\xfa\x48\x8d\x47\xff\x48\x0f\xaf\xd0\x48\xff\xc2", 14, 0, 0) CL_TH_FN(&th_imul_rrr_2_2_0), 526, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_2_2_1(TH_PARAMS) { r2 = r2 + r1 - 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_iadd_rrr_2_2_1 = {CL_NAT_INIT("\x48\x01\xf2\x48\xff\xca", 6, 0, 0) CL_TH_FN(&th_iadd_rrr_2_2_1), 526, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_2_2_1 = {CL_NAT_INIT("\x48\x01\xf2\x48\xff\xca", 6, 0, 0) CL_TH_FN(&th_iadd_rrr_2_2_1), 527, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_2_2_1(TH_PARAMS) { r2 = r2 - r1 + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_isub_rrr_2_2_1 = {CL_NAT_INIT("\x48\x29\xf2\x48\xff\xc2", 6, 0, 0) CL_TH_FN(&th_isub_rrr_2_2_1), 527, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_2_2_1 = {CL_NAT_INIT("\x48\x29\xf2\x48\xff\xc2", 6, 0, 0) CL_TH_FN(&th_isub_rrr_2_2_1), 528, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_2_2_1(TH_PARAMS) { r2 = (uint64_t)((int64_t)r2 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_imul_rrr_2_2_1 = {CL_NAT_INIT("\x48\xd1\xfa\x48\x8d\x46\xff\x48\x0f\xaf\xd0\x48\xff\xc2", 14, 0, 0) CL_TH_FN(&th_imul_rrr_2_2_1), 528, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_2_2_1 = {CL_NAT_INIT("\x48\xd1\xfa\x48\x8d\x46\xff\x48\x0f\xaf\xd0\x48\xff\xc2", 14, 0, 0) CL_TH_FN(&th_imul_rrr_2_2_1), 529, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_2_2_2(TH_PARAMS) { r2 = r2 + r2 - 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_iadd_rrr_2_2_2 = {CL_NAT_INIT("\x48\x8d\x14\x55\xff\xff\xff\xff", 8, 0, 0) CL_TH_FN(&th_iadd_rrr_2_2_2), 529, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_2_2_2 = {CL_NAT_INIT("\x48\x8d\x14\x55\xff\xff\xff\xff", 8, 0, 0) CL_TH_FN(&th_iadd_rrr_2_2_2), 530, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_2_2_2(TH_PARAMS) { r2 = r2 - r2 + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_isub_rrr_2_2_2 = {CL_NAT_INIT("\xba\x01\x00\x00\x00", 5, 0, 0) CL_TH_FN(&th_isub_rrr_2_2_2), 530, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_2_2_2 = {CL_NAT_INIT("\xba\x01\x00\x00\x00", 5, 0, 0) CL_TH_FN(&th_isub_rrr_2_2_2), 531, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_2_2_2(TH_PARAMS) { r2 = (uint64_t)((int64_t)r2 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_imul_rrr_2_2_2 = {CL_NAT_INIT("\x48\x89\xd0\x48\xd1\xf8\x48\xff\xca\x48\x0f\xaf\xd0\x48\xff\xc2", 16, 0, 0) CL_TH_FN(&th_imul_rrr_2_2_2), 531, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_2_2_2 = {CL_NAT_INIT("\x48\x89\xd0\x48\xd1\xf8\x48\xff\xca\x48\x0f\xaf\xd0\x48\xff\xc2", 16, 0, 0) CL_TH_FN(&th_imul_rrr_2_2_2), 532, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_2_2_3(TH_PARAMS) { r2 = r2 + r3 - 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_iadd_rrr_2_2_3 = {CL_NAT_INIT("\x48\x01\xca\x48\xff\xca", 6, 0, 0) CL_TH_FN(&th_iadd_rrr_2_2_3), 532, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_2_2_3 = {CL_NAT_INIT("\x48\x01\xca\x48\xff\xca", 6, 0, 0) CL_TH_FN(&th_iadd_rrr_2_2_3), 533, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_2_2_3(TH_PARAMS) { r2 = r2 - r3 + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_isub_rrr_2_2_3 = {CL_NAT_INIT("\x48\x29\xca\x48\xff\xc2", 6, 0, 0) CL_TH_FN(&th_isub_rrr_2_2_3), 533, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_2_2_3 = {CL_NAT_INIT("\x48\x29\xca\x48\xff\xc2", 6, 0, 0) CL_TH_FN(&th_isub_rrr_2_2_3), 534, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_2_2_3(TH_PARAMS) { r2 = (uint64_t)((int64_t)r2 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_imul_rrr_2_2_3 = {CL_NAT_INIT("\x48\xd1\xfa\x48\x8d\x41\xff\x48\x0f\xaf\xd0\x48\xff\xc2", 14, 0, 0) CL_TH_FN(&th_imul_rrr_2_2_3), 534, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_2_2_3 = {CL_NAT_INIT("\x48\xd1\xfa\x48\x8d\x41\xff\x48\x0f\xaf\xd0\x48\xff\xc2", 14, 0, 0) CL_TH_FN(&th_imul_rrr_2_2_3), 535, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_2_2_4(TH_PARAMS) { r2 = r2 + r4 - 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_iadd_rrr_2_2_4 = {CL_NAT_INIT("\x4c\x01\xc2\x48\xff\xca", 6, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_2_2_4)), 535, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_2_2_4 = {CL_NAT_INIT("\x4c\x01\xc2\x48\xff\xca", 6, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_2_2_4)), 536, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_2_2_4(TH_PARAMS) { r2 = r2 - r4 + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_isub_rrr_2_2_4 = {CL_NAT_INIT("\x4c\x29\xc2\x48\xff\xc2", 6, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_2_2_4)), 536, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_2_2_4 = {CL_NAT_INIT("\x4c\x29\xc2\x48\xff\xc2", 6, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_2_2_4)), 537, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_2_2_4(TH_PARAMS) { r2 = (uint64_t)((int64_t)r2 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_imul_rrr_2_2_4 = {CL_NAT_INIT("\x48\xd1\xfa\x49\x8d\x40\xff\x48\x0f\xaf\xd0\x48\xff\xc2", 14, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_2_2_4)), 537, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_2_2_4 = {CL_NAT_INIT("\x48\xd1\xfa\x49\x8d\x40\xff\x48\x0f\xaf\xd0\x48\xff\xc2", 14, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_2_2_4)), 538, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_mov_rr_2_3(TH_PARAMS) { r2 = r3; TH_NEXT(0); }
 #endif
-static const Stencil st_mov_rr_2_3 = {CL_NAT_INIT("\x48\x89\xca", 3, 0, 0) CL_TH_FN(&th_mov_rr_2_3), 538, 0, {0,0,0,0}};
+static const Stencil st_mov_rr_2_3 = {CL_NAT_INIT("\x48\x89\xca", 3, 0, 0) CL_TH_FN(&th_mov_rr_2_3), 539, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rri_2_3(TH_PARAMS) { r2 = r3 + ip[0]; TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_iadd_rri_2_3[] = {{3,'X',0}};
 #endif
-static const Stencil st_iadd_rri_2_3 = {CL_NAT_INIT("\x48\x8d\x91\x00\x00\x00\x00", 7, 1, ho_st_iadd_rri_2_3) CL_TH_FN(&th_iadd_rri_2_3), 539, 1, {'X',0,0,0}};
+static const Stencil st_iadd_rri_2_3 = {CL_NAT_INIT("\x48\x8d\x91\x00\x00\x00\x00", 7, 1, ho_st_iadd_rri_2_3) CL_TH_FN(&th_iadd_rri_2_3), 540, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rri_2_3(TH_PARAMS) { r2 = (r3 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_imul_rri_2_3[] = {{7,'X',0}};
 #endif
-static const Stencil st_imul_rri_2_3 = {CL_NAT_INIT("\x48\x8d\x41\xff\x48\xc7\xc2\x00\x00\x00\x00\x48\x0f\xaf\xd0\x48\xff\xc2", 18, 1, ho_st_imul_rri_2_3) CL_TH_FN(&th_imul_rri_2_3), 540, 1, {'X',0,0,0}};
+static const Stencil st_imul_rri_2_3 = {CL_NAT_INIT("\x48\x8d\x41\xff\x48\xc7\xc2\x00\x00\x00\x00\x48\x0f\xaf\xd0\x48\xff\xc2", 18, 1, ho_st_imul_rri_2_3) CL_TH_FN(&th_imul_rri_2_3), 541, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_head_rr_2_3(TH_PARAMS) { r2 = P(r3)[1]; TH_NEXT(0); }
 #endif
-static const Stencil st_head_rr_2_3 = {CL_NAT_INIT("\x48\x8b\x51\x08", 4, 0, 0) CL_TH_FN(&th_head_rr_2_3), 541, 0, {0,0,0,0}};
+static const Stencil st_head_rr_2_3 = {CL_NAT_INIT("\x48\x8b\x51\x08", 4, 0, 0) CL_TH_FN(&th_head_rr_2_3), 542, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_tail_rr_2_3(TH_PARAMS) { r2 = P(r3)[2]; TH_NEXT(0); }
 #endif
-static const Stencil st_tail_rr_2_3 = {CL_NAT_INIT("\x48\x8b\x51\x10", 4, 0, 0) CL_TH_FN(&th_tail_rr_2_3), 542, 0, {0,0,0,0}};
+static const Stencil st_tail_rr_2_3 = {CL_NAT_INIT("\x48\x8b\x51\x10", 4, 0, 0) CL_TH_FN(&th_tail_rr_2_3), 543, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_upval_rr_2_3(TH_PARAMS) { r2 = *(V *)((char *)P(r3) + ((int64_t)ip[0])); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_upval_rr_2_3[] = {{3,'X',0}};
 #endif
-static const Stencil st_upval_rr_2_3 = {CL_NAT_INIT("\x48\x8b\x91\x00\x00\x00\x00", 7, 1, ho_st_upval_rr_2_3) CL_TH_FN(&th_upval_rr_2_3), 543, 1, {'X',0,0,0}};
+static const Stencil st_upval_rr_2_3 = {CL_NAT_INIT("\x48\x8b\x91\x00\x00\x00\x00", 7, 1, ho_st_upval_rr_2_3) CL_TH_FN(&th_upval_rr_2_3), 544, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_vec_at_ci_2_3(TH_PARAMS) {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
   if (UNLIKELY(idx > VEC_LEN(r3))) TH_GOTO(ip[1]);
@@ -3433,121 +3447,121 @@ static __attribute__((unused)) CL_CC uint64_t th_vec_at_ci_2_3(TH_PARAMS) {   ui
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_vec_at_ci_2_3[] = {{9,'X',0},{15,'J',-4},{50,'J',-4},{58,'X',0}};
 #endif
-static const Stencil st_vec_at_ci_2_3 = {CL_NAT_INIT("\x48\x89\xc8\x48\xc1\xe8\x22\x48\x3d\x00\x00\x00\x00\x0f\x82\x00\x00\x00\x00\x49\x8b\x44\x24\x18\x48\x89\xcb\x48\xd1\xeb\x49\xba\xf8\xff\xff\xff\x01\x00\x00\x00\x49\x21\xda\x42\xf6\x04\x10\xf0\x0f\x85\x00\x00\x00\x00\x4c\x01\xd0\xba\x00\x00\x00\x00\x48\x8b\x14\xd0", 66, 4, ho_st_vec_at_ci_2_3) CL_TH_FN(&th_vec_at_ci_2_3), 544, 2, {'X','J',0,0}};
+static const Stencil st_vec_at_ci_2_3 = {CL_NAT_INIT("\x48\x89\xc8\x48\xc1\xe8\x22\x48\x3d\x00\x00\x00\x00\x0f\x82\x00\x00\x00\x00\x49\x8b\x44\x24\x18\x48\x89\xcb\x48\xd1\xeb\x49\xba\xf8\xff\xff\xff\x01\x00\x00\x00\x49\x21\xda\x42\xf6\x04\x10\xf0\x0f\x85\x00\x00\x00\x00\x4c\x01\xd0\xba\x00\x00\x00\x00\x48\x8b\x14\xd0", 66, 4, ho_st_vec_at_ci_2_3) CL_TH_FN(&th_vec_at_ci_2_3), 545, 2, {'X','J',0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nilt_rr_2_3(TH_PARAMS) { if (!((int64_t)r2 <  (int64_t)r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nilt_rr_2_3[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nilt_rr_2_3 = {CL_NAT_INIT("\x48\x39\xca\x0f\x8d\x00\x00\x00\x00", 9, 1, ho_st_br_nilt_rr_2_3) CL_TH_FN(&th_br_nilt_rr_2_3), 545, 1, {'J',0,0,0}};
+static const Stencil st_br_nilt_rr_2_3 = {CL_NAT_INIT("\x48\x39\xca\x0f\x8d\x00\x00\x00\x00", 9, 1, ho_st_br_nilt_rr_2_3) CL_TH_FN(&th_br_nilt_rr_2_3), 546, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nile_rr_2_3(TH_PARAMS) { if (!((int64_t)r2 <= (int64_t)r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nile_rr_2_3[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nile_rr_2_3 = {CL_NAT_INIT("\x48\x39\xca\x0f\x8f\x00\x00\x00\x00", 9, 1, ho_st_br_nile_rr_2_3) CL_TH_FN(&th_br_nile_rr_2_3), 546, 1, {'J',0,0,0}};
+static const Stencil st_br_nile_rr_2_3 = {CL_NAT_INIT("\x48\x39\xca\x0f\x8f\x00\x00\x00\x00", 9, 1, ho_st_br_nile_rr_2_3) CL_TH_FN(&th_br_nile_rr_2_3), 547, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nigt_rr_2_3(TH_PARAMS) { if (!((int64_t)r2 >  (int64_t)r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nigt_rr_2_3[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nigt_rr_2_3 = {CL_NAT_INIT("\x48\x39\xca\x0f\x8e\x00\x00\x00\x00", 9, 1, ho_st_br_nigt_rr_2_3) CL_TH_FN(&th_br_nigt_rr_2_3), 547, 1, {'J',0,0,0}};
+static const Stencil st_br_nigt_rr_2_3 = {CL_NAT_INIT("\x48\x39\xca\x0f\x8e\x00\x00\x00\x00", 9, 1, ho_st_br_nigt_rr_2_3) CL_TH_FN(&th_br_nigt_rr_2_3), 548, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nige_rr_2_3(TH_PARAMS) { if (!((int64_t)r2 >= (int64_t)r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nige_rr_2_3[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nige_rr_2_3 = {CL_NAT_INIT("\x48\x39\xca\x0f\x8c\x00\x00\x00\x00", 9, 1, ho_st_br_nige_rr_2_3) CL_TH_FN(&th_br_nige_rr_2_3), 548, 1, {'J',0,0,0}};
+static const Stencil st_br_nige_rr_2_3 = {CL_NAT_INIT("\x48\x39\xca\x0f\x8c\x00\x00\x00\x00", 9, 1, ho_st_br_nige_rr_2_3) CL_TH_FN(&th_br_nige_rr_2_3), 549, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nieq_rr_2_3(TH_PARAMS) { if (!(r2 == r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nieq_rr_2_3[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nieq_rr_2_3 = {CL_NAT_INIT("\x48\x39\xca\x75\x08\x48\x89\xd1\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nieq_rr_2_3) CL_TH_FN(&th_br_nieq_rr_2_3), 549, 1, {'J',0,0,0}};
+static const Stencil st_br_nieq_rr_2_3 = {CL_NAT_INIT("\x48\x39\xca\x75\x08\x48\x89\xd1\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nieq_rr_2_3) CL_TH_FN(&th_br_nieq_rr_2_3), 550, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nine_rr_2_3(TH_PARAMS) { if (!(r2 != r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nine_rr_2_3[] = {{5,'N',-4},{13,'J',-4}};
 #endif
-static const Stencil st_br_nine_rr_2_3 = {CL_NAT_INIT("\x48\x39\xca\x0f\x85\x00\x00\x00\x00\x48\x89\xd1\xe9\x00\x00\x00\x00", 17, 2, ho_st_br_nine_rr_2_3) CL_TH_FN(&th_br_nine_rr_2_3), 550, 1, {'J',0,0,0}};
+static const Stencil st_br_nine_rr_2_3 = {CL_NAT_INIT("\x48\x39\xca\x0f\x85\x00\x00\x00\x00\x48\x89\xd1\xe9\x00\x00\x00\x00", 17, 2, ho_st_br_nine_rr_2_3) CL_TH_FN(&th_br_nine_rr_2_3), 551, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_2_3_0(TH_PARAMS) { r2 = r3 + r0 - 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_iadd_rrr_2_3_0 = {CL_NAT_INIT("\x48\x8d\x14\x0f\x48\xff\xca", 7, 0, 0) CL_TH_FN(&th_iadd_rrr_2_3_0), 551, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_2_3_0 = {CL_NAT_INIT("\x48\x8d\x14\x0f\x48\xff\xca", 7, 0, 0) CL_TH_FN(&th_iadd_rrr_2_3_0), 552, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_2_3_0(TH_PARAMS) { r2 = r3 - r0 + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_isub_rrr_2_3_0 = {CL_NAT_INIT("\x48\x89\xca\x48\x29\xfa\x48\xff\xc2", 9, 0, 0) CL_TH_FN(&th_isub_rrr_2_3_0), 552, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_2_3_0 = {CL_NAT_INIT("\x48\x89\xca\x48\x29\xfa\x48\xff\xc2", 9, 0, 0) CL_TH_FN(&th_isub_rrr_2_3_0), 553, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_2_3_0(TH_PARAMS) { r2 = (uint64_t)((int64_t)r3 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_imul_rrr_2_3_0 = {CL_NAT_INIT("\x48\x89\xc8\x48\xd1\xf8\x48\x8d\x57\xff\x48\x0f\xaf\xd0\x48\xff\xc2", 17, 0, 0) CL_TH_FN(&th_imul_rrr_2_3_0), 553, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_2_3_0 = {CL_NAT_INIT("\x48\x89\xc8\x48\xd1\xf8\x48\x8d\x57\xff\x48\x0f\xaf\xd0\x48\xff\xc2", 17, 0, 0) CL_TH_FN(&th_imul_rrr_2_3_0), 554, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_2_3_1(TH_PARAMS) { r2 = r3 + r1 - 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_iadd_rrr_2_3_1 = {CL_NAT_INIT("\x48\x8d\x14\x0e\x48\xff\xca", 7, 0, 0) CL_TH_FN(&th_iadd_rrr_2_3_1), 554, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_2_3_1 = {CL_NAT_INIT("\x48\x8d\x14\x0e\x48\xff\xca", 7, 0, 0) CL_TH_FN(&th_iadd_rrr_2_3_1), 555, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_2_3_1(TH_PARAMS) { r2 = r3 - r1 + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_isub_rrr_2_3_1 = {CL_NAT_INIT("\x48\x89\xca\x48\x29\xf2\x48\xff\xc2", 9, 0, 0) CL_TH_FN(&th_isub_rrr_2_3_1), 555, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_2_3_1 = {CL_NAT_INIT("\x48\x89\xca\x48\x29\xf2\x48\xff\xc2", 9, 0, 0) CL_TH_FN(&th_isub_rrr_2_3_1), 556, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_2_3_1(TH_PARAMS) { r2 = (uint64_t)((int64_t)r3 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_imul_rrr_2_3_1 = {CL_NAT_INIT("\x48\x89\xc8\x48\xd1\xf8\x48\x8d\x56\xff\x48\x0f\xaf\xd0\x48\xff\xc2", 17, 0, 0) CL_TH_FN(&th_imul_rrr_2_3_1), 556, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_2_3_1 = {CL_NAT_INIT("\x48\x89\xc8\x48\xd1\xf8\x48\x8d\x56\xff\x48\x0f\xaf\xd0\x48\xff\xc2", 17, 0, 0) CL_TH_FN(&th_imul_rrr_2_3_1), 557, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_2_3_2(TH_PARAMS) { r2 = r3 + r2 - 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_iadd_rrr_2_3_2 = {CL_NAT_INIT("\x48\x01\xca\x48\xff\xca", 6, 0, 0) CL_TH_FN(&th_iadd_rrr_2_3_2), 557, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_2_3_2 = {CL_NAT_INIT("\x48\x01\xca\x48\xff\xca", 6, 0, 0) CL_TH_FN(&th_iadd_rrr_2_3_2), 558, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_2_3_2(TH_PARAMS) { r2 = r3 - r2 + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_isub_rrr_2_3_2 = {CL_NAT_INIT("\x48\x89\xc8\x48\x29\xd0\x48\xff\xc0\x48\x89\xc2", 12, 0, 0) CL_TH_FN(&th_isub_rrr_2_3_2), 558, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_2_3_2 = {CL_NAT_INIT("\x48\x89\xc8\x48\x29\xd0\x48\xff\xc0\x48\x89\xc2", 12, 0, 0) CL_TH_FN(&th_isub_rrr_2_3_2), 559, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_2_3_2(TH_PARAMS) { r2 = (uint64_t)((int64_t)r3 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_imul_rrr_2_3_2 = {CL_NAT_INIT("\x48\x89\xc8\x48\xd1\xf8\x48\xff\xca\x48\x0f\xaf\xd0\x48\xff\xc2", 16, 0, 0) CL_TH_FN(&th_imul_rrr_2_3_2), 559, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_2_3_2 = {CL_NAT_INIT("\x48\x89\xc8\x48\xd1\xf8\x48\xff\xca\x48\x0f\xaf\xd0\x48\xff\xc2", 16, 0, 0) CL_TH_FN(&th_imul_rrr_2_3_2), 560, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_2_3_3(TH_PARAMS) { r2 = r3 + r3 - 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_iadd_rrr_2_3_3 = {CL_NAT_INIT("\x48\x8d\x14\x4d\xff\xff\xff\xff", 8, 0, 0) CL_TH_FN(&th_iadd_rrr_2_3_3), 560, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_2_3_3 = {CL_NAT_INIT("\x48\x8d\x14\x4d\xff\xff\xff\xff", 8, 0, 0) CL_TH_FN(&th_iadd_rrr_2_3_3), 561, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_2_3_3(TH_PARAMS) { r2 = r3 - r3 + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_isub_rrr_2_3_3 = {CL_NAT_INIT("\xba\x01\x00\x00\x00", 5, 0, 0) CL_TH_FN(&th_isub_rrr_2_3_3), 561, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_2_3_3 = {CL_NAT_INIT("\xba\x01\x00\x00\x00", 5, 0, 0) CL_TH_FN(&th_isub_rrr_2_3_3), 562, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_2_3_3(TH_PARAMS) { r2 = (uint64_t)((int64_t)r3 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_imul_rrr_2_3_3 = {CL_NAT_INIT("\x48\x8d\x51\xff\x48\x89\xc8\x48\xd1\xf8\x48\x0f\xaf\xd0\x48\xff\xc2", 17, 0, 0) CL_TH_FN(&th_imul_rrr_2_3_3), 562, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_2_3_3 = {CL_NAT_INIT("\x48\x8d\x51\xff\x48\x89\xc8\x48\xd1\xf8\x48\x0f\xaf\xd0\x48\xff\xc2", 17, 0, 0) CL_TH_FN(&th_imul_rrr_2_3_3), 563, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_2_3_4(TH_PARAMS) { r2 = r3 + r4 - 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_iadd_rrr_2_3_4 = {CL_NAT_INIT("\x4a\x8d\x14\x01\x48\xff\xca", 7, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_2_3_4)), 563, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_2_3_4 = {CL_NAT_INIT("\x4a\x8d\x14\x01\x48\xff\xca", 7, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_2_3_4)), 564, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_2_3_4(TH_PARAMS) { r2 = r3 - r4 + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_isub_rrr_2_3_4 = {CL_NAT_INIT("\x48\x89\xca\x4c\x29\xc2\x48\xff\xc2", 9, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_2_3_4)), 564, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_2_3_4 = {CL_NAT_INIT("\x48\x89\xca\x4c\x29\xc2\x48\xff\xc2", 9, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_2_3_4)), 565, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_2_3_4(TH_PARAMS) { r2 = (uint64_t)((int64_t)r3 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_imul_rrr_2_3_4 = {CL_NAT_INIT("\x48\x89\xc8\x48\xd1\xf8\x49\x8d\x50\xff\x48\x0f\xaf\xd0\x48\xff\xc2", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_2_3_4)), 565, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_2_3_4 = {CL_NAT_INIT("\x48\x89\xc8\x48\xd1\xf8\x49\x8d\x50\xff\x48\x0f\xaf\xd0\x48\xff\xc2", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_2_3_4)), 566, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_mov_rr_2_4(TH_PARAMS) { r2 = r4; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_mov_rr_2_4 = {CL_NAT_INIT("\x4c\x89\xc2", 3, 0, 0) CL_TH_FN(CL_TH_R4(th_mov_rr_2_4)), 566, 0, {0,0,0,0}};
+static const Stencil st_mov_rr_2_4 = {CL_NAT_INIT("\x4c\x89\xc2", 3, 0, 0) CL_TH_FN(CL_TH_R4(th_mov_rr_2_4)), 567, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rri_2_4(TH_PARAMS) { r2 = r4 + ip[0]; TH_NEXT(1); }
@@ -3556,7 +3570,7 @@ static __attribute__((unused)) CL_CC uint64_t th_iadd_rri_2_4(TH_PARAMS) { r2 = 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_iadd_rri_2_4[] = {{3,'X',0}};
 #endif
-static const Stencil st_iadd_rri_2_4 = {CL_NAT_INIT("\x49\x8d\x90\x00\x00\x00\x00", 7, 1, ho_st_iadd_rri_2_4) CL_TH_FN(CL_TH_R4(th_iadd_rri_2_4)), 567, 1, {'X',0,0,0}};
+static const Stencil st_iadd_rri_2_4 = {CL_NAT_INIT("\x49\x8d\x90\x00\x00\x00\x00", 7, 1, ho_st_iadd_rri_2_4) CL_TH_FN(CL_TH_R4(th_iadd_rri_2_4)), 568, 1, {'X',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_imul_rri_2_4(TH_PARAMS) { r2 = (r4 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
@@ -3565,19 +3579,19 @@ static __attribute__((unused)) CL_CC uint64_t th_imul_rri_2_4(TH_PARAMS) { r2 = 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_imul_rri_2_4[] = {{7,'X',0}};
 #endif
-static const Stencil st_imul_rri_2_4 = {CL_NAT_INIT("\x49\x8d\x40\xff\x48\xc7\xc2\x00\x00\x00\x00\x48\x0f\xaf\xd0\x48\xff\xc2", 18, 1, ho_st_imul_rri_2_4) CL_TH_FN(CL_TH_R4(th_imul_rri_2_4)), 568, 1, {'X',0,0,0}};
+static const Stencil st_imul_rri_2_4 = {CL_NAT_INIT("\x49\x8d\x40\xff\x48\xc7\xc2\x00\x00\x00\x00\x48\x0f\xaf\xd0\x48\xff\xc2", 18, 1, ho_st_imul_rri_2_4) CL_TH_FN(CL_TH_R4(th_imul_rri_2_4)), 569, 1, {'X',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_head_rr_2_4(TH_PARAMS) { r2 = P(r4)[1]; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_head_rr_2_4 = {CL_NAT_INIT("\x49\x8b\x50\x08", 4, 0, 0) CL_TH_FN(CL_TH_R4(th_head_rr_2_4)), 569, 0, {0,0,0,0}};
+static const Stencil st_head_rr_2_4 = {CL_NAT_INIT("\x49\x8b\x50\x08", 4, 0, 0) CL_TH_FN(CL_TH_R4(th_head_rr_2_4)), 570, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_tail_rr_2_4(TH_PARAMS) { r2 = P(r4)[2]; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_tail_rr_2_4 = {CL_NAT_INIT("\x49\x8b\x50\x10", 4, 0, 0) CL_TH_FN(CL_TH_R4(th_tail_rr_2_4)), 570, 0, {0,0,0,0}};
+static const Stencil st_tail_rr_2_4 = {CL_NAT_INIT("\x49\x8b\x50\x10", 4, 0, 0) CL_TH_FN(CL_TH_R4(th_tail_rr_2_4)), 571, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_upval_rr_2_4(TH_PARAMS) { r2 = *(V *)((char *)P(r4) + ((int64_t)ip[0])); TH_NEXT(1); }
@@ -3586,7 +3600,7 @@ static __attribute__((unused)) CL_CC uint64_t th_upval_rr_2_4(TH_PARAMS) { r2 = 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_upval_rr_2_4[] = {{3,'X',0}};
 #endif
-static const Stencil st_upval_rr_2_4 = {CL_NAT_INIT("\x49\x8b\x90\x00\x00\x00\x00", 7, 1, ho_st_upval_rr_2_4) CL_TH_FN(CL_TH_R4(th_upval_rr_2_4)), 571, 1, {'X',0,0,0}};
+static const Stencil st_upval_rr_2_4 = {CL_NAT_INIT("\x49\x8b\x90\x00\x00\x00\x00", 7, 1, ho_st_upval_rr_2_4) CL_TH_FN(CL_TH_R4(th_upval_rr_2_4)), 572, 1, {'X',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_vec_at_ci_2_4(TH_PARAMS) {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
@@ -3600,7 +3614,7 @@ static __attribute__((unused)) CL_CC uint64_t th_vec_at_ci_2_4(TH_PARAMS) {   ui
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_vec_at_ci_2_4[] = {{9,'X',0},{15,'J',-4},{50,'J',-4},{58,'X',0}};
 #endif
-static const Stencil st_vec_at_ci_2_4 = {CL_NAT_INIT("\x4c\x89\xc0\x48\xc1\xe8\x22\x48\x3d\x00\x00\x00\x00\x0f\x82\x00\x00\x00\x00\x49\x8b\x44\x24\x18\x4c\x89\xc3\x48\xd1\xeb\x49\xba\xf8\xff\xff\xff\x01\x00\x00\x00\x49\x21\xda\x42\xf6\x04\x10\xf0\x0f\x85\x00\x00\x00\x00\x4c\x01\xd0\xba\x00\x00\x00\x00\x48\x8b\x14\xd0", 66, 4, ho_st_vec_at_ci_2_4) CL_TH_FN(CL_TH_R4(th_vec_at_ci_2_4)), 572, 2, {'X','J',0,0}};
+static const Stencil st_vec_at_ci_2_4 = {CL_NAT_INIT("\x4c\x89\xc0\x48\xc1\xe8\x22\x48\x3d\x00\x00\x00\x00\x0f\x82\x00\x00\x00\x00\x49\x8b\x44\x24\x18\x4c\x89\xc3\x48\xd1\xeb\x49\xba\xf8\xff\xff\xff\x01\x00\x00\x00\x49\x21\xda\x42\xf6\x04\x10\xf0\x0f\x85\x00\x00\x00\x00\x4c\x01\xd0\xba\x00\x00\x00\x00\x48\x8b\x14\xd0", 66, 4, ho_st_vec_at_ci_2_4) CL_TH_FN(CL_TH_R4(th_vec_at_ci_2_4)), 573, 2, {'X','J',0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_br_nilt_rr_2_4(TH_PARAMS) { if (!((int64_t)r2 <  (int64_t)r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
@@ -3609,7 +3623,7 @@ static __attribute__((unused)) CL_CC uint64_t th_br_nilt_rr_2_4(TH_PARAMS) { if 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nilt_rr_2_4[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nilt_rr_2_4 = {CL_NAT_INIT("\x4c\x39\xc2\x0f\x8d\x00\x00\x00\x00", 9, 1, ho_st_br_nilt_rr_2_4) CL_TH_FN(CL_TH_R4(th_br_nilt_rr_2_4)), 573, 1, {'J',0,0,0}};
+static const Stencil st_br_nilt_rr_2_4 = {CL_NAT_INIT("\x4c\x39\xc2\x0f\x8d\x00\x00\x00\x00", 9, 1, ho_st_br_nilt_rr_2_4) CL_TH_FN(CL_TH_R4(th_br_nilt_rr_2_4)), 574, 1, {'J',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_br_nile_rr_2_4(TH_PARAMS) { if (!((int64_t)r2 <= (int64_t)r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
@@ -3618,7 +3632,7 @@ static __attribute__((unused)) CL_CC uint64_t th_br_nile_rr_2_4(TH_PARAMS) { if 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nile_rr_2_4[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nile_rr_2_4 = {CL_NAT_INIT("\x4c\x39\xc2\x0f\x8f\x00\x00\x00\x00", 9, 1, ho_st_br_nile_rr_2_4) CL_TH_FN(CL_TH_R4(th_br_nile_rr_2_4)), 574, 1, {'J',0,0,0}};
+static const Stencil st_br_nile_rr_2_4 = {CL_NAT_INIT("\x4c\x39\xc2\x0f\x8f\x00\x00\x00\x00", 9, 1, ho_st_br_nile_rr_2_4) CL_TH_FN(CL_TH_R4(th_br_nile_rr_2_4)), 575, 1, {'J',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_br_nigt_rr_2_4(TH_PARAMS) { if (!((int64_t)r2 >  (int64_t)r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
@@ -3627,7 +3641,7 @@ static __attribute__((unused)) CL_CC uint64_t th_br_nigt_rr_2_4(TH_PARAMS) { if 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nigt_rr_2_4[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nigt_rr_2_4 = {CL_NAT_INIT("\x4c\x39\xc2\x0f\x8e\x00\x00\x00\x00", 9, 1, ho_st_br_nigt_rr_2_4) CL_TH_FN(CL_TH_R4(th_br_nigt_rr_2_4)), 575, 1, {'J',0,0,0}};
+static const Stencil st_br_nigt_rr_2_4 = {CL_NAT_INIT("\x4c\x39\xc2\x0f\x8e\x00\x00\x00\x00", 9, 1, ho_st_br_nigt_rr_2_4) CL_TH_FN(CL_TH_R4(th_br_nigt_rr_2_4)), 576, 1, {'J',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_br_nige_rr_2_4(TH_PARAMS) { if (!((int64_t)r2 >= (int64_t)r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
@@ -3636,7 +3650,7 @@ static __attribute__((unused)) CL_CC uint64_t th_br_nige_rr_2_4(TH_PARAMS) { if 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nige_rr_2_4[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nige_rr_2_4 = {CL_NAT_INIT("\x4c\x39\xc2\x0f\x8c\x00\x00\x00\x00", 9, 1, ho_st_br_nige_rr_2_4) CL_TH_FN(CL_TH_R4(th_br_nige_rr_2_4)), 576, 1, {'J',0,0,0}};
+static const Stencil st_br_nige_rr_2_4 = {CL_NAT_INIT("\x4c\x39\xc2\x0f\x8c\x00\x00\x00\x00", 9, 1, ho_st_br_nige_rr_2_4) CL_TH_FN(CL_TH_R4(th_br_nige_rr_2_4)), 577, 1, {'J',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_br_nieq_rr_2_4(TH_PARAMS) { if (!(r2 == r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
@@ -3645,7 +3659,7 @@ static __attribute__((unused)) CL_CC uint64_t th_br_nieq_rr_2_4(TH_PARAMS) { if 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nieq_rr_2_4[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nieq_rr_2_4 = {CL_NAT_INIT("\x4c\x39\xc2\x75\x08\x49\x89\xd0\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nieq_rr_2_4) CL_TH_FN(CL_TH_R4(th_br_nieq_rr_2_4)), 577, 1, {'J',0,0,0}};
+static const Stencil st_br_nieq_rr_2_4 = {CL_NAT_INIT("\x4c\x39\xc2\x75\x08\x49\x89\xd0\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nieq_rr_2_4) CL_TH_FN(CL_TH_R4(th_br_nieq_rr_2_4)), 578, 1, {'J',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_br_nine_rr_2_4(TH_PARAMS) { if (!(r2 != r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
@@ -3654,230 +3668,230 @@ static __attribute__((unused)) CL_CC uint64_t th_br_nine_rr_2_4(TH_PARAMS) { if 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nine_rr_2_4[] = {{5,'N',-4},{13,'J',-4}};
 #endif
-static const Stencil st_br_nine_rr_2_4 = {CL_NAT_INIT("\x4c\x39\xc2\x0f\x85\x00\x00\x00\x00\x49\x89\xd0\xe9\x00\x00\x00\x00", 17, 2, ho_st_br_nine_rr_2_4) CL_TH_FN(CL_TH_R4(th_br_nine_rr_2_4)), 578, 1, {'J',0,0,0}};
+static const Stencil st_br_nine_rr_2_4 = {CL_NAT_INIT("\x4c\x39\xc2\x0f\x85\x00\x00\x00\x00\x49\x89\xd0\xe9\x00\x00\x00\x00", 17, 2, ho_st_br_nine_rr_2_4) CL_TH_FN(CL_TH_R4(th_br_nine_rr_2_4)), 579, 1, {'J',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_2_4_0(TH_PARAMS) { r2 = r4 + r0 - 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_iadd_rrr_2_4_0 = {CL_NAT_INIT("\x4a\x8d\x14\x07\x48\xff\xca", 7, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_2_4_0)), 579, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_2_4_0 = {CL_NAT_INIT("\x4a\x8d\x14\x07\x48\xff\xca", 7, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_2_4_0)), 580, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_2_4_0(TH_PARAMS) { r2 = r4 - r0 + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_isub_rrr_2_4_0 = {CL_NAT_INIT("\x4c\x89\xc2\x48\x29\xfa\x48\xff\xc2", 9, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_2_4_0)), 580, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_2_4_0 = {CL_NAT_INIT("\x4c\x89\xc2\x48\x29\xfa\x48\xff\xc2", 9, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_2_4_0)), 581, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_2_4_0(TH_PARAMS) { r2 = (uint64_t)((int64_t)r4 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_imul_rrr_2_4_0 = {CL_NAT_INIT("\x4c\x89\xc0\x48\xd1\xf8\x48\x8d\x57\xff\x48\x0f\xaf\xd0\x48\xff\xc2", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_2_4_0)), 581, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_2_4_0 = {CL_NAT_INIT("\x4c\x89\xc0\x48\xd1\xf8\x48\x8d\x57\xff\x48\x0f\xaf\xd0\x48\xff\xc2", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_2_4_0)), 582, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_2_4_1(TH_PARAMS) { r2 = r4 + r1 - 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_iadd_rrr_2_4_1 = {CL_NAT_INIT("\x4a\x8d\x14\x06\x48\xff\xca", 7, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_2_4_1)), 582, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_2_4_1 = {CL_NAT_INIT("\x4a\x8d\x14\x06\x48\xff\xca", 7, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_2_4_1)), 583, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_2_4_1(TH_PARAMS) { r2 = r4 - r1 + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_isub_rrr_2_4_1 = {CL_NAT_INIT("\x4c\x89\xc2\x48\x29\xf2\x48\xff\xc2", 9, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_2_4_1)), 583, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_2_4_1 = {CL_NAT_INIT("\x4c\x89\xc2\x48\x29\xf2\x48\xff\xc2", 9, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_2_4_1)), 584, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_2_4_1(TH_PARAMS) { r2 = (uint64_t)((int64_t)r4 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_imul_rrr_2_4_1 = {CL_NAT_INIT("\x4c\x89\xc0\x48\xd1\xf8\x48\x8d\x56\xff\x48\x0f\xaf\xd0\x48\xff\xc2", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_2_4_1)), 584, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_2_4_1 = {CL_NAT_INIT("\x4c\x89\xc0\x48\xd1\xf8\x48\x8d\x56\xff\x48\x0f\xaf\xd0\x48\xff\xc2", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_2_4_1)), 585, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_2_4_2(TH_PARAMS) { r2 = r4 + r2 - 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_iadd_rrr_2_4_2 = {CL_NAT_INIT("\x4c\x01\xc2\x48\xff\xca", 6, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_2_4_2)), 585, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_2_4_2 = {CL_NAT_INIT("\x4c\x01\xc2\x48\xff\xca", 6, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_2_4_2)), 586, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_2_4_2(TH_PARAMS) { r2 = r4 - r2 + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_isub_rrr_2_4_2 = {CL_NAT_INIT("\x4c\x89\xc0\x48\x29\xd0\x48\xff\xc0\x48\x89\xc2", 12, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_2_4_2)), 586, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_2_4_2 = {CL_NAT_INIT("\x4c\x89\xc0\x48\x29\xd0\x48\xff\xc0\x48\x89\xc2", 12, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_2_4_2)), 587, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_2_4_2(TH_PARAMS) { r2 = (uint64_t)((int64_t)r4 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_imul_rrr_2_4_2 = {CL_NAT_INIT("\x4c\x89\xc0\x48\xd1\xf8\x48\xff\xca\x48\x0f\xaf\xd0\x48\xff\xc2", 16, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_2_4_2)), 587, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_2_4_2 = {CL_NAT_INIT("\x4c\x89\xc0\x48\xd1\xf8\x48\xff\xca\x48\x0f\xaf\xd0\x48\xff\xc2", 16, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_2_4_2)), 588, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_2_4_3(TH_PARAMS) { r2 = r4 + r3 - 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_iadd_rrr_2_4_3 = {CL_NAT_INIT("\x4a\x8d\x14\x01\x48\xff\xca", 7, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_2_4_3)), 588, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_2_4_3 = {CL_NAT_INIT("\x4a\x8d\x14\x01\x48\xff\xca", 7, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_2_4_3)), 589, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_2_4_3(TH_PARAMS) { r2 = r4 - r3 + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_isub_rrr_2_4_3 = {CL_NAT_INIT("\x4c\x89\xc2\x48\x29\xca\x48\xff\xc2", 9, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_2_4_3)), 589, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_2_4_3 = {CL_NAT_INIT("\x4c\x89\xc2\x48\x29\xca\x48\xff\xc2", 9, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_2_4_3)), 590, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_2_4_3(TH_PARAMS) { r2 = (uint64_t)((int64_t)r4 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_imul_rrr_2_4_3 = {CL_NAT_INIT("\x4c\x89\xc0\x48\xd1\xf8\x48\x8d\x51\xff\x48\x0f\xaf\xd0\x48\xff\xc2", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_2_4_3)), 590, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_2_4_3 = {CL_NAT_INIT("\x4c\x89\xc0\x48\xd1\xf8\x48\x8d\x51\xff\x48\x0f\xaf\xd0\x48\xff\xc2", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_2_4_3)), 591, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_2_4_4(TH_PARAMS) { r2 = r4 + r4 - 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_iadd_rrr_2_4_4 = {CL_NAT_INIT("\x4a\x8d\x14\x45\xff\xff\xff\xff", 8, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_2_4_4)), 591, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_2_4_4 = {CL_NAT_INIT("\x4a\x8d\x14\x45\xff\xff\xff\xff", 8, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_2_4_4)), 592, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_2_4_4(TH_PARAMS) { r2 = r4 - r4 + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_isub_rrr_2_4_4 = {CL_NAT_INIT("\xba\x01\x00\x00\x00", 5, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_2_4_4)), 592, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_2_4_4 = {CL_NAT_INIT("\xba\x01\x00\x00\x00", 5, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_2_4_4)), 593, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_2_4_4(TH_PARAMS) { r2 = (uint64_t)((int64_t)r4 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_imul_rrr_2_4_4 = {CL_NAT_INIT("\x49\x8d\x50\xff\x4c\x89\xc0\x48\xd1\xf8\x48\x0f\xaf\xd0\x48\xff\xc2", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_2_4_4)), 593, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_2_4_4 = {CL_NAT_INIT("\x49\x8d\x50\xff\x4c\x89\xc0\x48\xd1\xf8\x48\x0f\xaf\xd0\x48\xff\xc2", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_2_4_4)), 594, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_get_x_3(TH_PARAMS) { x = r3; TH_NEXT(0); }
 #endif
-static const Stencil st_get_x_3 = {CL_NAT_INIT("\x49\x89\xc9", 3, 0, 0) CL_TH_FN(&th_get_x_3), 594, 0, {0,0,0,0}};
+static const Stencil st_get_x_3 = {CL_NAT_INIT("\x49\x89\xc9", 3, 0, 0) CL_TH_FN(&th_get_x_3), 595, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_put_x_3(TH_PARAMS) { r3 = x; TH_NEXT(0); }
 #endif
-static const Stencil st_put_x_3 = {CL_NAT_INIT("\x4c\x89\xc9", 3, 0, 0) CL_TH_FN(&th_put_x_3), 595, 0, {0,0,0,0}};
+static const Stencil st_put_x_3 = {CL_NAT_INIT("\x4c\x89\xc9", 3, 0, 0) CL_TH_FN(&th_put_x_3), 596, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_get_y_3(TH_PARAMS) { y = r3; TH_NEXT(0); }
 #endif
-static const Stencil st_get_y_3 = {CL_NAT_INIT("\x49\x89\xcb", 3, 0, 0) CL_TH_FN(&th_get_y_3), 596, 0, {0,0,0,0}};
+static const Stencil st_get_y_3 = {CL_NAT_INIT("\x49\x89\xcb", 3, 0, 0) CL_TH_FN(&th_get_y_3), 597, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_put_y_3(TH_PARAMS) { r3 = y; TH_NEXT(0); }
 #endif
-static const Stencil st_put_y_3 = {CL_NAT_INIT("\x4c\x89\xd9", 3, 0, 0) CL_TH_FN(&th_put_y_3), 597, 0, {0,0,0,0}};
+static const Stencil st_put_y_3 = {CL_NAT_INIT("\x4c\x89\xd9", 3, 0, 0) CL_TH_FN(&th_put_y_3), 598, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imm32_r_3(TH_PARAMS) { r3 = (uint64_t)((int64_t)ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_imm32_r_3[] = {{3,'X',0}};
 #endif
-static const Stencil st_imm32_r_3 = {CL_NAT_INIT("\x48\xc7\xc1\x00\x00\x00\x00", 7, 1, ho_st_imm32_r_3) CL_TH_FN(&th_imm32_r_3), 598, 1, {'X',0,0,0}};
+static const Stencil st_imm32_r_3 = {CL_NAT_INIT("\x48\xc7\xc1\x00\x00\x00\x00", 7, 1, ho_st_imm32_r_3) CL_TH_FN(&th_imm32_r_3), 599, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imm64_r_3(TH_PARAMS) { r3 = (ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_imm64_r_3[] = {{2,'L',0}};
 #endif
-static const Stencil st_imm64_r_3 = {CL_NAT_INIT("\x48\xb9\x00\x00\x00\x00\x00\x00\x00\x00", 10, 1, ho_st_imm64_r_3) CL_TH_FN(&th_imm64_r_3), 599, 1, {'L',0,0,0}};
+static const Stencil st_imm64_r_3 = {CL_NAT_INIT("\x48\xb9\x00\x00\x00\x00\x00\x00\x00\x00", 10, 1, ho_st_imm64_r_3) CL_TH_FN(&th_imm64_r_3), 600, 1, {'L',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_load_r_3(TH_PARAMS) { r3 = (*(uint64_t *)((char *)fp + (int64_t)ip[0])); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_load_r_3[] = {{3,'X',0}};
 #endif
-static const Stencil st_load_r_3 = {CL_NAT_INIT("\x49\x8b\x8d\x00\x00\x00\x00", 7, 1, ho_st_load_r_3) CL_TH_FN(&th_load_r_3), 600, 1, {'X',0,0,0}};
+static const Stencil st_load_r_3 = {CL_NAT_INIT("\x49\x8b\x8d\x00\x00\x00\x00", 7, 1, ho_st_load_r_3) CL_TH_FN(&th_load_r_3), 601, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_store_r_3(TH_PARAMS) { (*(uint64_t *)((char *)fp + (int64_t)ip[0])) = r3; TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_store_r_3[] = {{3,'X',0}};
 #endif
-static const Stencil st_store_r_3 = {CL_NAT_INIT("\x49\x89\x8d\x00\x00\x00\x00", 7, 1, ho_st_store_r_3) CL_TH_FN(&th_store_r_3), 601, 1, {'X',0,0,0}};
+static const Stencil st_store_r_3 = {CL_NAT_INIT("\x49\x89\x8d\x00\x00\x00\x00", 7, 1, ho_st_store_r_3) CL_TH_FN(&th_store_r_3), 602, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_not_empty_r_3(TH_PARAMS) { if (r3 != EMPTY) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_not_empty_r_3[] = {{12,'N',-4},{17,'J',-4}};
 #endif
-static const Stencil st_br_not_empty_r_3 = {CL_NAT_INIT("\x48\x83\xf9\x1a\x75\x0a\xb9\x1a\x00\x00\x00\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 21, 2, ho_st_br_not_empty_r_3) CL_TH_FN(&th_br_not_empty_r_3), 602, 1, {'J',0,0,0}};
+static const Stencil st_br_not_empty_r_3 = {CL_NAT_INIT("\x48\x83\xf9\x1a\x75\x0a\xb9\x1a\x00\x00\x00\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 21, 2, ho_st_br_not_empty_r_3) CL_TH_FN(&th_br_not_empty_r_3), 603, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_not_int_r_3(TH_PARAMS) { if (UNLIKELY(!IS_INT(r3))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_not_int_r_3[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_not_int_r_3 = {CL_NAT_INIT("\xf6\xc1\x01\x0f\x84\x00\x00\x00\x00", 9, 1, ho_st_br_not_int_r_3) CL_TH_FN(&th_br_not_int_r_3), 603, 1, {'J',0,0,0}};
+static const Stencil st_br_not_int_r_3 = {CL_NAT_INIT("\xf6\xc1\x01\x0f\x84\x00\x00\x00\x00", 9, 1, ho_st_br_not_int_r_3) CL_TH_FN(&th_br_not_int_r_3), 604, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nilt_ri_3(TH_PARAMS) { if (UNLIKELY(!((int64_t)r3 <  (int64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nilt_ri_3[] = {{3,'X',0},{9,'J',-4}};
 #endif
-static const Stencil st_br_nilt_ri_3 = {CL_NAT_INIT("\x48\x81\xf9\x00\x00\x00\x00\x0f\x8d\x00\x00\x00\x00", 13, 2, ho_st_br_nilt_ri_3) CL_TH_FN(&th_br_nilt_ri_3), 604, 2, {'X','J',0,0}};
+static const Stencil st_br_nilt_ri_3 = {CL_NAT_INIT("\x48\x81\xf9\x00\x00\x00\x00\x0f\x8d\x00\x00\x00\x00", 13, 2, ho_st_br_nilt_ri_3) CL_TH_FN(&th_br_nilt_ri_3), 605, 2, {'X','J',0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nile_ri_3(TH_PARAMS) { if (UNLIKELY(!((int64_t)r3 <= (int64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nile_ri_3[] = {{3,'X',0},{9,'J',-4}};
 #endif
-static const Stencil st_br_nile_ri_3 = {CL_NAT_INIT("\x48\x81\xf9\x00\x00\x00\x00\x0f\x8f\x00\x00\x00\x00", 13, 2, ho_st_br_nile_ri_3) CL_TH_FN(&th_br_nile_ri_3), 605, 2, {'X','J',0,0}};
+static const Stencil st_br_nile_ri_3 = {CL_NAT_INIT("\x48\x81\xf9\x00\x00\x00\x00\x0f\x8f\x00\x00\x00\x00", 13, 2, ho_st_br_nile_ri_3) CL_TH_FN(&th_br_nile_ri_3), 606, 2, {'X','J',0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nigt_ri_3(TH_PARAMS) { if (UNLIKELY(!((int64_t)r3 >  (int64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nigt_ri_3[] = {{3,'X',0},{9,'J',-4}};
 #endif
-static const Stencil st_br_nigt_ri_3 = {CL_NAT_INIT("\x48\x81\xf9\x00\x00\x00\x00\x0f\x8e\x00\x00\x00\x00", 13, 2, ho_st_br_nigt_ri_3) CL_TH_FN(&th_br_nigt_ri_3), 606, 2, {'X','J',0,0}};
+static const Stencil st_br_nigt_ri_3 = {CL_NAT_INIT("\x48\x81\xf9\x00\x00\x00\x00\x0f\x8e\x00\x00\x00\x00", 13, 2, ho_st_br_nigt_ri_3) CL_TH_FN(&th_br_nigt_ri_3), 607, 2, {'X','J',0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nige_ri_3(TH_PARAMS) { if (UNLIKELY(!((int64_t)r3 >= (int64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nige_ri_3[] = {{3,'X',0},{9,'J',-4}};
 #endif
-static const Stencil st_br_nige_ri_3 = {CL_NAT_INIT("\x48\x81\xf9\x00\x00\x00\x00\x0f\x8c\x00\x00\x00\x00", 13, 2, ho_st_br_nige_ri_3) CL_TH_FN(&th_br_nige_ri_3), 607, 2, {'X','J',0,0}};
+static const Stencil st_br_nige_ri_3 = {CL_NAT_INIT("\x48\x81\xf9\x00\x00\x00\x00\x0f\x8c\x00\x00\x00\x00", 13, 2, ho_st_br_nige_ri_3) CL_TH_FN(&th_br_nige_ri_3), 608, 2, {'X','J',0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nieq_ri_3(TH_PARAMS) { if (UNLIKELY(!(r3 == (uint64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nieq_ri_3[] = {{3,'X',0},{10,'X',0},{15,'N',-4},{20,'J',-4}};
 #endif
-static const Stencil st_br_nieq_ri_3 = {CL_NAT_INIT("\x48\x81\xf9\x00\x00\x00\x00\x75\x0a\xb9\x00\x00\x00\x00\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 24, 4, ho_st_br_nieq_ri_3) CL_TH_FN(&th_br_nieq_ri_3), 608, 2, {'X','J',0,0}};
+static const Stencil st_br_nieq_ri_3 = {CL_NAT_INIT("\x48\x81\xf9\x00\x00\x00\x00\x75\x0a\xb9\x00\x00\x00\x00\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 24, 4, ho_st_br_nieq_ri_3) CL_TH_FN(&th_br_nieq_ri_3), 609, 2, {'X','J',0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nine_ri_3(TH_PARAMS) { if (UNLIKELY(!(r3 != (uint64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nine_ri_3[] = {{3,'X',0},{9,'N',-4},{14,'X',0},{19,'J',-4}};
 #endif
-static const Stencil st_br_nine_ri_3 = {CL_NAT_INIT("\x48\x81\xf9\x00\x00\x00\x00\x0f\x85\x00\x00\x00\x00\xb9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 23, 4, ho_st_br_nine_ri_3) CL_TH_FN(&th_br_nine_ri_3), 609, 2, {'X','J',0,0}};
+static const Stencil st_br_nine_ri_3 = {CL_NAT_INIT("\x48\x81\xf9\x00\x00\x00\x00\x0f\x85\x00\x00\x00\x00\xb9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 23, 4, ho_st_br_nine_ri_3) CL_TH_FN(&th_br_nine_ri_3), 610, 2, {'X','J',0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_mov_rr_3_0(TH_PARAMS) { r3 = r0; TH_NEXT(0); }
 #endif
-static const Stencil st_mov_rr_3_0 = {CL_NAT_INIT("\x48\x89\xf9", 3, 0, 0) CL_TH_FN(&th_mov_rr_3_0), 610, 0, {0,0,0,0}};
+static const Stencil st_mov_rr_3_0 = {CL_NAT_INIT("\x48\x89\xf9", 3, 0, 0) CL_TH_FN(&th_mov_rr_3_0), 611, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rri_3_0(TH_PARAMS) { r3 = r0 + ip[0]; TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_iadd_rri_3_0[] = {{3,'X',0}};
 #endif
-static const Stencil st_iadd_rri_3_0 = {CL_NAT_INIT("\x48\x8d\x8f\x00\x00\x00\x00", 7, 1, ho_st_iadd_rri_3_0) CL_TH_FN(&th_iadd_rri_3_0), 611, 1, {'X',0,0,0}};
+static const Stencil st_iadd_rri_3_0 = {CL_NAT_INIT("\x48\x8d\x8f\x00\x00\x00\x00", 7, 1, ho_st_iadd_rri_3_0) CL_TH_FN(&th_iadd_rri_3_0), 612, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rri_3_0(TH_PARAMS) { r3 = (r0 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_imul_rri_3_0[] = {{7,'X',0}};
 #endif
-static const Stencil st_imul_rri_3_0 = {CL_NAT_INIT("\x48\x8d\x47\xff\x48\xc7\xc1\x00\x00\x00\x00\x48\x0f\xaf\xc8\x48\xff\xc1", 18, 1, ho_st_imul_rri_3_0) CL_TH_FN(&th_imul_rri_3_0), 612, 1, {'X',0,0,0}};
+static const Stencil st_imul_rri_3_0 = {CL_NAT_INIT("\x48\x8d\x47\xff\x48\xc7\xc1\x00\x00\x00\x00\x48\x0f\xaf\xc8\x48\xff\xc1", 18, 1, ho_st_imul_rri_3_0) CL_TH_FN(&th_imul_rri_3_0), 613, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_head_rr_3_0(TH_PARAMS) { r3 = P(r0)[1]; TH_NEXT(0); }
 #endif
-static const Stencil st_head_rr_3_0 = {CL_NAT_INIT("\x48\x8b\x4f\x08", 4, 0, 0) CL_TH_FN(&th_head_rr_3_0), 613, 0, {0,0,0,0}};
+static const Stencil st_head_rr_3_0 = {CL_NAT_INIT("\x48\x8b\x4f\x08", 4, 0, 0) CL_TH_FN(&th_head_rr_3_0), 614, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_tail_rr_3_0(TH_PARAMS) { r3 = P(r0)[2]; TH_NEXT(0); }
 #endif
-static const Stencil st_tail_rr_3_0 = {CL_NAT_INIT("\x48\x8b\x4f\x10", 4, 0, 0) CL_TH_FN(&th_tail_rr_3_0), 614, 0, {0,0,0,0}};
+static const Stencil st_tail_rr_3_0 = {CL_NAT_INIT("\x48\x8b\x4f\x10", 4, 0, 0) CL_TH_FN(&th_tail_rr_3_0), 615, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_upval_rr_3_0(TH_PARAMS) { r3 = *(V *)((char *)P(r0) + ((int64_t)ip[0])); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_upval_rr_3_0[] = {{3,'X',0}};
 #endif
-static const Stencil st_upval_rr_3_0 = {CL_NAT_INIT("\x48\x8b\x8f\x00\x00\x00\x00", 7, 1, ho_st_upval_rr_3_0) CL_TH_FN(&th_upval_rr_3_0), 615, 1, {'X',0,0,0}};
+static const Stencil st_upval_rr_3_0 = {CL_NAT_INIT("\x48\x8b\x8f\x00\x00\x00\x00", 7, 1, ho_st_upval_rr_3_0) CL_TH_FN(&th_upval_rr_3_0), 616, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_vec_at_ci_3_0(TH_PARAMS) {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
   if (UNLIKELY(idx > VEC_LEN(r0))) TH_GOTO(ip[1]);
@@ -3889,148 +3903,148 @@ static __attribute__((unused)) CL_CC uint64_t th_vec_at_ci_3_0(TH_PARAMS) {   ui
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_vec_at_ci_3_0[] = {{9,'X',0},{15,'J',-4},{50,'J',-4},{58,'X',0}};
 #endif
-static const Stencil st_vec_at_ci_3_0 = {CL_NAT_INIT("\x48\x89\xf8\x48\xc1\xe8\x22\x48\x3d\x00\x00\x00\x00\x0f\x82\x00\x00\x00\x00\x49\x8b\x44\x24\x18\x48\x89\xfb\x48\xd1\xeb\x49\xba\xf8\xff\xff\xff\x01\x00\x00\x00\x49\x21\xda\x42\xf6\x04\x10\xf0\x0f\x85\x00\x00\x00\x00\x4c\x01\xd0\xb9\x00\x00\x00\x00\x48\x8b\x0c\xc8", 66, 4, ho_st_vec_at_ci_3_0) CL_TH_FN(&th_vec_at_ci_3_0), 616, 2, {'X','J',0,0}};
+static const Stencil st_vec_at_ci_3_0 = {CL_NAT_INIT("\x48\x89\xf8\x48\xc1\xe8\x22\x48\x3d\x00\x00\x00\x00\x0f\x82\x00\x00\x00\x00\x49\x8b\x44\x24\x18\x48\x89\xfb\x48\xd1\xeb\x49\xba\xf8\xff\xff\xff\x01\x00\x00\x00\x49\x21\xda\x42\xf6\x04\x10\xf0\x0f\x85\x00\x00\x00\x00\x4c\x01\xd0\xb9\x00\x00\x00\x00\x48\x8b\x0c\xc8", 66, 4, ho_st_vec_at_ci_3_0) CL_TH_FN(&th_vec_at_ci_3_0), 617, 2, {'X','J',0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nilt_rr_3_0(TH_PARAMS) { if (!((int64_t)r3 <  (int64_t)r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nilt_rr_3_0[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nilt_rr_3_0 = {CL_NAT_INIT("\x48\x39\xf9\x0f\x8d\x00\x00\x00\x00", 9, 1, ho_st_br_nilt_rr_3_0) CL_TH_FN(&th_br_nilt_rr_3_0), 617, 1, {'J',0,0,0}};
+static const Stencil st_br_nilt_rr_3_0 = {CL_NAT_INIT("\x48\x39\xf9\x0f\x8d\x00\x00\x00\x00", 9, 1, ho_st_br_nilt_rr_3_0) CL_TH_FN(&th_br_nilt_rr_3_0), 618, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nile_rr_3_0(TH_PARAMS) { if (!((int64_t)r3 <= (int64_t)r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nile_rr_3_0[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nile_rr_3_0 = {CL_NAT_INIT("\x48\x39\xf9\x0f\x8f\x00\x00\x00\x00", 9, 1, ho_st_br_nile_rr_3_0) CL_TH_FN(&th_br_nile_rr_3_0), 618, 1, {'J',0,0,0}};
+static const Stencil st_br_nile_rr_3_0 = {CL_NAT_INIT("\x48\x39\xf9\x0f\x8f\x00\x00\x00\x00", 9, 1, ho_st_br_nile_rr_3_0) CL_TH_FN(&th_br_nile_rr_3_0), 619, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nigt_rr_3_0(TH_PARAMS) { if (!((int64_t)r3 >  (int64_t)r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nigt_rr_3_0[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nigt_rr_3_0 = {CL_NAT_INIT("\x48\x39\xf9\x0f\x8e\x00\x00\x00\x00", 9, 1, ho_st_br_nigt_rr_3_0) CL_TH_FN(&th_br_nigt_rr_3_0), 619, 1, {'J',0,0,0}};
+static const Stencil st_br_nigt_rr_3_0 = {CL_NAT_INIT("\x48\x39\xf9\x0f\x8e\x00\x00\x00\x00", 9, 1, ho_st_br_nigt_rr_3_0) CL_TH_FN(&th_br_nigt_rr_3_0), 620, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nige_rr_3_0(TH_PARAMS) { if (!((int64_t)r3 >= (int64_t)r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nige_rr_3_0[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nige_rr_3_0 = {CL_NAT_INIT("\x48\x39\xf9\x0f\x8c\x00\x00\x00\x00", 9, 1, ho_st_br_nige_rr_3_0) CL_TH_FN(&th_br_nige_rr_3_0), 620, 1, {'J',0,0,0}};
+static const Stencil st_br_nige_rr_3_0 = {CL_NAT_INIT("\x48\x39\xf9\x0f\x8c\x00\x00\x00\x00", 9, 1, ho_st_br_nige_rr_3_0) CL_TH_FN(&th_br_nige_rr_3_0), 621, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nieq_rr_3_0(TH_PARAMS) { if (!(r3 == r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nieq_rr_3_0[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nieq_rr_3_0 = {CL_NAT_INIT("\x48\x39\xf9\x75\x08\x48\x89\xcf\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nieq_rr_3_0) CL_TH_FN(&th_br_nieq_rr_3_0), 621, 1, {'J',0,0,0}};
+static const Stencil st_br_nieq_rr_3_0 = {CL_NAT_INIT("\x48\x39\xf9\x75\x08\x48\x89\xcf\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nieq_rr_3_0) CL_TH_FN(&th_br_nieq_rr_3_0), 622, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nine_rr_3_0(TH_PARAMS) { if (!(r3 != r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nine_rr_3_0[] = {{5,'N',-4},{13,'J',-4}};
 #endif
-static const Stencil st_br_nine_rr_3_0 = {CL_NAT_INIT("\x48\x39\xf9\x0f\x85\x00\x00\x00\x00\x48\x89\xcf\xe9\x00\x00\x00\x00", 17, 2, ho_st_br_nine_rr_3_0) CL_TH_FN(&th_br_nine_rr_3_0), 622, 1, {'J',0,0,0}};
+static const Stencil st_br_nine_rr_3_0 = {CL_NAT_INIT("\x48\x39\xf9\x0f\x85\x00\x00\x00\x00\x48\x89\xcf\xe9\x00\x00\x00\x00", 17, 2, ho_st_br_nine_rr_3_0) CL_TH_FN(&th_br_nine_rr_3_0), 623, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_3_0_0(TH_PARAMS) { r3 = r0 + r0 - 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_iadd_rrr_3_0_0 = {CL_NAT_INIT("\x48\x8d\x0c\x7d\xff\xff\xff\xff", 8, 0, 0) CL_TH_FN(&th_iadd_rrr_3_0_0), 623, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_3_0_0 = {CL_NAT_INIT("\x48\x8d\x0c\x7d\xff\xff\xff\xff", 8, 0, 0) CL_TH_FN(&th_iadd_rrr_3_0_0), 624, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_3_0_0(TH_PARAMS) { r3 = r0 - r0 + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_isub_rrr_3_0_0 = {CL_NAT_INIT("\xb9\x01\x00\x00\x00", 5, 0, 0) CL_TH_FN(&th_isub_rrr_3_0_0), 624, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_3_0_0 = {CL_NAT_INIT("\xb9\x01\x00\x00\x00", 5, 0, 0) CL_TH_FN(&th_isub_rrr_3_0_0), 625, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_3_0_0(TH_PARAMS) { r3 = (uint64_t)((int64_t)r0 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_imul_rrr_3_0_0 = {CL_NAT_INIT("\x48\x8d\x4f\xff\x48\x89\xf8\x48\xd1\xf8\x48\x0f\xaf\xc8\x48\xff\xc1", 17, 0, 0) CL_TH_FN(&th_imul_rrr_3_0_0), 625, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_3_0_0 = {CL_NAT_INIT("\x48\x8d\x4f\xff\x48\x89\xf8\x48\xd1\xf8\x48\x0f\xaf\xc8\x48\xff\xc1", 17, 0, 0) CL_TH_FN(&th_imul_rrr_3_0_0), 626, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_3_0_1(TH_PARAMS) { r3 = r0 + r1 - 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_iadd_rrr_3_0_1 = {CL_NAT_INIT("\x48\x8d\x0c\x37\x48\xff\xc9", 7, 0, 0) CL_TH_FN(&th_iadd_rrr_3_0_1), 626, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_3_0_1 = {CL_NAT_INIT("\x48\x8d\x0c\x37\x48\xff\xc9", 7, 0, 0) CL_TH_FN(&th_iadd_rrr_3_0_1), 627, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_3_0_1(TH_PARAMS) { r3 = r0 - r1 + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_isub_rrr_3_0_1 = {CL_NAT_INIT("\x48\x89\xf9\x48\x29\xf1\x48\xff\xc1", 9, 0, 0) CL_TH_FN(&th_isub_rrr_3_0_1), 627, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_3_0_1 = {CL_NAT_INIT("\x48\x89\xf9\x48\x29\xf1\x48\xff\xc1", 9, 0, 0) CL_TH_FN(&th_isub_rrr_3_0_1), 628, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_3_0_1(TH_PARAMS) { r3 = (uint64_t)((int64_t)r0 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_imul_rrr_3_0_1 = {CL_NAT_INIT("\x48\x89\xf8\x48\xd1\xf8\x48\x8d\x4e\xff\x48\x0f\xaf\xc8\x48\xff\xc1", 17, 0, 0) CL_TH_FN(&th_imul_rrr_3_0_1), 628, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_3_0_1 = {CL_NAT_INIT("\x48\x89\xf8\x48\xd1\xf8\x48\x8d\x4e\xff\x48\x0f\xaf\xc8\x48\xff\xc1", 17, 0, 0) CL_TH_FN(&th_imul_rrr_3_0_1), 629, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_3_0_2(TH_PARAMS) { r3 = r0 + r2 - 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_iadd_rrr_3_0_2 = {CL_NAT_INIT("\x48\x8d\x0c\x17\x48\xff\xc9", 7, 0, 0) CL_TH_FN(&th_iadd_rrr_3_0_2), 629, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_3_0_2 = {CL_NAT_INIT("\x48\x8d\x0c\x17\x48\xff\xc9", 7, 0, 0) CL_TH_FN(&th_iadd_rrr_3_0_2), 630, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_3_0_2(TH_PARAMS) { r3 = r0 - r2 + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_isub_rrr_3_0_2 = {CL_NAT_INIT("\x48\x89\xf9\x48\x29\xd1\x48\xff\xc1", 9, 0, 0) CL_TH_FN(&th_isub_rrr_3_0_2), 630, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_3_0_2 = {CL_NAT_INIT("\x48\x89\xf9\x48\x29\xd1\x48\xff\xc1", 9, 0, 0) CL_TH_FN(&th_isub_rrr_3_0_2), 631, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_3_0_2(TH_PARAMS) { r3 = (uint64_t)((int64_t)r0 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_imul_rrr_3_0_2 = {CL_NAT_INIT("\x48\x89\xf8\x48\xd1\xf8\x48\x8d\x4a\xff\x48\x0f\xaf\xc8\x48\xff\xc1", 17, 0, 0) CL_TH_FN(&th_imul_rrr_3_0_2), 631, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_3_0_2 = {CL_NAT_INIT("\x48\x89\xf8\x48\xd1\xf8\x48\x8d\x4a\xff\x48\x0f\xaf\xc8\x48\xff\xc1", 17, 0, 0) CL_TH_FN(&th_imul_rrr_3_0_2), 632, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_3_0_3(TH_PARAMS) { r3 = r0 + r3 - 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_iadd_rrr_3_0_3 = {CL_NAT_INIT("\x48\x01\xf9\x48\xff\xc9", 6, 0, 0) CL_TH_FN(&th_iadd_rrr_3_0_3), 632, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_3_0_3 = {CL_NAT_INIT("\x48\x01\xf9\x48\xff\xc9", 6, 0, 0) CL_TH_FN(&th_iadd_rrr_3_0_3), 633, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_3_0_3(TH_PARAMS) { r3 = r0 - r3 + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_isub_rrr_3_0_3 = {CL_NAT_INIT("\x48\x89\xf8\x48\x29\xc8\x48\xff\xc0\x48\x89\xc1", 12, 0, 0) CL_TH_FN(&th_isub_rrr_3_0_3), 633, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_3_0_3 = {CL_NAT_INIT("\x48\x89\xf8\x48\x29\xc8\x48\xff\xc0\x48\x89\xc1", 12, 0, 0) CL_TH_FN(&th_isub_rrr_3_0_3), 634, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_3_0_3(TH_PARAMS) { r3 = (uint64_t)((int64_t)r0 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_imul_rrr_3_0_3 = {CL_NAT_INIT("\x48\x89\xf8\x48\xd1\xf8\x48\xff\xc9\x48\x0f\xaf\xc8\x48\xff\xc1", 16, 0, 0) CL_TH_FN(&th_imul_rrr_3_0_3), 634, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_3_0_3 = {CL_NAT_INIT("\x48\x89\xf8\x48\xd1\xf8\x48\xff\xc9\x48\x0f\xaf\xc8\x48\xff\xc1", 16, 0, 0) CL_TH_FN(&th_imul_rrr_3_0_3), 635, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_3_0_4(TH_PARAMS) { r3 = r0 + r4 - 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_iadd_rrr_3_0_4 = {CL_NAT_INIT("\x4a\x8d\x0c\x07\x48\xff\xc9", 7, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_3_0_4)), 635, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_3_0_4 = {CL_NAT_INIT("\x4a\x8d\x0c\x07\x48\xff\xc9", 7, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_3_0_4)), 636, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_3_0_4(TH_PARAMS) { r3 = r0 - r4 + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_isub_rrr_3_0_4 = {CL_NAT_INIT("\x48\x89\xf9\x4c\x29\xc1\x48\xff\xc1", 9, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_3_0_4)), 636, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_3_0_4 = {CL_NAT_INIT("\x48\x89\xf9\x4c\x29\xc1\x48\xff\xc1", 9, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_3_0_4)), 637, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_3_0_4(TH_PARAMS) { r3 = (uint64_t)((int64_t)r0 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_imul_rrr_3_0_4 = {CL_NAT_INIT("\x48\x89\xf8\x48\xd1\xf8\x49\x8d\x48\xff\x48\x0f\xaf\xc8\x48\xff\xc1", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_3_0_4)), 637, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_3_0_4 = {CL_NAT_INIT("\x48\x89\xf8\x48\xd1\xf8\x49\x8d\x48\xff\x48\x0f\xaf\xc8\x48\xff\xc1", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_3_0_4)), 638, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_mov_rr_3_1(TH_PARAMS) { r3 = r1; TH_NEXT(0); }
 #endif
-static const Stencil st_mov_rr_3_1 = {CL_NAT_INIT("\x48\x89\xf1", 3, 0, 0) CL_TH_FN(&th_mov_rr_3_1), 638, 0, {0,0,0,0}};
+static const Stencil st_mov_rr_3_1 = {CL_NAT_INIT("\x48\x89\xf1", 3, 0, 0) CL_TH_FN(&th_mov_rr_3_1), 639, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rri_3_1(TH_PARAMS) { r3 = r1 + ip[0]; TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_iadd_rri_3_1[] = {{3,'X',0}};
 #endif
-static const Stencil st_iadd_rri_3_1 = {CL_NAT_INIT("\x48\x8d\x8e\x00\x00\x00\x00", 7, 1, ho_st_iadd_rri_3_1) CL_TH_FN(&th_iadd_rri_3_1), 639, 1, {'X',0,0,0}};
+static const Stencil st_iadd_rri_3_1 = {CL_NAT_INIT("\x48\x8d\x8e\x00\x00\x00\x00", 7, 1, ho_st_iadd_rri_3_1) CL_TH_FN(&th_iadd_rri_3_1), 640, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rri_3_1(TH_PARAMS) { r3 = (r1 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_imul_rri_3_1[] = {{7,'X',0}};
 #endif
-static const Stencil st_imul_rri_3_1 = {CL_NAT_INIT("\x48\x8d\x46\xff\x48\xc7\xc1\x00\x00\x00\x00\x48\x0f\xaf\xc8\x48\xff\xc1", 18, 1, ho_st_imul_rri_3_1) CL_TH_FN(&th_imul_rri_3_1), 640, 1, {'X',0,0,0}};
+static const Stencil st_imul_rri_3_1 = {CL_NAT_INIT("\x48\x8d\x46\xff\x48\xc7\xc1\x00\x00\x00\x00\x48\x0f\xaf\xc8\x48\xff\xc1", 18, 1, ho_st_imul_rri_3_1) CL_TH_FN(&th_imul_rri_3_1), 641, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_head_rr_3_1(TH_PARAMS) { r3 = P(r1)[1]; TH_NEXT(0); }
 #endif
-static const Stencil st_head_rr_3_1 = {CL_NAT_INIT("\x48\x8b\x4e\x08", 4, 0, 0) CL_TH_FN(&th_head_rr_3_1), 641, 0, {0,0,0,0}};
+static const Stencil st_head_rr_3_1 = {CL_NAT_INIT("\x48\x8b\x4e\x08", 4, 0, 0) CL_TH_FN(&th_head_rr_3_1), 642, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_tail_rr_3_1(TH_PARAMS) { r3 = P(r1)[2]; TH_NEXT(0); }
 #endif
-static const Stencil st_tail_rr_3_1 = {CL_NAT_INIT("\x48\x8b\x4e\x10", 4, 0, 0) CL_TH_FN(&th_tail_rr_3_1), 642, 0, {0,0,0,0}};
+static const Stencil st_tail_rr_3_1 = {CL_NAT_INIT("\x48\x8b\x4e\x10", 4, 0, 0) CL_TH_FN(&th_tail_rr_3_1), 643, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_upval_rr_3_1(TH_PARAMS) { r3 = *(V *)((char *)P(r1) + ((int64_t)ip[0])); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_upval_rr_3_1[] = {{3,'X',0}};
 #endif
-static const Stencil st_upval_rr_3_1 = {CL_NAT_INIT("\x48\x8b\x8e\x00\x00\x00\x00", 7, 1, ho_st_upval_rr_3_1) CL_TH_FN(&th_upval_rr_3_1), 643, 1, {'X',0,0,0}};
+static const Stencil st_upval_rr_3_1 = {CL_NAT_INIT("\x48\x8b\x8e\x00\x00\x00\x00", 7, 1, ho_st_upval_rr_3_1) CL_TH_FN(&th_upval_rr_3_1), 644, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_vec_at_ci_3_1(TH_PARAMS) {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
   if (UNLIKELY(idx > VEC_LEN(r1))) TH_GOTO(ip[1]);
@@ -4042,148 +4056,148 @@ static __attribute__((unused)) CL_CC uint64_t th_vec_at_ci_3_1(TH_PARAMS) {   ui
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_vec_at_ci_3_1[] = {{9,'X',0},{15,'J',-4},{50,'J',-4},{58,'X',0}};
 #endif
-static const Stencil st_vec_at_ci_3_1 = {CL_NAT_INIT("\x48\x89\xf0\x48\xc1\xe8\x22\x48\x3d\x00\x00\x00\x00\x0f\x82\x00\x00\x00\x00\x49\x8b\x44\x24\x18\x48\x89\xf3\x48\xd1\xeb\x49\xba\xf8\xff\xff\xff\x01\x00\x00\x00\x49\x21\xda\x42\xf6\x04\x10\xf0\x0f\x85\x00\x00\x00\x00\x4c\x01\xd0\xb9\x00\x00\x00\x00\x48\x8b\x0c\xc8", 66, 4, ho_st_vec_at_ci_3_1) CL_TH_FN(&th_vec_at_ci_3_1), 644, 2, {'X','J',0,0}};
+static const Stencil st_vec_at_ci_3_1 = {CL_NAT_INIT("\x48\x89\xf0\x48\xc1\xe8\x22\x48\x3d\x00\x00\x00\x00\x0f\x82\x00\x00\x00\x00\x49\x8b\x44\x24\x18\x48\x89\xf3\x48\xd1\xeb\x49\xba\xf8\xff\xff\xff\x01\x00\x00\x00\x49\x21\xda\x42\xf6\x04\x10\xf0\x0f\x85\x00\x00\x00\x00\x4c\x01\xd0\xb9\x00\x00\x00\x00\x48\x8b\x0c\xc8", 66, 4, ho_st_vec_at_ci_3_1) CL_TH_FN(&th_vec_at_ci_3_1), 645, 2, {'X','J',0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nilt_rr_3_1(TH_PARAMS) { if (!((int64_t)r3 <  (int64_t)r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nilt_rr_3_1[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nilt_rr_3_1 = {CL_NAT_INIT("\x48\x39\xf1\x0f\x8d\x00\x00\x00\x00", 9, 1, ho_st_br_nilt_rr_3_1) CL_TH_FN(&th_br_nilt_rr_3_1), 645, 1, {'J',0,0,0}};
+static const Stencil st_br_nilt_rr_3_1 = {CL_NAT_INIT("\x48\x39\xf1\x0f\x8d\x00\x00\x00\x00", 9, 1, ho_st_br_nilt_rr_3_1) CL_TH_FN(&th_br_nilt_rr_3_1), 646, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nile_rr_3_1(TH_PARAMS) { if (!((int64_t)r3 <= (int64_t)r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nile_rr_3_1[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nile_rr_3_1 = {CL_NAT_INIT("\x48\x39\xf1\x0f\x8f\x00\x00\x00\x00", 9, 1, ho_st_br_nile_rr_3_1) CL_TH_FN(&th_br_nile_rr_3_1), 646, 1, {'J',0,0,0}};
+static const Stencil st_br_nile_rr_3_1 = {CL_NAT_INIT("\x48\x39\xf1\x0f\x8f\x00\x00\x00\x00", 9, 1, ho_st_br_nile_rr_3_1) CL_TH_FN(&th_br_nile_rr_3_1), 647, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nigt_rr_3_1(TH_PARAMS) { if (!((int64_t)r3 >  (int64_t)r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nigt_rr_3_1[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nigt_rr_3_1 = {CL_NAT_INIT("\x48\x39\xf1\x0f\x8e\x00\x00\x00\x00", 9, 1, ho_st_br_nigt_rr_3_1) CL_TH_FN(&th_br_nigt_rr_3_1), 647, 1, {'J',0,0,0}};
+static const Stencil st_br_nigt_rr_3_1 = {CL_NAT_INIT("\x48\x39\xf1\x0f\x8e\x00\x00\x00\x00", 9, 1, ho_st_br_nigt_rr_3_1) CL_TH_FN(&th_br_nigt_rr_3_1), 648, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nige_rr_3_1(TH_PARAMS) { if (!((int64_t)r3 >= (int64_t)r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nige_rr_3_1[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nige_rr_3_1 = {CL_NAT_INIT("\x48\x39\xf1\x0f\x8c\x00\x00\x00\x00", 9, 1, ho_st_br_nige_rr_3_1) CL_TH_FN(&th_br_nige_rr_3_1), 648, 1, {'J',0,0,0}};
+static const Stencil st_br_nige_rr_3_1 = {CL_NAT_INIT("\x48\x39\xf1\x0f\x8c\x00\x00\x00\x00", 9, 1, ho_st_br_nige_rr_3_1) CL_TH_FN(&th_br_nige_rr_3_1), 649, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nieq_rr_3_1(TH_PARAMS) { if (!(r3 == r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nieq_rr_3_1[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nieq_rr_3_1 = {CL_NAT_INIT("\x48\x39\xf1\x75\x08\x48\x89\xce\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nieq_rr_3_1) CL_TH_FN(&th_br_nieq_rr_3_1), 649, 1, {'J',0,0,0}};
+static const Stencil st_br_nieq_rr_3_1 = {CL_NAT_INIT("\x48\x39\xf1\x75\x08\x48\x89\xce\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nieq_rr_3_1) CL_TH_FN(&th_br_nieq_rr_3_1), 650, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nine_rr_3_1(TH_PARAMS) { if (!(r3 != r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nine_rr_3_1[] = {{5,'N',-4},{13,'J',-4}};
 #endif
-static const Stencil st_br_nine_rr_3_1 = {CL_NAT_INIT("\x48\x39\xf1\x0f\x85\x00\x00\x00\x00\x48\x89\xce\xe9\x00\x00\x00\x00", 17, 2, ho_st_br_nine_rr_3_1) CL_TH_FN(&th_br_nine_rr_3_1), 650, 1, {'J',0,0,0}};
+static const Stencil st_br_nine_rr_3_1 = {CL_NAT_INIT("\x48\x39\xf1\x0f\x85\x00\x00\x00\x00\x48\x89\xce\xe9\x00\x00\x00\x00", 17, 2, ho_st_br_nine_rr_3_1) CL_TH_FN(&th_br_nine_rr_3_1), 651, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_3_1_0(TH_PARAMS) { r3 = r1 + r0 - 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_iadd_rrr_3_1_0 = {CL_NAT_INIT("\x48\x8d\x0c\x37\x48\xff\xc9", 7, 0, 0) CL_TH_FN(&th_iadd_rrr_3_1_0), 651, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_3_1_0 = {CL_NAT_INIT("\x48\x8d\x0c\x37\x48\xff\xc9", 7, 0, 0) CL_TH_FN(&th_iadd_rrr_3_1_0), 652, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_3_1_0(TH_PARAMS) { r3 = r1 - r0 + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_isub_rrr_3_1_0 = {CL_NAT_INIT("\x48\x89\xf1\x48\x29\xf9\x48\xff\xc1", 9, 0, 0) CL_TH_FN(&th_isub_rrr_3_1_0), 652, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_3_1_0 = {CL_NAT_INIT("\x48\x89\xf1\x48\x29\xf9\x48\xff\xc1", 9, 0, 0) CL_TH_FN(&th_isub_rrr_3_1_0), 653, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_3_1_0(TH_PARAMS) { r3 = (uint64_t)((int64_t)r1 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_imul_rrr_3_1_0 = {CL_NAT_INIT("\x48\x89\xf0\x48\xd1\xf8\x48\x8d\x4f\xff\x48\x0f\xaf\xc8\x48\xff\xc1", 17, 0, 0) CL_TH_FN(&th_imul_rrr_3_1_0), 653, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_3_1_0 = {CL_NAT_INIT("\x48\x89\xf0\x48\xd1\xf8\x48\x8d\x4f\xff\x48\x0f\xaf\xc8\x48\xff\xc1", 17, 0, 0) CL_TH_FN(&th_imul_rrr_3_1_0), 654, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_3_1_1(TH_PARAMS) { r3 = r1 + r1 - 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_iadd_rrr_3_1_1 = {CL_NAT_INIT("\x48\x8d\x0c\x75\xff\xff\xff\xff", 8, 0, 0) CL_TH_FN(&th_iadd_rrr_3_1_1), 654, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_3_1_1 = {CL_NAT_INIT("\x48\x8d\x0c\x75\xff\xff\xff\xff", 8, 0, 0) CL_TH_FN(&th_iadd_rrr_3_1_1), 655, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_3_1_1(TH_PARAMS) { r3 = r1 - r1 + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_isub_rrr_3_1_1 = {CL_NAT_INIT("\xb9\x01\x00\x00\x00", 5, 0, 0) CL_TH_FN(&th_isub_rrr_3_1_1), 655, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_3_1_1 = {CL_NAT_INIT("\xb9\x01\x00\x00\x00", 5, 0, 0) CL_TH_FN(&th_isub_rrr_3_1_1), 656, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_3_1_1(TH_PARAMS) { r3 = (uint64_t)((int64_t)r1 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_imul_rrr_3_1_1 = {CL_NAT_INIT("\x48\x8d\x4e\xff\x48\x89\xf0\x48\xd1\xf8\x48\x0f\xaf\xc8\x48\xff\xc1", 17, 0, 0) CL_TH_FN(&th_imul_rrr_3_1_1), 656, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_3_1_1 = {CL_NAT_INIT("\x48\x8d\x4e\xff\x48\x89\xf0\x48\xd1\xf8\x48\x0f\xaf\xc8\x48\xff\xc1", 17, 0, 0) CL_TH_FN(&th_imul_rrr_3_1_1), 657, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_3_1_2(TH_PARAMS) { r3 = r1 + r2 - 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_iadd_rrr_3_1_2 = {CL_NAT_INIT("\x48\x8d\x0c\x16\x48\xff\xc9", 7, 0, 0) CL_TH_FN(&th_iadd_rrr_3_1_2), 657, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_3_1_2 = {CL_NAT_INIT("\x48\x8d\x0c\x16\x48\xff\xc9", 7, 0, 0) CL_TH_FN(&th_iadd_rrr_3_1_2), 658, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_3_1_2(TH_PARAMS) { r3 = r1 - r2 + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_isub_rrr_3_1_2 = {CL_NAT_INIT("\x48\x89\xf1\x48\x29\xd1\x48\xff\xc1", 9, 0, 0) CL_TH_FN(&th_isub_rrr_3_1_2), 658, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_3_1_2 = {CL_NAT_INIT("\x48\x89\xf1\x48\x29\xd1\x48\xff\xc1", 9, 0, 0) CL_TH_FN(&th_isub_rrr_3_1_2), 659, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_3_1_2(TH_PARAMS) { r3 = (uint64_t)((int64_t)r1 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_imul_rrr_3_1_2 = {CL_NAT_INIT("\x48\x89\xf0\x48\xd1\xf8\x48\x8d\x4a\xff\x48\x0f\xaf\xc8\x48\xff\xc1", 17, 0, 0) CL_TH_FN(&th_imul_rrr_3_1_2), 659, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_3_1_2 = {CL_NAT_INIT("\x48\x89\xf0\x48\xd1\xf8\x48\x8d\x4a\xff\x48\x0f\xaf\xc8\x48\xff\xc1", 17, 0, 0) CL_TH_FN(&th_imul_rrr_3_1_2), 660, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_3_1_3(TH_PARAMS) { r3 = r1 + r3 - 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_iadd_rrr_3_1_3 = {CL_NAT_INIT("\x48\x01\xf1\x48\xff\xc9", 6, 0, 0) CL_TH_FN(&th_iadd_rrr_3_1_3), 660, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_3_1_3 = {CL_NAT_INIT("\x48\x01\xf1\x48\xff\xc9", 6, 0, 0) CL_TH_FN(&th_iadd_rrr_3_1_3), 661, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_3_1_3(TH_PARAMS) { r3 = r1 - r3 + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_isub_rrr_3_1_3 = {CL_NAT_INIT("\x48\x89\xf0\x48\x29\xc8\x48\xff\xc0\x48\x89\xc1", 12, 0, 0) CL_TH_FN(&th_isub_rrr_3_1_3), 661, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_3_1_3 = {CL_NAT_INIT("\x48\x89\xf0\x48\x29\xc8\x48\xff\xc0\x48\x89\xc1", 12, 0, 0) CL_TH_FN(&th_isub_rrr_3_1_3), 662, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_3_1_3(TH_PARAMS) { r3 = (uint64_t)((int64_t)r1 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_imul_rrr_3_1_3 = {CL_NAT_INIT("\x48\x89\xf0\x48\xd1\xf8\x48\xff\xc9\x48\x0f\xaf\xc8\x48\xff\xc1", 16, 0, 0) CL_TH_FN(&th_imul_rrr_3_1_3), 662, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_3_1_3 = {CL_NAT_INIT("\x48\x89\xf0\x48\xd1\xf8\x48\xff\xc9\x48\x0f\xaf\xc8\x48\xff\xc1", 16, 0, 0) CL_TH_FN(&th_imul_rrr_3_1_3), 663, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_3_1_4(TH_PARAMS) { r3 = r1 + r4 - 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_iadd_rrr_3_1_4 = {CL_NAT_INIT("\x4a\x8d\x0c\x06\x48\xff\xc9", 7, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_3_1_4)), 663, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_3_1_4 = {CL_NAT_INIT("\x4a\x8d\x0c\x06\x48\xff\xc9", 7, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_3_1_4)), 664, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_3_1_4(TH_PARAMS) { r3 = r1 - r4 + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_isub_rrr_3_1_4 = {CL_NAT_INIT("\x48\x89\xf1\x4c\x29\xc1\x48\xff\xc1", 9, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_3_1_4)), 664, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_3_1_4 = {CL_NAT_INIT("\x48\x89\xf1\x4c\x29\xc1\x48\xff\xc1", 9, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_3_1_4)), 665, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_3_1_4(TH_PARAMS) { r3 = (uint64_t)((int64_t)r1 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_imul_rrr_3_1_4 = {CL_NAT_INIT("\x48\x89\xf0\x48\xd1\xf8\x49\x8d\x48\xff\x48\x0f\xaf\xc8\x48\xff\xc1", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_3_1_4)), 665, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_3_1_4 = {CL_NAT_INIT("\x48\x89\xf0\x48\xd1\xf8\x49\x8d\x48\xff\x48\x0f\xaf\xc8\x48\xff\xc1", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_3_1_4)), 666, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_mov_rr_3_2(TH_PARAMS) { r3 = r2; TH_NEXT(0); }
 #endif
-static const Stencil st_mov_rr_3_2 = {CL_NAT_INIT("\x48\x89\xd1", 3, 0, 0) CL_TH_FN(&th_mov_rr_3_2), 666, 0, {0,0,0,0}};
+static const Stencil st_mov_rr_3_2 = {CL_NAT_INIT("\x48\x89\xd1", 3, 0, 0) CL_TH_FN(&th_mov_rr_3_2), 667, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rri_3_2(TH_PARAMS) { r3 = r2 + ip[0]; TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_iadd_rri_3_2[] = {{3,'X',0}};
 #endif
-static const Stencil st_iadd_rri_3_2 = {CL_NAT_INIT("\x48\x8d\x8a\x00\x00\x00\x00", 7, 1, ho_st_iadd_rri_3_2) CL_TH_FN(&th_iadd_rri_3_2), 667, 1, {'X',0,0,0}};
+static const Stencil st_iadd_rri_3_2 = {CL_NAT_INIT("\x48\x8d\x8a\x00\x00\x00\x00", 7, 1, ho_st_iadd_rri_3_2) CL_TH_FN(&th_iadd_rri_3_2), 668, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rri_3_2(TH_PARAMS) { r3 = (r2 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_imul_rri_3_2[] = {{7,'X',0}};
 #endif
-static const Stencil st_imul_rri_3_2 = {CL_NAT_INIT("\x48\x8d\x42\xff\x48\xc7\xc1\x00\x00\x00\x00\x48\x0f\xaf\xc8\x48\xff\xc1", 18, 1, ho_st_imul_rri_3_2) CL_TH_FN(&th_imul_rri_3_2), 668, 1, {'X',0,0,0}};
+static const Stencil st_imul_rri_3_2 = {CL_NAT_INIT("\x48\x8d\x42\xff\x48\xc7\xc1\x00\x00\x00\x00\x48\x0f\xaf\xc8\x48\xff\xc1", 18, 1, ho_st_imul_rri_3_2) CL_TH_FN(&th_imul_rri_3_2), 669, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_head_rr_3_2(TH_PARAMS) { r3 = P(r2)[1]; TH_NEXT(0); }
 #endif
-static const Stencil st_head_rr_3_2 = {CL_NAT_INIT("\x48\x8b\x4a\x08", 4, 0, 0) CL_TH_FN(&th_head_rr_3_2), 669, 0, {0,0,0,0}};
+static const Stencil st_head_rr_3_2 = {CL_NAT_INIT("\x48\x8b\x4a\x08", 4, 0, 0) CL_TH_FN(&th_head_rr_3_2), 670, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_tail_rr_3_2(TH_PARAMS) { r3 = P(r2)[2]; TH_NEXT(0); }
 #endif
-static const Stencil st_tail_rr_3_2 = {CL_NAT_INIT("\x48\x8b\x4a\x10", 4, 0, 0) CL_TH_FN(&th_tail_rr_3_2), 670, 0, {0,0,0,0}};
+static const Stencil st_tail_rr_3_2 = {CL_NAT_INIT("\x48\x8b\x4a\x10", 4, 0, 0) CL_TH_FN(&th_tail_rr_3_2), 671, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_upval_rr_3_2(TH_PARAMS) { r3 = *(V *)((char *)P(r2) + ((int64_t)ip[0])); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_upval_rr_3_2[] = {{3,'X',0}};
 #endif
-static const Stencil st_upval_rr_3_2 = {CL_NAT_INIT("\x48\x8b\x8a\x00\x00\x00\x00", 7, 1, ho_st_upval_rr_3_2) CL_TH_FN(&th_upval_rr_3_2), 671, 1, {'X',0,0,0}};
+static const Stencil st_upval_rr_3_2 = {CL_NAT_INIT("\x48\x8b\x8a\x00\x00\x00\x00", 7, 1, ho_st_upval_rr_3_2) CL_TH_FN(&th_upval_rr_3_2), 672, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_vec_at_ci_3_2(TH_PARAMS) {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
   if (UNLIKELY(idx > VEC_LEN(r2))) TH_GOTO(ip[1]);
@@ -4195,148 +4209,148 @@ static __attribute__((unused)) CL_CC uint64_t th_vec_at_ci_3_2(TH_PARAMS) {   ui
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_vec_at_ci_3_2[] = {{9,'X',0},{15,'J',-4},{50,'J',-4},{58,'X',0}};
 #endif
-static const Stencil st_vec_at_ci_3_2 = {CL_NAT_INIT("\x48\x89\xd0\x48\xc1\xe8\x22\x48\x3d\x00\x00\x00\x00\x0f\x82\x00\x00\x00\x00\x49\x8b\x44\x24\x18\x48\x89\xd3\x48\xd1\xeb\x49\xba\xf8\xff\xff\xff\x01\x00\x00\x00\x49\x21\xda\x42\xf6\x04\x10\xf0\x0f\x85\x00\x00\x00\x00\x4c\x01\xd0\xb9\x00\x00\x00\x00\x48\x8b\x0c\xc8", 66, 4, ho_st_vec_at_ci_3_2) CL_TH_FN(&th_vec_at_ci_3_2), 672, 2, {'X','J',0,0}};
+static const Stencil st_vec_at_ci_3_2 = {CL_NAT_INIT("\x48\x89\xd0\x48\xc1\xe8\x22\x48\x3d\x00\x00\x00\x00\x0f\x82\x00\x00\x00\x00\x49\x8b\x44\x24\x18\x48\x89\xd3\x48\xd1\xeb\x49\xba\xf8\xff\xff\xff\x01\x00\x00\x00\x49\x21\xda\x42\xf6\x04\x10\xf0\x0f\x85\x00\x00\x00\x00\x4c\x01\xd0\xb9\x00\x00\x00\x00\x48\x8b\x0c\xc8", 66, 4, ho_st_vec_at_ci_3_2) CL_TH_FN(&th_vec_at_ci_3_2), 673, 2, {'X','J',0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nilt_rr_3_2(TH_PARAMS) { if (!((int64_t)r3 <  (int64_t)r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nilt_rr_3_2[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nilt_rr_3_2 = {CL_NAT_INIT("\x48\x39\xd1\x0f\x8d\x00\x00\x00\x00", 9, 1, ho_st_br_nilt_rr_3_2) CL_TH_FN(&th_br_nilt_rr_3_2), 673, 1, {'J',0,0,0}};
+static const Stencil st_br_nilt_rr_3_2 = {CL_NAT_INIT("\x48\x39\xd1\x0f\x8d\x00\x00\x00\x00", 9, 1, ho_st_br_nilt_rr_3_2) CL_TH_FN(&th_br_nilt_rr_3_2), 674, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nile_rr_3_2(TH_PARAMS) { if (!((int64_t)r3 <= (int64_t)r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nile_rr_3_2[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nile_rr_3_2 = {CL_NAT_INIT("\x48\x39\xd1\x0f\x8f\x00\x00\x00\x00", 9, 1, ho_st_br_nile_rr_3_2) CL_TH_FN(&th_br_nile_rr_3_2), 674, 1, {'J',0,0,0}};
+static const Stencil st_br_nile_rr_3_2 = {CL_NAT_INIT("\x48\x39\xd1\x0f\x8f\x00\x00\x00\x00", 9, 1, ho_st_br_nile_rr_3_2) CL_TH_FN(&th_br_nile_rr_3_2), 675, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nigt_rr_3_2(TH_PARAMS) { if (!((int64_t)r3 >  (int64_t)r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nigt_rr_3_2[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nigt_rr_3_2 = {CL_NAT_INIT("\x48\x39\xd1\x0f\x8e\x00\x00\x00\x00", 9, 1, ho_st_br_nigt_rr_3_2) CL_TH_FN(&th_br_nigt_rr_3_2), 675, 1, {'J',0,0,0}};
+static const Stencil st_br_nigt_rr_3_2 = {CL_NAT_INIT("\x48\x39\xd1\x0f\x8e\x00\x00\x00\x00", 9, 1, ho_st_br_nigt_rr_3_2) CL_TH_FN(&th_br_nigt_rr_3_2), 676, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nige_rr_3_2(TH_PARAMS) { if (!((int64_t)r3 >= (int64_t)r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nige_rr_3_2[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nige_rr_3_2 = {CL_NAT_INIT("\x48\x39\xd1\x0f\x8c\x00\x00\x00\x00", 9, 1, ho_st_br_nige_rr_3_2) CL_TH_FN(&th_br_nige_rr_3_2), 676, 1, {'J',0,0,0}};
+static const Stencil st_br_nige_rr_3_2 = {CL_NAT_INIT("\x48\x39\xd1\x0f\x8c\x00\x00\x00\x00", 9, 1, ho_st_br_nige_rr_3_2) CL_TH_FN(&th_br_nige_rr_3_2), 677, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nieq_rr_3_2(TH_PARAMS) { if (!(r3 == r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nieq_rr_3_2[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nieq_rr_3_2 = {CL_NAT_INIT("\x48\x39\xd1\x75\x08\x48\x89\xca\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nieq_rr_3_2) CL_TH_FN(&th_br_nieq_rr_3_2), 677, 1, {'J',0,0,0}};
+static const Stencil st_br_nieq_rr_3_2 = {CL_NAT_INIT("\x48\x39\xd1\x75\x08\x48\x89\xca\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nieq_rr_3_2) CL_TH_FN(&th_br_nieq_rr_3_2), 678, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nine_rr_3_2(TH_PARAMS) { if (!(r3 != r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nine_rr_3_2[] = {{5,'N',-4},{13,'J',-4}};
 #endif
-static const Stencil st_br_nine_rr_3_2 = {CL_NAT_INIT("\x48\x39\xd1\x0f\x85\x00\x00\x00\x00\x48\x89\xca\xe9\x00\x00\x00\x00", 17, 2, ho_st_br_nine_rr_3_2) CL_TH_FN(&th_br_nine_rr_3_2), 678, 1, {'J',0,0,0}};
+static const Stencil st_br_nine_rr_3_2 = {CL_NAT_INIT("\x48\x39\xd1\x0f\x85\x00\x00\x00\x00\x48\x89\xca\xe9\x00\x00\x00\x00", 17, 2, ho_st_br_nine_rr_3_2) CL_TH_FN(&th_br_nine_rr_3_2), 679, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_3_2_0(TH_PARAMS) { r3 = r2 + r0 - 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_iadd_rrr_3_2_0 = {CL_NAT_INIT("\x48\x8d\x0c\x17\x48\xff\xc9", 7, 0, 0) CL_TH_FN(&th_iadd_rrr_3_2_0), 679, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_3_2_0 = {CL_NAT_INIT("\x48\x8d\x0c\x17\x48\xff\xc9", 7, 0, 0) CL_TH_FN(&th_iadd_rrr_3_2_0), 680, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_3_2_0(TH_PARAMS) { r3 = r2 - r0 + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_isub_rrr_3_2_0 = {CL_NAT_INIT("\x48\x89\xd1\x48\x29\xf9\x48\xff\xc1", 9, 0, 0) CL_TH_FN(&th_isub_rrr_3_2_0), 680, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_3_2_0 = {CL_NAT_INIT("\x48\x89\xd1\x48\x29\xf9\x48\xff\xc1", 9, 0, 0) CL_TH_FN(&th_isub_rrr_3_2_0), 681, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_3_2_0(TH_PARAMS) { r3 = (uint64_t)((int64_t)r2 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_imul_rrr_3_2_0 = {CL_NAT_INIT("\x48\x89\xd0\x48\xd1\xf8\x48\x8d\x4f\xff\x48\x0f\xaf\xc8\x48\xff\xc1", 17, 0, 0) CL_TH_FN(&th_imul_rrr_3_2_0), 681, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_3_2_0 = {CL_NAT_INIT("\x48\x89\xd0\x48\xd1\xf8\x48\x8d\x4f\xff\x48\x0f\xaf\xc8\x48\xff\xc1", 17, 0, 0) CL_TH_FN(&th_imul_rrr_3_2_0), 682, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_3_2_1(TH_PARAMS) { r3 = r2 + r1 - 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_iadd_rrr_3_2_1 = {CL_NAT_INIT("\x48\x8d\x0c\x16\x48\xff\xc9", 7, 0, 0) CL_TH_FN(&th_iadd_rrr_3_2_1), 682, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_3_2_1 = {CL_NAT_INIT("\x48\x8d\x0c\x16\x48\xff\xc9", 7, 0, 0) CL_TH_FN(&th_iadd_rrr_3_2_1), 683, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_3_2_1(TH_PARAMS) { r3 = r2 - r1 + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_isub_rrr_3_2_1 = {CL_NAT_INIT("\x48\x89\xd1\x48\x29\xf1\x48\xff\xc1", 9, 0, 0) CL_TH_FN(&th_isub_rrr_3_2_1), 683, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_3_2_1 = {CL_NAT_INIT("\x48\x89\xd1\x48\x29\xf1\x48\xff\xc1", 9, 0, 0) CL_TH_FN(&th_isub_rrr_3_2_1), 684, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_3_2_1(TH_PARAMS) { r3 = (uint64_t)((int64_t)r2 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_imul_rrr_3_2_1 = {CL_NAT_INIT("\x48\x89\xd0\x48\xd1\xf8\x48\x8d\x4e\xff\x48\x0f\xaf\xc8\x48\xff\xc1", 17, 0, 0) CL_TH_FN(&th_imul_rrr_3_2_1), 684, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_3_2_1 = {CL_NAT_INIT("\x48\x89\xd0\x48\xd1\xf8\x48\x8d\x4e\xff\x48\x0f\xaf\xc8\x48\xff\xc1", 17, 0, 0) CL_TH_FN(&th_imul_rrr_3_2_1), 685, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_3_2_2(TH_PARAMS) { r3 = r2 + r2 - 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_iadd_rrr_3_2_2 = {CL_NAT_INIT("\x48\x8d\x0c\x55\xff\xff\xff\xff", 8, 0, 0) CL_TH_FN(&th_iadd_rrr_3_2_2), 685, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_3_2_2 = {CL_NAT_INIT("\x48\x8d\x0c\x55\xff\xff\xff\xff", 8, 0, 0) CL_TH_FN(&th_iadd_rrr_3_2_2), 686, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_3_2_2(TH_PARAMS) { r3 = r2 - r2 + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_isub_rrr_3_2_2 = {CL_NAT_INIT("\xb9\x01\x00\x00\x00", 5, 0, 0) CL_TH_FN(&th_isub_rrr_3_2_2), 686, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_3_2_2 = {CL_NAT_INIT("\xb9\x01\x00\x00\x00", 5, 0, 0) CL_TH_FN(&th_isub_rrr_3_2_2), 687, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_3_2_2(TH_PARAMS) { r3 = (uint64_t)((int64_t)r2 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_imul_rrr_3_2_2 = {CL_NAT_INIT("\x48\x8d\x4a\xff\x48\x89\xd0\x48\xd1\xf8\x48\x0f\xaf\xc8\x48\xff\xc1", 17, 0, 0) CL_TH_FN(&th_imul_rrr_3_2_2), 687, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_3_2_2 = {CL_NAT_INIT("\x48\x8d\x4a\xff\x48\x89\xd0\x48\xd1\xf8\x48\x0f\xaf\xc8\x48\xff\xc1", 17, 0, 0) CL_TH_FN(&th_imul_rrr_3_2_2), 688, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_3_2_3(TH_PARAMS) { r3 = r2 + r3 - 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_iadd_rrr_3_2_3 = {CL_NAT_INIT("\x48\x01\xd1\x48\xff\xc9", 6, 0, 0) CL_TH_FN(&th_iadd_rrr_3_2_3), 688, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_3_2_3 = {CL_NAT_INIT("\x48\x01\xd1\x48\xff\xc9", 6, 0, 0) CL_TH_FN(&th_iadd_rrr_3_2_3), 689, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_3_2_3(TH_PARAMS) { r3 = r2 - r3 + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_isub_rrr_3_2_3 = {CL_NAT_INIT("\x48\x89\xd0\x48\x29\xc8\x48\xff\xc0\x48\x89\xc1", 12, 0, 0) CL_TH_FN(&th_isub_rrr_3_2_3), 689, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_3_2_3 = {CL_NAT_INIT("\x48\x89\xd0\x48\x29\xc8\x48\xff\xc0\x48\x89\xc1", 12, 0, 0) CL_TH_FN(&th_isub_rrr_3_2_3), 690, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_3_2_3(TH_PARAMS) { r3 = (uint64_t)((int64_t)r2 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_imul_rrr_3_2_3 = {CL_NAT_INIT("\x48\x89\xd0\x48\xd1\xf8\x48\xff\xc9\x48\x0f\xaf\xc8\x48\xff\xc1", 16, 0, 0) CL_TH_FN(&th_imul_rrr_3_2_3), 690, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_3_2_3 = {CL_NAT_INIT("\x48\x89\xd0\x48\xd1\xf8\x48\xff\xc9\x48\x0f\xaf\xc8\x48\xff\xc1", 16, 0, 0) CL_TH_FN(&th_imul_rrr_3_2_3), 691, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_3_2_4(TH_PARAMS) { r3 = r2 + r4 - 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_iadd_rrr_3_2_4 = {CL_NAT_INIT("\x4a\x8d\x0c\x02\x48\xff\xc9", 7, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_3_2_4)), 691, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_3_2_4 = {CL_NAT_INIT("\x4a\x8d\x0c\x02\x48\xff\xc9", 7, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_3_2_4)), 692, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_3_2_4(TH_PARAMS) { r3 = r2 - r4 + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_isub_rrr_3_2_4 = {CL_NAT_INIT("\x48\x89\xd1\x4c\x29\xc1\x48\xff\xc1", 9, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_3_2_4)), 692, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_3_2_4 = {CL_NAT_INIT("\x48\x89\xd1\x4c\x29\xc1\x48\xff\xc1", 9, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_3_2_4)), 693, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_3_2_4(TH_PARAMS) { r3 = (uint64_t)((int64_t)r2 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_imul_rrr_3_2_4 = {CL_NAT_INIT("\x48\x89\xd0\x48\xd1\xf8\x49\x8d\x48\xff\x48\x0f\xaf\xc8\x48\xff\xc1", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_3_2_4)), 693, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_3_2_4 = {CL_NAT_INIT("\x48\x89\xd0\x48\xd1\xf8\x49\x8d\x48\xff\x48\x0f\xaf\xc8\x48\xff\xc1", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_3_2_4)), 694, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_mov_rr_3_3(TH_PARAMS) { r3 = r3; TH_NEXT(0); }
 #endif
-static const Stencil st_mov_rr_3_3 = {CL_NAT_INIT("", 0, 0, 0) CL_TH_FN(&th_mov_rr_3_3), 694, 0, {0,0,0,0}};
+static const Stencil st_mov_rr_3_3 = {CL_NAT_INIT("", 0, 0, 0) CL_TH_FN(&th_mov_rr_3_3), 695, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rri_3_3(TH_PARAMS) { r3 = r3 + ip[0]; TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_iadd_rri_3_3[] = {{3,'X',0}};
 #endif
-static const Stencil st_iadd_rri_3_3 = {CL_NAT_INIT("\x48\x8d\x89\x00\x00\x00\x00", 7, 1, ho_st_iadd_rri_3_3) CL_TH_FN(&th_iadd_rri_3_3), 695, 1, {'X',0,0,0}};
+static const Stencil st_iadd_rri_3_3 = {CL_NAT_INIT("\x48\x8d\x89\x00\x00\x00\x00", 7, 1, ho_st_iadd_rri_3_3) CL_TH_FN(&th_iadd_rri_3_3), 696, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rri_3_3(TH_PARAMS) { r3 = (r3 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_imul_rri_3_3[] = {{6,'X',0}};
 #endif
-static const Stencil st_imul_rri_3_3 = {CL_NAT_INIT("\x48\xff\xc9\x48\xc7\xc0\x00\x00\x00\x00\x48\x0f\xaf\xc8\x48\xff\xc1", 17, 1, ho_st_imul_rri_3_3) CL_TH_FN(&th_imul_rri_3_3), 696, 1, {'X',0,0,0}};
+static const Stencil st_imul_rri_3_3 = {CL_NAT_INIT("\x48\xff\xc9\x48\xc7\xc0\x00\x00\x00\x00\x48\x0f\xaf\xc8\x48\xff\xc1", 17, 1, ho_st_imul_rri_3_3) CL_TH_FN(&th_imul_rri_3_3), 697, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_head_rr_3_3(TH_PARAMS) { r3 = P(r3)[1]; TH_NEXT(0); }
 #endif
-static const Stencil st_head_rr_3_3 = {CL_NAT_INIT("\x48\x8b\x49\x08", 4, 0, 0) CL_TH_FN(&th_head_rr_3_3), 697, 0, {0,0,0,0}};
+static const Stencil st_head_rr_3_3 = {CL_NAT_INIT("\x48\x8b\x49\x08", 4, 0, 0) CL_TH_FN(&th_head_rr_3_3), 698, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_tail_rr_3_3(TH_PARAMS) { r3 = P(r3)[2]; TH_NEXT(0); }
 #endif
-static const Stencil st_tail_rr_3_3 = {CL_NAT_INIT("\x48\x8b\x49\x10", 4, 0, 0) CL_TH_FN(&th_tail_rr_3_3), 698, 0, {0,0,0,0}};
+static const Stencil st_tail_rr_3_3 = {CL_NAT_INIT("\x48\x8b\x49\x10", 4, 0, 0) CL_TH_FN(&th_tail_rr_3_3), 699, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_upval_rr_3_3(TH_PARAMS) { r3 = *(V *)((char *)P(r3) + ((int64_t)ip[0])); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_upval_rr_3_3[] = {{3,'X',0}};
 #endif
-static const Stencil st_upval_rr_3_3 = {CL_NAT_INIT("\x48\x8b\x89\x00\x00\x00\x00", 7, 1, ho_st_upval_rr_3_3) CL_TH_FN(&th_upval_rr_3_3), 699, 1, {'X',0,0,0}};
+static const Stencil st_upval_rr_3_3 = {CL_NAT_INIT("\x48\x8b\x89\x00\x00\x00\x00", 7, 1, ho_st_upval_rr_3_3) CL_TH_FN(&th_upval_rr_3_3), 700, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_vec_at_ci_3_3(TH_PARAMS) {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
   if (UNLIKELY(idx > VEC_LEN(r3))) TH_GOTO(ip[1]);
@@ -4348,112 +4362,112 @@ static __attribute__((unused)) CL_CC uint64_t th_vec_at_ci_3_3(TH_PARAMS) {   ui
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_vec_at_ci_3_3[] = {{9,'X',0},{15,'J',-4},{50,'J',-4},{58,'X',0}};
 #endif
-static const Stencil st_vec_at_ci_3_3 = {CL_NAT_INIT("\x48\x89\xc8\x48\xc1\xe8\x22\x48\x3d\x00\x00\x00\x00\x0f\x82\x00\x00\x00\x00\x49\x8b\x44\x24\x18\x48\x89\xcb\x48\xd1\xeb\x49\xba\xf8\xff\xff\xff\x01\x00\x00\x00\x49\x21\xda\x42\xf6\x04\x10\xf0\x0f\x85\x00\x00\x00\x00\x4c\x01\xd0\xb9\x00\x00\x00\x00\x48\x8b\x0c\xc8", 66, 4, ho_st_vec_at_ci_3_3) CL_TH_FN(&th_vec_at_ci_3_3), 700, 2, {'X','J',0,0}};
+static const Stencil st_vec_at_ci_3_3 = {CL_NAT_INIT("\x48\x89\xc8\x48\xc1\xe8\x22\x48\x3d\x00\x00\x00\x00\x0f\x82\x00\x00\x00\x00\x49\x8b\x44\x24\x18\x48\x89\xcb\x48\xd1\xeb\x49\xba\xf8\xff\xff\xff\x01\x00\x00\x00\x49\x21\xda\x42\xf6\x04\x10\xf0\x0f\x85\x00\x00\x00\x00\x4c\x01\xd0\xb9\x00\x00\x00\x00\x48\x8b\x0c\xc8", 66, 4, ho_st_vec_at_ci_3_3) CL_TH_FN(&th_vec_at_ci_3_3), 701, 2, {'X','J',0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nilt_rr_3_3(TH_PARAMS) { if (!((int64_t)r3 <  (int64_t)r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nilt_rr_3_3[] = {{1,'J',-4}};
 #endif
-static const Stencil st_br_nilt_rr_3_3 = {CL_NAT_INIT("\xe9\x00\x00\x00\x00", 5, 1, ho_st_br_nilt_rr_3_3) CL_TH_FN(&th_br_nilt_rr_3_3), 701, 1, {'J',0,0,0}};
+static const Stencil st_br_nilt_rr_3_3 = {CL_NAT_INIT("\xe9\x00\x00\x00\x00", 5, 1, ho_st_br_nilt_rr_3_3) CL_TH_FN(&th_br_nilt_rr_3_3), 702, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nile_rr_3_3(TH_PARAMS) { if (!((int64_t)r3 <= (int64_t)r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
-static const Stencil st_br_nile_rr_3_3 = {CL_NAT_INIT("", 0, 0, 0) CL_TH_FN(&th_br_nile_rr_3_3), 702, 1, {'J',0,0,0}};
+static const Stencil st_br_nile_rr_3_3 = {CL_NAT_INIT("", 0, 0, 0) CL_TH_FN(&th_br_nile_rr_3_3), 703, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nigt_rr_3_3(TH_PARAMS) { if (!((int64_t)r3 >  (int64_t)r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nigt_rr_3_3[] = {{1,'J',-4}};
 #endif
-static const Stencil st_br_nigt_rr_3_3 = {CL_NAT_INIT("\xe9\x00\x00\x00\x00", 5, 1, ho_st_br_nigt_rr_3_3) CL_TH_FN(&th_br_nigt_rr_3_3), 703, 1, {'J',0,0,0}};
+static const Stencil st_br_nigt_rr_3_3 = {CL_NAT_INIT("\xe9\x00\x00\x00\x00", 5, 1, ho_st_br_nigt_rr_3_3) CL_TH_FN(&th_br_nigt_rr_3_3), 704, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nige_rr_3_3(TH_PARAMS) { if (!((int64_t)r3 >= (int64_t)r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
-static const Stencil st_br_nige_rr_3_3 = {CL_NAT_INIT("", 0, 0, 0) CL_TH_FN(&th_br_nige_rr_3_3), 704, 1, {'J',0,0,0}};
+static const Stencil st_br_nige_rr_3_3 = {CL_NAT_INIT("", 0, 0, 0) CL_TH_FN(&th_br_nige_rr_3_3), 705, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nieq_rr_3_3(TH_PARAMS) { if (!(r3 == r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
-static const Stencil st_br_nieq_rr_3_3 = {CL_NAT_INIT("", 0, 0, 0) CL_TH_FN(&th_br_nieq_rr_3_3), 705, 1, {'J',0,0,0}};
+static const Stencil st_br_nieq_rr_3_3 = {CL_NAT_INIT("", 0, 0, 0) CL_TH_FN(&th_br_nieq_rr_3_3), 706, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nine_rr_3_3(TH_PARAMS) { if (!(r3 != r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nine_rr_3_3[] = {{1,'J',-4}};
 #endif
-static const Stencil st_br_nine_rr_3_3 = {CL_NAT_INIT("\xe9\x00\x00\x00\x00", 5, 1, ho_st_br_nine_rr_3_3) CL_TH_FN(&th_br_nine_rr_3_3), 706, 1, {'J',0,0,0}};
+static const Stencil st_br_nine_rr_3_3 = {CL_NAT_INIT("\xe9\x00\x00\x00\x00", 5, 1, ho_st_br_nine_rr_3_3) CL_TH_FN(&th_br_nine_rr_3_3), 707, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_3_3_0(TH_PARAMS) { r3 = r3 + r0 - 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_iadd_rrr_3_3_0 = {CL_NAT_INIT("\x48\x01\xf9\x48\xff\xc9", 6, 0, 0) CL_TH_FN(&th_iadd_rrr_3_3_0), 707, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_3_3_0 = {CL_NAT_INIT("\x48\x01\xf9\x48\xff\xc9", 6, 0, 0) CL_TH_FN(&th_iadd_rrr_3_3_0), 708, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_3_3_0(TH_PARAMS) { r3 = r3 - r0 + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_isub_rrr_3_3_0 = {CL_NAT_INIT("\x48\x29\xf9\x48\xff\xc1", 6, 0, 0) CL_TH_FN(&th_isub_rrr_3_3_0), 708, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_3_3_0 = {CL_NAT_INIT("\x48\x29\xf9\x48\xff\xc1", 6, 0, 0) CL_TH_FN(&th_isub_rrr_3_3_0), 709, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_3_3_0(TH_PARAMS) { r3 = (uint64_t)((int64_t)r3 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_imul_rrr_3_3_0 = {CL_NAT_INIT("\x48\xd1\xf9\x48\x8d\x47\xff\x48\x0f\xaf\xc8\x48\xff\xc1", 14, 0, 0) CL_TH_FN(&th_imul_rrr_3_3_0), 709, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_3_3_0 = {CL_NAT_INIT("\x48\xd1\xf9\x48\x8d\x47\xff\x48\x0f\xaf\xc8\x48\xff\xc1", 14, 0, 0) CL_TH_FN(&th_imul_rrr_3_3_0), 710, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_3_3_1(TH_PARAMS) { r3 = r3 + r1 - 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_iadd_rrr_3_3_1 = {CL_NAT_INIT("\x48\x01\xf1\x48\xff\xc9", 6, 0, 0) CL_TH_FN(&th_iadd_rrr_3_3_1), 710, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_3_3_1 = {CL_NAT_INIT("\x48\x01\xf1\x48\xff\xc9", 6, 0, 0) CL_TH_FN(&th_iadd_rrr_3_3_1), 711, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_3_3_1(TH_PARAMS) { r3 = r3 - r1 + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_isub_rrr_3_3_1 = {CL_NAT_INIT("\x48\x29\xf1\x48\xff\xc1", 6, 0, 0) CL_TH_FN(&th_isub_rrr_3_3_1), 711, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_3_3_1 = {CL_NAT_INIT("\x48\x29\xf1\x48\xff\xc1", 6, 0, 0) CL_TH_FN(&th_isub_rrr_3_3_1), 712, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_3_3_1(TH_PARAMS) { r3 = (uint64_t)((int64_t)r3 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_imul_rrr_3_3_1 = {CL_NAT_INIT("\x48\xd1\xf9\x48\x8d\x46\xff\x48\x0f\xaf\xc8\x48\xff\xc1", 14, 0, 0) CL_TH_FN(&th_imul_rrr_3_3_1), 712, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_3_3_1 = {CL_NAT_INIT("\x48\xd1\xf9\x48\x8d\x46\xff\x48\x0f\xaf\xc8\x48\xff\xc1", 14, 0, 0) CL_TH_FN(&th_imul_rrr_3_3_1), 713, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_3_3_2(TH_PARAMS) { r3 = r3 + r2 - 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_iadd_rrr_3_3_2 = {CL_NAT_INIT("\x48\x01\xd1\x48\xff\xc9", 6, 0, 0) CL_TH_FN(&th_iadd_rrr_3_3_2), 713, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_3_3_2 = {CL_NAT_INIT("\x48\x01\xd1\x48\xff\xc9", 6, 0, 0) CL_TH_FN(&th_iadd_rrr_3_3_2), 714, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_3_3_2(TH_PARAMS) { r3 = r3 - r2 + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_isub_rrr_3_3_2 = {CL_NAT_INIT("\x48\x29\xd1\x48\xff\xc1", 6, 0, 0) CL_TH_FN(&th_isub_rrr_3_3_2), 714, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_3_3_2 = {CL_NAT_INIT("\x48\x29\xd1\x48\xff\xc1", 6, 0, 0) CL_TH_FN(&th_isub_rrr_3_3_2), 715, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_3_3_2(TH_PARAMS) { r3 = (uint64_t)((int64_t)r3 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_imul_rrr_3_3_2 = {CL_NAT_INIT("\x48\xd1\xf9\x48\x8d\x42\xff\x48\x0f\xaf\xc8\x48\xff\xc1", 14, 0, 0) CL_TH_FN(&th_imul_rrr_3_3_2), 715, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_3_3_2 = {CL_NAT_INIT("\x48\xd1\xf9\x48\x8d\x42\xff\x48\x0f\xaf\xc8\x48\xff\xc1", 14, 0, 0) CL_TH_FN(&th_imul_rrr_3_3_2), 716, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_3_3_3(TH_PARAMS) { r3 = r3 + r3 - 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_iadd_rrr_3_3_3 = {CL_NAT_INIT("\x48\x8d\x0c\x4d\xff\xff\xff\xff", 8, 0, 0) CL_TH_FN(&th_iadd_rrr_3_3_3), 716, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_3_3_3 = {CL_NAT_INIT("\x48\x8d\x0c\x4d\xff\xff\xff\xff", 8, 0, 0) CL_TH_FN(&th_iadd_rrr_3_3_3), 717, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_3_3_3(TH_PARAMS) { r3 = r3 - r3 + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_isub_rrr_3_3_3 = {CL_NAT_INIT("\xb9\x01\x00\x00\x00", 5, 0, 0) CL_TH_FN(&th_isub_rrr_3_3_3), 717, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_3_3_3 = {CL_NAT_INIT("\xb9\x01\x00\x00\x00", 5, 0, 0) CL_TH_FN(&th_isub_rrr_3_3_3), 718, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_3_3_3(TH_PARAMS) { r3 = (uint64_t)((int64_t)r3 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
-static const Stencil st_imul_rrr_3_3_3 = {CL_NAT_INIT("\x48\x89\xc8\x48\xd1\xf8\x48\xff\xc9\x48\x0f\xaf\xc8\x48\xff\xc1", 16, 0, 0) CL_TH_FN(&th_imul_rrr_3_3_3), 718, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_3_3_3 = {CL_NAT_INIT("\x48\x89\xc8\x48\xd1\xf8\x48\xff\xc9\x48\x0f\xaf\xc8\x48\xff\xc1", 16, 0, 0) CL_TH_FN(&th_imul_rrr_3_3_3), 719, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_3_3_4(TH_PARAMS) { r3 = r3 + r4 - 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_iadd_rrr_3_3_4 = {CL_NAT_INIT("\x4c\x01\xc1\x48\xff\xc9", 6, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_3_3_4)), 719, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_3_3_4 = {CL_NAT_INIT("\x4c\x01\xc1\x48\xff\xc9", 6, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_3_3_4)), 720, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_3_3_4(TH_PARAMS) { r3 = r3 - r4 + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_isub_rrr_3_3_4 = {CL_NAT_INIT("\x4c\x29\xc1\x48\xff\xc1", 6, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_3_3_4)), 720, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_3_3_4 = {CL_NAT_INIT("\x4c\x29\xc1\x48\xff\xc1", 6, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_3_3_4)), 721, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_3_3_4(TH_PARAMS) { r3 = (uint64_t)((int64_t)r3 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_imul_rrr_3_3_4 = {CL_NAT_INIT("\x48\xd1\xf9\x49\x8d\x40\xff\x48\x0f\xaf\xc8\x48\xff\xc1", 14, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_3_3_4)), 721, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_3_3_4 = {CL_NAT_INIT("\x48\xd1\xf9\x49\x8d\x40\xff\x48\x0f\xaf\xc8\x48\xff\xc1", 14, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_3_3_4)), 722, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_mov_rr_3_4(TH_PARAMS) { r3 = r4; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_mov_rr_3_4 = {CL_NAT_INIT("\x4c\x89\xc1", 3, 0, 0) CL_TH_FN(CL_TH_R4(th_mov_rr_3_4)), 722, 0, {0,0,0,0}};
+static const Stencil st_mov_rr_3_4 = {CL_NAT_INIT("\x4c\x89\xc1", 3, 0, 0) CL_TH_FN(CL_TH_R4(th_mov_rr_3_4)), 723, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rri_3_4(TH_PARAMS) { r3 = r4 + ip[0]; TH_NEXT(1); }
@@ -4462,7 +4476,7 @@ static __attribute__((unused)) CL_CC uint64_t th_iadd_rri_3_4(TH_PARAMS) { r3 = 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_iadd_rri_3_4[] = {{3,'X',0}};
 #endif
-static const Stencil st_iadd_rri_3_4 = {CL_NAT_INIT("\x49\x8d\x88\x00\x00\x00\x00", 7, 1, ho_st_iadd_rri_3_4) CL_TH_FN(CL_TH_R4(th_iadd_rri_3_4)), 723, 1, {'X',0,0,0}};
+static const Stencil st_iadd_rri_3_4 = {CL_NAT_INIT("\x49\x8d\x88\x00\x00\x00\x00", 7, 1, ho_st_iadd_rri_3_4) CL_TH_FN(CL_TH_R4(th_iadd_rri_3_4)), 724, 1, {'X',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_imul_rri_3_4(TH_PARAMS) { r3 = (r4 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
@@ -4471,19 +4485,19 @@ static __attribute__((unused)) CL_CC uint64_t th_imul_rri_3_4(TH_PARAMS) { r3 = 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_imul_rri_3_4[] = {{7,'X',0}};
 #endif
-static const Stencil st_imul_rri_3_4 = {CL_NAT_INIT("\x49\x8d\x40\xff\x48\xc7\xc1\x00\x00\x00\x00\x48\x0f\xaf\xc8\x48\xff\xc1", 18, 1, ho_st_imul_rri_3_4) CL_TH_FN(CL_TH_R4(th_imul_rri_3_4)), 724, 1, {'X',0,0,0}};
+static const Stencil st_imul_rri_3_4 = {CL_NAT_INIT("\x49\x8d\x40\xff\x48\xc7\xc1\x00\x00\x00\x00\x48\x0f\xaf\xc8\x48\xff\xc1", 18, 1, ho_st_imul_rri_3_4) CL_TH_FN(CL_TH_R4(th_imul_rri_3_4)), 725, 1, {'X',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_head_rr_3_4(TH_PARAMS) { r3 = P(r4)[1]; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_head_rr_3_4 = {CL_NAT_INIT("\x49\x8b\x48\x08", 4, 0, 0) CL_TH_FN(CL_TH_R4(th_head_rr_3_4)), 725, 0, {0,0,0,0}};
+static const Stencil st_head_rr_3_4 = {CL_NAT_INIT("\x49\x8b\x48\x08", 4, 0, 0) CL_TH_FN(CL_TH_R4(th_head_rr_3_4)), 726, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_tail_rr_3_4(TH_PARAMS) { r3 = P(r4)[2]; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_tail_rr_3_4 = {CL_NAT_INIT("\x49\x8b\x48\x10", 4, 0, 0) CL_TH_FN(CL_TH_R4(th_tail_rr_3_4)), 726, 0, {0,0,0,0}};
+static const Stencil st_tail_rr_3_4 = {CL_NAT_INIT("\x49\x8b\x48\x10", 4, 0, 0) CL_TH_FN(CL_TH_R4(th_tail_rr_3_4)), 727, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_upval_rr_3_4(TH_PARAMS) { r3 = *(V *)((char *)P(r4) + ((int64_t)ip[0])); TH_NEXT(1); }
@@ -4492,7 +4506,7 @@ static __attribute__((unused)) CL_CC uint64_t th_upval_rr_3_4(TH_PARAMS) { r3 = 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_upval_rr_3_4[] = {{3,'X',0}};
 #endif
-static const Stencil st_upval_rr_3_4 = {CL_NAT_INIT("\x49\x8b\x88\x00\x00\x00\x00", 7, 1, ho_st_upval_rr_3_4) CL_TH_FN(CL_TH_R4(th_upval_rr_3_4)), 727, 1, {'X',0,0,0}};
+static const Stencil st_upval_rr_3_4 = {CL_NAT_INIT("\x49\x8b\x88\x00\x00\x00\x00", 7, 1, ho_st_upval_rr_3_4) CL_TH_FN(CL_TH_R4(th_upval_rr_3_4)), 728, 1, {'X',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_vec_at_ci_3_4(TH_PARAMS) {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
@@ -4506,7 +4520,7 @@ static __attribute__((unused)) CL_CC uint64_t th_vec_at_ci_3_4(TH_PARAMS) {   ui
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_vec_at_ci_3_4[] = {{9,'X',0},{15,'J',-4},{50,'J',-4},{58,'X',0}};
 #endif
-static const Stencil st_vec_at_ci_3_4 = {CL_NAT_INIT("\x4c\x89\xc0\x48\xc1\xe8\x22\x48\x3d\x00\x00\x00\x00\x0f\x82\x00\x00\x00\x00\x49\x8b\x44\x24\x18\x4c\x89\xc3\x48\xd1\xeb\x49\xba\xf8\xff\xff\xff\x01\x00\x00\x00\x49\x21\xda\x42\xf6\x04\x10\xf0\x0f\x85\x00\x00\x00\x00\x4c\x01\xd0\xb9\x00\x00\x00\x00\x48\x8b\x0c\xc8", 66, 4, ho_st_vec_at_ci_3_4) CL_TH_FN(CL_TH_R4(th_vec_at_ci_3_4)), 728, 2, {'X','J',0,0}};
+static const Stencil st_vec_at_ci_3_4 = {CL_NAT_INIT("\x4c\x89\xc0\x48\xc1\xe8\x22\x48\x3d\x00\x00\x00\x00\x0f\x82\x00\x00\x00\x00\x49\x8b\x44\x24\x18\x4c\x89\xc3\x48\xd1\xeb\x49\xba\xf8\xff\xff\xff\x01\x00\x00\x00\x49\x21\xda\x42\xf6\x04\x10\xf0\x0f\x85\x00\x00\x00\x00\x4c\x01\xd0\xb9\x00\x00\x00\x00\x48\x8b\x0c\xc8", 66, 4, ho_st_vec_at_ci_3_4) CL_TH_FN(CL_TH_R4(th_vec_at_ci_3_4)), 729, 2, {'X','J',0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_br_nilt_rr_3_4(TH_PARAMS) { if (!((int64_t)r3 <  (int64_t)r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
@@ -4515,7 +4529,7 @@ static __attribute__((unused)) CL_CC uint64_t th_br_nilt_rr_3_4(TH_PARAMS) { if 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nilt_rr_3_4[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nilt_rr_3_4 = {CL_NAT_INIT("\x4c\x39\xc1\x0f\x8d\x00\x00\x00\x00", 9, 1, ho_st_br_nilt_rr_3_4) CL_TH_FN(CL_TH_R4(th_br_nilt_rr_3_4)), 729, 1, {'J',0,0,0}};
+static const Stencil st_br_nilt_rr_3_4 = {CL_NAT_INIT("\x4c\x39\xc1\x0f\x8d\x00\x00\x00\x00", 9, 1, ho_st_br_nilt_rr_3_4) CL_TH_FN(CL_TH_R4(th_br_nilt_rr_3_4)), 730, 1, {'J',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_br_nile_rr_3_4(TH_PARAMS) { if (!((int64_t)r3 <= (int64_t)r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
@@ -4524,7 +4538,7 @@ static __attribute__((unused)) CL_CC uint64_t th_br_nile_rr_3_4(TH_PARAMS) { if 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nile_rr_3_4[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nile_rr_3_4 = {CL_NAT_INIT("\x4c\x39\xc1\x0f\x8f\x00\x00\x00\x00", 9, 1, ho_st_br_nile_rr_3_4) CL_TH_FN(CL_TH_R4(th_br_nile_rr_3_4)), 730, 1, {'J',0,0,0}};
+static const Stencil st_br_nile_rr_3_4 = {CL_NAT_INIT("\x4c\x39\xc1\x0f\x8f\x00\x00\x00\x00", 9, 1, ho_st_br_nile_rr_3_4) CL_TH_FN(CL_TH_R4(th_br_nile_rr_3_4)), 731, 1, {'J',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_br_nigt_rr_3_4(TH_PARAMS) { if (!((int64_t)r3 >  (int64_t)r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
@@ -4533,7 +4547,7 @@ static __attribute__((unused)) CL_CC uint64_t th_br_nigt_rr_3_4(TH_PARAMS) { if 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nigt_rr_3_4[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nigt_rr_3_4 = {CL_NAT_INIT("\x4c\x39\xc1\x0f\x8e\x00\x00\x00\x00", 9, 1, ho_st_br_nigt_rr_3_4) CL_TH_FN(CL_TH_R4(th_br_nigt_rr_3_4)), 731, 1, {'J',0,0,0}};
+static const Stencil st_br_nigt_rr_3_4 = {CL_NAT_INIT("\x4c\x39\xc1\x0f\x8e\x00\x00\x00\x00", 9, 1, ho_st_br_nigt_rr_3_4) CL_TH_FN(CL_TH_R4(th_br_nigt_rr_3_4)), 732, 1, {'J',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_br_nige_rr_3_4(TH_PARAMS) { if (!((int64_t)r3 >= (int64_t)r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
@@ -4542,7 +4556,7 @@ static __attribute__((unused)) CL_CC uint64_t th_br_nige_rr_3_4(TH_PARAMS) { if 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nige_rr_3_4[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nige_rr_3_4 = {CL_NAT_INIT("\x4c\x39\xc1\x0f\x8c\x00\x00\x00\x00", 9, 1, ho_st_br_nige_rr_3_4) CL_TH_FN(CL_TH_R4(th_br_nige_rr_3_4)), 732, 1, {'J',0,0,0}};
+static const Stencil st_br_nige_rr_3_4 = {CL_NAT_INIT("\x4c\x39\xc1\x0f\x8c\x00\x00\x00\x00", 9, 1, ho_st_br_nige_rr_3_4) CL_TH_FN(CL_TH_R4(th_br_nige_rr_3_4)), 733, 1, {'J',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_br_nieq_rr_3_4(TH_PARAMS) { if (!(r3 == r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
@@ -4551,7 +4565,7 @@ static __attribute__((unused)) CL_CC uint64_t th_br_nieq_rr_3_4(TH_PARAMS) { if 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nieq_rr_3_4[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nieq_rr_3_4 = {CL_NAT_INIT("\x4c\x39\xc1\x75\x08\x49\x89\xc8\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nieq_rr_3_4) CL_TH_FN(CL_TH_R4(th_br_nieq_rr_3_4)), 733, 1, {'J',0,0,0}};
+static const Stencil st_br_nieq_rr_3_4 = {CL_NAT_INIT("\x4c\x39\xc1\x75\x08\x49\x89\xc8\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nieq_rr_3_4) CL_TH_FN(CL_TH_R4(th_br_nieq_rr_3_4)), 734, 1, {'J',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_br_nine_rr_3_4(TH_PARAMS) { if (!(r3 != r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
@@ -4560,121 +4574,121 @@ static __attribute__((unused)) CL_CC uint64_t th_br_nine_rr_3_4(TH_PARAMS) { if 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nine_rr_3_4[] = {{5,'N',-4},{13,'J',-4}};
 #endif
-static const Stencil st_br_nine_rr_3_4 = {CL_NAT_INIT("\x4c\x39\xc1\x0f\x85\x00\x00\x00\x00\x49\x89\xc8\xe9\x00\x00\x00\x00", 17, 2, ho_st_br_nine_rr_3_4) CL_TH_FN(CL_TH_R4(th_br_nine_rr_3_4)), 734, 1, {'J',0,0,0}};
+static const Stencil st_br_nine_rr_3_4 = {CL_NAT_INIT("\x4c\x39\xc1\x0f\x85\x00\x00\x00\x00\x49\x89\xc8\xe9\x00\x00\x00\x00", 17, 2, ho_st_br_nine_rr_3_4) CL_TH_FN(CL_TH_R4(th_br_nine_rr_3_4)), 735, 1, {'J',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_3_4_0(TH_PARAMS) { r3 = r4 + r0 - 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_iadd_rrr_3_4_0 = {CL_NAT_INIT("\x4a\x8d\x0c\x07\x48\xff\xc9", 7, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_3_4_0)), 735, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_3_4_0 = {CL_NAT_INIT("\x4a\x8d\x0c\x07\x48\xff\xc9", 7, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_3_4_0)), 736, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_3_4_0(TH_PARAMS) { r3 = r4 - r0 + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_isub_rrr_3_4_0 = {CL_NAT_INIT("\x4c\x89\xc1\x48\x29\xf9\x48\xff\xc1", 9, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_3_4_0)), 736, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_3_4_0 = {CL_NAT_INIT("\x4c\x89\xc1\x48\x29\xf9\x48\xff\xc1", 9, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_3_4_0)), 737, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_3_4_0(TH_PARAMS) { r3 = (uint64_t)((int64_t)r4 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_imul_rrr_3_4_0 = {CL_NAT_INIT("\x4c\x89\xc0\x48\xd1\xf8\x48\x8d\x4f\xff\x48\x0f\xaf\xc8\x48\xff\xc1", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_3_4_0)), 737, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_3_4_0 = {CL_NAT_INIT("\x4c\x89\xc0\x48\xd1\xf8\x48\x8d\x4f\xff\x48\x0f\xaf\xc8\x48\xff\xc1", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_3_4_0)), 738, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_3_4_1(TH_PARAMS) { r3 = r4 + r1 - 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_iadd_rrr_3_4_1 = {CL_NAT_INIT("\x4a\x8d\x0c\x06\x48\xff\xc9", 7, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_3_4_1)), 738, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_3_4_1 = {CL_NAT_INIT("\x4a\x8d\x0c\x06\x48\xff\xc9", 7, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_3_4_1)), 739, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_3_4_1(TH_PARAMS) { r3 = r4 - r1 + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_isub_rrr_3_4_1 = {CL_NAT_INIT("\x4c\x89\xc1\x48\x29\xf1\x48\xff\xc1", 9, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_3_4_1)), 739, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_3_4_1 = {CL_NAT_INIT("\x4c\x89\xc1\x48\x29\xf1\x48\xff\xc1", 9, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_3_4_1)), 740, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_3_4_1(TH_PARAMS) { r3 = (uint64_t)((int64_t)r4 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_imul_rrr_3_4_1 = {CL_NAT_INIT("\x4c\x89\xc0\x48\xd1\xf8\x48\x8d\x4e\xff\x48\x0f\xaf\xc8\x48\xff\xc1", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_3_4_1)), 740, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_3_4_1 = {CL_NAT_INIT("\x4c\x89\xc0\x48\xd1\xf8\x48\x8d\x4e\xff\x48\x0f\xaf\xc8\x48\xff\xc1", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_3_4_1)), 741, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_3_4_2(TH_PARAMS) { r3 = r4 + r2 - 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_iadd_rrr_3_4_2 = {CL_NAT_INIT("\x4a\x8d\x0c\x02\x48\xff\xc9", 7, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_3_4_2)), 741, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_3_4_2 = {CL_NAT_INIT("\x4a\x8d\x0c\x02\x48\xff\xc9", 7, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_3_4_2)), 742, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_3_4_2(TH_PARAMS) { r3 = r4 - r2 + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_isub_rrr_3_4_2 = {CL_NAT_INIT("\x4c\x89\xc1\x48\x29\xd1\x48\xff\xc1", 9, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_3_4_2)), 742, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_3_4_2 = {CL_NAT_INIT("\x4c\x89\xc1\x48\x29\xd1\x48\xff\xc1", 9, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_3_4_2)), 743, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_3_4_2(TH_PARAMS) { r3 = (uint64_t)((int64_t)r4 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_imul_rrr_3_4_2 = {CL_NAT_INIT("\x4c\x89\xc0\x48\xd1\xf8\x48\x8d\x4a\xff\x48\x0f\xaf\xc8\x48\xff\xc1", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_3_4_2)), 743, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_3_4_2 = {CL_NAT_INIT("\x4c\x89\xc0\x48\xd1\xf8\x48\x8d\x4a\xff\x48\x0f\xaf\xc8\x48\xff\xc1", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_3_4_2)), 744, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_3_4_3(TH_PARAMS) { r3 = r4 + r3 - 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_iadd_rrr_3_4_3 = {CL_NAT_INIT("\x4c\x01\xc1\x48\xff\xc9", 6, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_3_4_3)), 744, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_3_4_3 = {CL_NAT_INIT("\x4c\x01\xc1\x48\xff\xc9", 6, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_3_4_3)), 745, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_3_4_3(TH_PARAMS) { r3 = r4 - r3 + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_isub_rrr_3_4_3 = {CL_NAT_INIT("\x4c\x89\xc0\x48\x29\xc8\x48\xff\xc0\x48\x89\xc1", 12, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_3_4_3)), 745, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_3_4_3 = {CL_NAT_INIT("\x4c\x89\xc0\x48\x29\xc8\x48\xff\xc0\x48\x89\xc1", 12, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_3_4_3)), 746, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_3_4_3(TH_PARAMS) { r3 = (uint64_t)((int64_t)r4 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_imul_rrr_3_4_3 = {CL_NAT_INIT("\x4c\x89\xc0\x48\xd1\xf8\x48\xff\xc9\x48\x0f\xaf\xc8\x48\xff\xc1", 16, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_3_4_3)), 746, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_3_4_3 = {CL_NAT_INIT("\x4c\x89\xc0\x48\xd1\xf8\x48\xff\xc9\x48\x0f\xaf\xc8\x48\xff\xc1", 16, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_3_4_3)), 747, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_3_4_4(TH_PARAMS) { r3 = r4 + r4 - 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_iadd_rrr_3_4_4 = {CL_NAT_INIT("\x4a\x8d\x0c\x45\xff\xff\xff\xff", 8, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_3_4_4)), 747, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_3_4_4 = {CL_NAT_INIT("\x4a\x8d\x0c\x45\xff\xff\xff\xff", 8, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_3_4_4)), 748, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_3_4_4(TH_PARAMS) { r3 = r4 - r4 + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_isub_rrr_3_4_4 = {CL_NAT_INIT("\xb9\x01\x00\x00\x00", 5, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_3_4_4)), 748, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_3_4_4 = {CL_NAT_INIT("\xb9\x01\x00\x00\x00", 5, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_3_4_4)), 749, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_3_4_4(TH_PARAMS) { r3 = (uint64_t)((int64_t)r4 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_imul_rrr_3_4_4 = {CL_NAT_INIT("\x49\x8d\x48\xff\x4c\x89\xc0\x48\xd1\xf8\x48\x0f\xaf\xc8\x48\xff\xc1", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_3_4_4)), 749, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_3_4_4 = {CL_NAT_INIT("\x49\x8d\x48\xff\x4c\x89\xc0\x48\xd1\xf8\x48\x0f\xaf\xc8\x48\xff\xc1", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_3_4_4)), 750, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_get_x_4(TH_PARAMS) { x = r4; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_get_x_4 = {CL_NAT_INIT("\x4d\x89\xc1", 3, 0, 0) CL_TH_FN(CL_TH_R4(th_get_x_4)), 750, 0, {0,0,0,0}};
+static const Stencil st_get_x_4 = {CL_NAT_INIT("\x4d\x89\xc1", 3, 0, 0) CL_TH_FN(CL_TH_R4(th_get_x_4)), 751, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_put_x_4(TH_PARAMS) { r4 = x; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_put_x_4 = {CL_NAT_INIT("\x4d\x89\xc8", 3, 0, 0) CL_TH_FN(CL_TH_R4(th_put_x_4)), 751, 0, {0,0,0,0}};
+static const Stencil st_put_x_4 = {CL_NAT_INIT("\x4d\x89\xc8", 3, 0, 0) CL_TH_FN(CL_TH_R4(th_put_x_4)), 752, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_get_y_4(TH_PARAMS) { y = r4; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_get_y_4 = {CL_NAT_INIT("\x4d\x89\xc3", 3, 0, 0) CL_TH_FN(CL_TH_R4(th_get_y_4)), 752, 0, {0,0,0,0}};
+static const Stencil st_get_y_4 = {CL_NAT_INIT("\x4d\x89\xc3", 3, 0, 0) CL_TH_FN(CL_TH_R4(th_get_y_4)), 753, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_put_y_4(TH_PARAMS) { r4 = y; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_put_y_4 = {CL_NAT_INIT("\x4d\x89\xd8", 3, 0, 0) CL_TH_FN(CL_TH_R4(th_put_y_4)), 753, 0, {0,0,0,0}};
+static const Stencil st_put_y_4 = {CL_NAT_INIT("\x4d\x89\xd8", 3, 0, 0) CL_TH_FN(CL_TH_R4(th_put_y_4)), 754, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_imm32_r_4(TH_PARAMS) { r4 = (uint64_t)((int64_t)ip[0]); TH_NEXT(1); }
@@ -4683,7 +4697,7 @@ static __attribute__((unused)) CL_CC uint64_t th_imm32_r_4(TH_PARAMS) { r4 = (ui
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_imm32_r_4[] = {{3,'X',0}};
 #endif
-static const Stencil st_imm32_r_4 = {CL_NAT_INIT("\x49\xc7\xc0\x00\x00\x00\x00", 7, 1, ho_st_imm32_r_4) CL_TH_FN(CL_TH_R4(th_imm32_r_4)), 754, 1, {'X',0,0,0}};
+static const Stencil st_imm32_r_4 = {CL_NAT_INIT("\x49\xc7\xc0\x00\x00\x00\x00", 7, 1, ho_st_imm32_r_4) CL_TH_FN(CL_TH_R4(th_imm32_r_4)), 755, 1, {'X',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_imm64_r_4(TH_PARAMS) { r4 = (ip[0]); TH_NEXT(1); }
@@ -4692,7 +4706,7 @@ static __attribute__((unused)) CL_CC uint64_t th_imm64_r_4(TH_PARAMS) { r4 = (ip
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_imm64_r_4[] = {{2,'L',0}};
 #endif
-static const Stencil st_imm64_r_4 = {CL_NAT_INIT("\x49\xb8\x00\x00\x00\x00\x00\x00\x00\x00", 10, 1, ho_st_imm64_r_4) CL_TH_FN(CL_TH_R4(th_imm64_r_4)), 755, 1, {'L',0,0,0}};
+static const Stencil st_imm64_r_4 = {CL_NAT_INIT("\x49\xb8\x00\x00\x00\x00\x00\x00\x00\x00", 10, 1, ho_st_imm64_r_4) CL_TH_FN(CL_TH_R4(th_imm64_r_4)), 756, 1, {'L',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_load_r_4(TH_PARAMS) { r4 = (*(uint64_t *)((char *)fp + (int64_t)ip[0])); TH_NEXT(1); }
@@ -4701,7 +4715,7 @@ static __attribute__((unused)) CL_CC uint64_t th_load_r_4(TH_PARAMS) { r4 = (*(u
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_load_r_4[] = {{3,'X',0}};
 #endif
-static const Stencil st_load_r_4 = {CL_NAT_INIT("\x4d\x8b\x85\x00\x00\x00\x00", 7, 1, ho_st_load_r_4) CL_TH_FN(CL_TH_R4(th_load_r_4)), 756, 1, {'X',0,0,0}};
+static const Stencil st_load_r_4 = {CL_NAT_INIT("\x4d\x8b\x85\x00\x00\x00\x00", 7, 1, ho_st_load_r_4) CL_TH_FN(CL_TH_R4(th_load_r_4)), 757, 1, {'X',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_store_r_4(TH_PARAMS) { (*(uint64_t *)((char *)fp + (int64_t)ip[0])) = r4; TH_NEXT(1); }
@@ -4710,7 +4724,7 @@ static __attribute__((unused)) CL_CC uint64_t th_store_r_4(TH_PARAMS) { (*(uint6
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_store_r_4[] = {{3,'X',0}};
 #endif
-static const Stencil st_store_r_4 = {CL_NAT_INIT("\x4d\x89\x85\x00\x00\x00\x00", 7, 1, ho_st_store_r_4) CL_TH_FN(CL_TH_R4(th_store_r_4)), 757, 1, {'X',0,0,0}};
+static const Stencil st_store_r_4 = {CL_NAT_INIT("\x4d\x89\x85\x00\x00\x00\x00", 7, 1, ho_st_store_r_4) CL_TH_FN(CL_TH_R4(th_store_r_4)), 758, 1, {'X',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_br_not_empty_r_4(TH_PARAMS) { if (r4 != EMPTY) TH_GOTO(ip[0]); TH_NEXT(1); }
@@ -4719,7 +4733,7 @@ static __attribute__((unused)) CL_CC uint64_t th_br_not_empty_r_4(TH_PARAMS) { i
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_not_empty_r_4[] = {{13,'N',-4},{18,'J',-4}};
 #endif
-static const Stencil st_br_not_empty_r_4 = {CL_NAT_INIT("\x49\x83\xf8\x1a\x75\x0b\x41\xb8\x1a\x00\x00\x00\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 22, 2, ho_st_br_not_empty_r_4) CL_TH_FN(CL_TH_R4(th_br_not_empty_r_4)), 758, 1, {'J',0,0,0}};
+static const Stencil st_br_not_empty_r_4 = {CL_NAT_INIT("\x49\x83\xf8\x1a\x75\x0b\x41\xb8\x1a\x00\x00\x00\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 22, 2, ho_st_br_not_empty_r_4) CL_TH_FN(CL_TH_R4(th_br_not_empty_r_4)), 759, 1, {'J',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_br_not_int_r_4(TH_PARAMS) { if (UNLIKELY(!IS_INT(r4))) TH_GOTO(ip[0]); TH_NEXT(1); }
@@ -4728,7 +4742,7 @@ static __attribute__((unused)) CL_CC uint64_t th_br_not_int_r_4(TH_PARAMS) { if 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_not_int_r_4[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_not_int_r_4 = {CL_NAT_INIT("\x41\xf6\xc0\x01\x0f\x84\x00\x00\x00\x00", 10, 1, ho_st_br_not_int_r_4) CL_TH_FN(CL_TH_R4(th_br_not_int_r_4)), 759, 1, {'J',0,0,0}};
+static const Stencil st_br_not_int_r_4 = {CL_NAT_INIT("\x41\xf6\xc0\x01\x0f\x84\x00\x00\x00\x00", 10, 1, ho_st_br_not_int_r_4) CL_TH_FN(CL_TH_R4(th_br_not_int_r_4)), 760, 1, {'J',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_br_nilt_ri_4(TH_PARAMS) { if (UNLIKELY(!((int64_t)r4 <  (int64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
@@ -4737,7 +4751,7 @@ static __attribute__((unused)) CL_CC uint64_t th_br_nilt_ri_4(TH_PARAMS) { if (U
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nilt_ri_4[] = {{3,'X',0},{9,'J',-4}};
 #endif
-static const Stencil st_br_nilt_ri_4 = {CL_NAT_INIT("\x49\x81\xf8\x00\x00\x00\x00\x0f\x8d\x00\x00\x00\x00", 13, 2, ho_st_br_nilt_ri_4) CL_TH_FN(CL_TH_R4(th_br_nilt_ri_4)), 760, 2, {'X','J',0,0}};
+static const Stencil st_br_nilt_ri_4 = {CL_NAT_INIT("\x49\x81\xf8\x00\x00\x00\x00\x0f\x8d\x00\x00\x00\x00", 13, 2, ho_st_br_nilt_ri_4) CL_TH_FN(CL_TH_R4(th_br_nilt_ri_4)), 761, 2, {'X','J',0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_br_nile_ri_4(TH_PARAMS) { if (UNLIKELY(!((int64_t)r4 <= (int64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
@@ -4746,7 +4760,7 @@ static __attribute__((unused)) CL_CC uint64_t th_br_nile_ri_4(TH_PARAMS) { if (U
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nile_ri_4[] = {{3,'X',0},{9,'J',-4}};
 #endif
-static const Stencil st_br_nile_ri_4 = {CL_NAT_INIT("\x49\x81\xf8\x00\x00\x00\x00\x0f\x8f\x00\x00\x00\x00", 13, 2, ho_st_br_nile_ri_4) CL_TH_FN(CL_TH_R4(th_br_nile_ri_4)), 761, 2, {'X','J',0,0}};
+static const Stencil st_br_nile_ri_4 = {CL_NAT_INIT("\x49\x81\xf8\x00\x00\x00\x00\x0f\x8f\x00\x00\x00\x00", 13, 2, ho_st_br_nile_ri_4) CL_TH_FN(CL_TH_R4(th_br_nile_ri_4)), 762, 2, {'X','J',0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_br_nigt_ri_4(TH_PARAMS) { if (UNLIKELY(!((int64_t)r4 >  (int64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
@@ -4755,7 +4769,7 @@ static __attribute__((unused)) CL_CC uint64_t th_br_nigt_ri_4(TH_PARAMS) { if (U
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nigt_ri_4[] = {{3,'X',0},{9,'J',-4}};
 #endif
-static const Stencil st_br_nigt_ri_4 = {CL_NAT_INIT("\x49\x81\xf8\x00\x00\x00\x00\x0f\x8e\x00\x00\x00\x00", 13, 2, ho_st_br_nigt_ri_4) CL_TH_FN(CL_TH_R4(th_br_nigt_ri_4)), 762, 2, {'X','J',0,0}};
+static const Stencil st_br_nigt_ri_4 = {CL_NAT_INIT("\x49\x81\xf8\x00\x00\x00\x00\x0f\x8e\x00\x00\x00\x00", 13, 2, ho_st_br_nigt_ri_4) CL_TH_FN(CL_TH_R4(th_br_nigt_ri_4)), 763, 2, {'X','J',0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_br_nige_ri_4(TH_PARAMS) { if (UNLIKELY(!((int64_t)r4 >= (int64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
@@ -4764,7 +4778,7 @@ static __attribute__((unused)) CL_CC uint64_t th_br_nige_ri_4(TH_PARAMS) { if (U
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nige_ri_4[] = {{3,'X',0},{9,'J',-4}};
 #endif
-static const Stencil st_br_nige_ri_4 = {CL_NAT_INIT("\x49\x81\xf8\x00\x00\x00\x00\x0f\x8c\x00\x00\x00\x00", 13, 2, ho_st_br_nige_ri_4) CL_TH_FN(CL_TH_R4(th_br_nige_ri_4)), 763, 2, {'X','J',0,0}};
+static const Stencil st_br_nige_ri_4 = {CL_NAT_INIT("\x49\x81\xf8\x00\x00\x00\x00\x0f\x8c\x00\x00\x00\x00", 13, 2, ho_st_br_nige_ri_4) CL_TH_FN(CL_TH_R4(th_br_nige_ri_4)), 764, 2, {'X','J',0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_br_nieq_ri_4(TH_PARAMS) { if (UNLIKELY(!(r4 == (uint64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
@@ -4773,7 +4787,7 @@ static __attribute__((unused)) CL_CC uint64_t th_br_nieq_ri_4(TH_PARAMS) { if (U
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nieq_ri_4[] = {{3,'X',0},{11,'X',0},{16,'N',-4},{21,'J',-4}};
 #endif
-static const Stencil st_br_nieq_ri_4 = {CL_NAT_INIT("\x49\x81\xf8\x00\x00\x00\x00\x75\x0b\x41\xb8\x00\x00\x00\x00\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 25, 4, ho_st_br_nieq_ri_4) CL_TH_FN(CL_TH_R4(th_br_nieq_ri_4)), 764, 2, {'X','J',0,0}};
+static const Stencil st_br_nieq_ri_4 = {CL_NAT_INIT("\x49\x81\xf8\x00\x00\x00\x00\x75\x0b\x41\xb8\x00\x00\x00\x00\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 25, 4, ho_st_br_nieq_ri_4) CL_TH_FN(CL_TH_R4(th_br_nieq_ri_4)), 765, 2, {'X','J',0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_br_nine_ri_4(TH_PARAMS) { if (UNLIKELY(!(r4 != (uint64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
@@ -4782,13 +4796,13 @@ static __attribute__((unused)) CL_CC uint64_t th_br_nine_ri_4(TH_PARAMS) { if (U
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nine_ri_4[] = {{3,'X',0},{9,'N',-4},{15,'X',0},{20,'J',-4}};
 #endif
-static const Stencil st_br_nine_ri_4 = {CL_NAT_INIT("\x49\x81\xf8\x00\x00\x00\x00\x0f\x85\x00\x00\x00\x00\x41\xb8\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 24, 4, ho_st_br_nine_ri_4) CL_TH_FN(CL_TH_R4(th_br_nine_ri_4)), 765, 2, {'X','J',0,0}};
+static const Stencil st_br_nine_ri_4 = {CL_NAT_INIT("\x49\x81\xf8\x00\x00\x00\x00\x0f\x85\x00\x00\x00\x00\x41\xb8\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 24, 4, ho_st_br_nine_ri_4) CL_TH_FN(CL_TH_R4(th_br_nine_ri_4)), 766, 2, {'X','J',0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_mov_rr_4_0(TH_PARAMS) { r4 = r0; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_mov_rr_4_0 = {CL_NAT_INIT("\x49\x89\xf8", 3, 0, 0) CL_TH_FN(CL_TH_R4(th_mov_rr_4_0)), 766, 0, {0,0,0,0}};
+static const Stencil st_mov_rr_4_0 = {CL_NAT_INIT("\x49\x89\xf8", 3, 0, 0) CL_TH_FN(CL_TH_R4(th_mov_rr_4_0)), 767, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rri_4_0(TH_PARAMS) { r4 = r0 + ip[0]; TH_NEXT(1); }
@@ -4797,7 +4811,7 @@ static __attribute__((unused)) CL_CC uint64_t th_iadd_rri_4_0(TH_PARAMS) { r4 = 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_iadd_rri_4_0[] = {{3,'X',0}};
 #endif
-static const Stencil st_iadd_rri_4_0 = {CL_NAT_INIT("\x4c\x8d\x87\x00\x00\x00\x00", 7, 1, ho_st_iadd_rri_4_0) CL_TH_FN(CL_TH_R4(th_iadd_rri_4_0)), 767, 1, {'X',0,0,0}};
+static const Stencil st_iadd_rri_4_0 = {CL_NAT_INIT("\x4c\x8d\x87\x00\x00\x00\x00", 7, 1, ho_st_iadd_rri_4_0) CL_TH_FN(CL_TH_R4(th_iadd_rri_4_0)), 768, 1, {'X',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_imul_rri_4_0(TH_PARAMS) { r4 = (r0 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
@@ -4806,19 +4820,19 @@ static __attribute__((unused)) CL_CC uint64_t th_imul_rri_4_0(TH_PARAMS) { r4 = 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_imul_rri_4_0[] = {{7,'X',0}};
 #endif
-static const Stencil st_imul_rri_4_0 = {CL_NAT_INIT("\x48\x8d\x47\xff\x49\xc7\xc0\x00\x00\x00\x00\x4c\x0f\xaf\xc0\x49\xff\xc0", 18, 1, ho_st_imul_rri_4_0) CL_TH_FN(CL_TH_R4(th_imul_rri_4_0)), 768, 1, {'X',0,0,0}};
+static const Stencil st_imul_rri_4_0 = {CL_NAT_INIT("\x48\x8d\x47\xff\x49\xc7\xc0\x00\x00\x00\x00\x4c\x0f\xaf\xc0\x49\xff\xc0", 18, 1, ho_st_imul_rri_4_0) CL_TH_FN(CL_TH_R4(th_imul_rri_4_0)), 769, 1, {'X',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_head_rr_4_0(TH_PARAMS) { r4 = P(r0)[1]; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_head_rr_4_0 = {CL_NAT_INIT("\x4c\x8b\x47\x08", 4, 0, 0) CL_TH_FN(CL_TH_R4(th_head_rr_4_0)), 769, 0, {0,0,0,0}};
+static const Stencil st_head_rr_4_0 = {CL_NAT_INIT("\x4c\x8b\x47\x08", 4, 0, 0) CL_TH_FN(CL_TH_R4(th_head_rr_4_0)), 770, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_tail_rr_4_0(TH_PARAMS) { r4 = P(r0)[2]; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_tail_rr_4_0 = {CL_NAT_INIT("\x4c\x8b\x47\x10", 4, 0, 0) CL_TH_FN(CL_TH_R4(th_tail_rr_4_0)), 770, 0, {0,0,0,0}};
+static const Stencil st_tail_rr_4_0 = {CL_NAT_INIT("\x4c\x8b\x47\x10", 4, 0, 0) CL_TH_FN(CL_TH_R4(th_tail_rr_4_0)), 771, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_upval_rr_4_0(TH_PARAMS) { r4 = *(V *)((char *)P(r0) + ((int64_t)ip[0])); TH_NEXT(1); }
@@ -4827,7 +4841,7 @@ static __attribute__((unused)) CL_CC uint64_t th_upval_rr_4_0(TH_PARAMS) { r4 = 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_upval_rr_4_0[] = {{3,'X',0}};
 #endif
-static const Stencil st_upval_rr_4_0 = {CL_NAT_INIT("\x4c\x8b\x87\x00\x00\x00\x00", 7, 1, ho_st_upval_rr_4_0) CL_TH_FN(CL_TH_R4(th_upval_rr_4_0)), 771, 1, {'X',0,0,0}};
+static const Stencil st_upval_rr_4_0 = {CL_NAT_INIT("\x4c\x8b\x87\x00\x00\x00\x00", 7, 1, ho_st_upval_rr_4_0) CL_TH_FN(CL_TH_R4(th_upval_rr_4_0)), 772, 1, {'X',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_vec_at_ci_4_0(TH_PARAMS) {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
@@ -4841,7 +4855,7 @@ static __attribute__((unused)) CL_CC uint64_t th_vec_at_ci_4_0(TH_PARAMS) {   ui
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_vec_at_ci_4_0[] = {{9,'X',0},{15,'J',-4},{50,'J',-4},{59,'X',0}};
 #endif
-static const Stencil st_vec_at_ci_4_0 = {CL_NAT_INIT("\x48\x89\xf8\x48\xc1\xe8\x22\x48\x3d\x00\x00\x00\x00\x0f\x82\x00\x00\x00\x00\x49\x8b\x44\x24\x18\x48\x89\xfb\x48\xd1\xeb\x49\xba\xf8\xff\xff\xff\x01\x00\x00\x00\x49\x21\xda\x42\xf6\x04\x10\xf0\x0f\x85\x00\x00\x00\x00\x4c\x01\xd0\x41\xb8\x00\x00\x00\x00\x4e\x8b\x04\xc0", 67, 4, ho_st_vec_at_ci_4_0) CL_TH_FN(CL_TH_R4(th_vec_at_ci_4_0)), 772, 2, {'X','J',0,0}};
+static const Stencil st_vec_at_ci_4_0 = {CL_NAT_INIT("\x48\x89\xf8\x48\xc1\xe8\x22\x48\x3d\x00\x00\x00\x00\x0f\x82\x00\x00\x00\x00\x49\x8b\x44\x24\x18\x48\x89\xfb\x48\xd1\xeb\x49\xba\xf8\xff\xff\xff\x01\x00\x00\x00\x49\x21\xda\x42\xf6\x04\x10\xf0\x0f\x85\x00\x00\x00\x00\x4c\x01\xd0\x41\xb8\x00\x00\x00\x00\x4e\x8b\x04\xc0", 67, 4, ho_st_vec_at_ci_4_0) CL_TH_FN(CL_TH_R4(th_vec_at_ci_4_0)), 773, 2, {'X','J',0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_br_nilt_rr_4_0(TH_PARAMS) { if (!((int64_t)r4 <  (int64_t)r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
@@ -4850,7 +4864,7 @@ static __attribute__((unused)) CL_CC uint64_t th_br_nilt_rr_4_0(TH_PARAMS) { if 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nilt_rr_4_0[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nilt_rr_4_0 = {CL_NAT_INIT("\x49\x39\xf8\x0f\x8d\x00\x00\x00\x00", 9, 1, ho_st_br_nilt_rr_4_0) CL_TH_FN(CL_TH_R4(th_br_nilt_rr_4_0)), 773, 1, {'J',0,0,0}};
+static const Stencil st_br_nilt_rr_4_0 = {CL_NAT_INIT("\x49\x39\xf8\x0f\x8d\x00\x00\x00\x00", 9, 1, ho_st_br_nilt_rr_4_0) CL_TH_FN(CL_TH_R4(th_br_nilt_rr_4_0)), 774, 1, {'J',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_br_nile_rr_4_0(TH_PARAMS) { if (!((int64_t)r4 <= (int64_t)r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
@@ -4859,7 +4873,7 @@ static __attribute__((unused)) CL_CC uint64_t th_br_nile_rr_4_0(TH_PARAMS) { if 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nile_rr_4_0[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nile_rr_4_0 = {CL_NAT_INIT("\x49\x39\xf8\x0f\x8f\x00\x00\x00\x00", 9, 1, ho_st_br_nile_rr_4_0) CL_TH_FN(CL_TH_R4(th_br_nile_rr_4_0)), 774, 1, {'J',0,0,0}};
+static const Stencil st_br_nile_rr_4_0 = {CL_NAT_INIT("\x49\x39\xf8\x0f\x8f\x00\x00\x00\x00", 9, 1, ho_st_br_nile_rr_4_0) CL_TH_FN(CL_TH_R4(th_br_nile_rr_4_0)), 775, 1, {'J',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_br_nigt_rr_4_0(TH_PARAMS) { if (!((int64_t)r4 >  (int64_t)r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
@@ -4868,7 +4882,7 @@ static __attribute__((unused)) CL_CC uint64_t th_br_nigt_rr_4_0(TH_PARAMS) { if 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nigt_rr_4_0[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nigt_rr_4_0 = {CL_NAT_INIT("\x49\x39\xf8\x0f\x8e\x00\x00\x00\x00", 9, 1, ho_st_br_nigt_rr_4_0) CL_TH_FN(CL_TH_R4(th_br_nigt_rr_4_0)), 775, 1, {'J',0,0,0}};
+static const Stencil st_br_nigt_rr_4_0 = {CL_NAT_INIT("\x49\x39\xf8\x0f\x8e\x00\x00\x00\x00", 9, 1, ho_st_br_nigt_rr_4_0) CL_TH_FN(CL_TH_R4(th_br_nigt_rr_4_0)), 776, 1, {'J',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_br_nige_rr_4_0(TH_PARAMS) { if (!((int64_t)r4 >= (int64_t)r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
@@ -4877,7 +4891,7 @@ static __attribute__((unused)) CL_CC uint64_t th_br_nige_rr_4_0(TH_PARAMS) { if 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nige_rr_4_0[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nige_rr_4_0 = {CL_NAT_INIT("\x49\x39\xf8\x0f\x8c\x00\x00\x00\x00", 9, 1, ho_st_br_nige_rr_4_0) CL_TH_FN(CL_TH_R4(th_br_nige_rr_4_0)), 776, 1, {'J',0,0,0}};
+static const Stencil st_br_nige_rr_4_0 = {CL_NAT_INIT("\x49\x39\xf8\x0f\x8c\x00\x00\x00\x00", 9, 1, ho_st_br_nige_rr_4_0) CL_TH_FN(CL_TH_R4(th_br_nige_rr_4_0)), 777, 1, {'J',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_br_nieq_rr_4_0(TH_PARAMS) { if (!(r4 == r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
@@ -4886,7 +4900,7 @@ static __attribute__((unused)) CL_CC uint64_t th_br_nieq_rr_4_0(TH_PARAMS) { if 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nieq_rr_4_0[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nieq_rr_4_0 = {CL_NAT_INIT("\x49\x39\xf8\x75\x08\x4c\x89\xc7\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nieq_rr_4_0) CL_TH_FN(CL_TH_R4(th_br_nieq_rr_4_0)), 777, 1, {'J',0,0,0}};
+static const Stencil st_br_nieq_rr_4_0 = {CL_NAT_INIT("\x49\x39\xf8\x75\x08\x4c\x89\xc7\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nieq_rr_4_0) CL_TH_FN(CL_TH_R4(th_br_nieq_rr_4_0)), 778, 1, {'J',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_br_nine_rr_4_0(TH_PARAMS) { if (!(r4 != r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
@@ -4895,103 +4909,103 @@ static __attribute__((unused)) CL_CC uint64_t th_br_nine_rr_4_0(TH_PARAMS) { if 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nine_rr_4_0[] = {{5,'N',-4},{13,'J',-4}};
 #endif
-static const Stencil st_br_nine_rr_4_0 = {CL_NAT_INIT("\x49\x39\xf8\x0f\x85\x00\x00\x00\x00\x4c\x89\xc7\xe9\x00\x00\x00\x00", 17, 2, ho_st_br_nine_rr_4_0) CL_TH_FN(CL_TH_R4(th_br_nine_rr_4_0)), 778, 1, {'J',0,0,0}};
+static const Stencil st_br_nine_rr_4_0 = {CL_NAT_INIT("\x49\x39\xf8\x0f\x85\x00\x00\x00\x00\x4c\x89\xc7\xe9\x00\x00\x00\x00", 17, 2, ho_st_br_nine_rr_4_0) CL_TH_FN(CL_TH_R4(th_br_nine_rr_4_0)), 779, 1, {'J',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_4_0_0(TH_PARAMS) { r4 = r0 + r0 - 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_iadd_rrr_4_0_0 = {CL_NAT_INIT("\x4c\x8d\x04\x7d\xff\xff\xff\xff", 8, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_4_0_0)), 779, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_4_0_0 = {CL_NAT_INIT("\x4c\x8d\x04\x7d\xff\xff\xff\xff", 8, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_4_0_0)), 780, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_4_0_0(TH_PARAMS) { r4 = r0 - r0 + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_isub_rrr_4_0_0 = {CL_NAT_INIT("\x41\xb8\x01\x00\x00\x00", 6, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_4_0_0)), 780, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_4_0_0 = {CL_NAT_INIT("\x41\xb8\x01\x00\x00\x00", 6, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_4_0_0)), 781, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_4_0_0(TH_PARAMS) { r4 = (uint64_t)((int64_t)r0 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_imul_rrr_4_0_0 = {CL_NAT_INIT("\x4c\x8d\x47\xff\x48\x89\xf8\x48\xd1\xf8\x4c\x0f\xaf\xc0\x49\xff\xc0", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_4_0_0)), 781, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_4_0_0 = {CL_NAT_INIT("\x4c\x8d\x47\xff\x48\x89\xf8\x48\xd1\xf8\x4c\x0f\xaf\xc0\x49\xff\xc0", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_4_0_0)), 782, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_4_0_1(TH_PARAMS) { r4 = r0 + r1 - 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_iadd_rrr_4_0_1 = {CL_NAT_INIT("\x4c\x8d\x04\x37\x49\xff\xc8", 7, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_4_0_1)), 782, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_4_0_1 = {CL_NAT_INIT("\x4c\x8d\x04\x37\x49\xff\xc8", 7, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_4_0_1)), 783, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_4_0_1(TH_PARAMS) { r4 = r0 - r1 + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_isub_rrr_4_0_1 = {CL_NAT_INIT("\x49\x89\xf8\x49\x29\xf0\x49\xff\xc0", 9, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_4_0_1)), 783, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_4_0_1 = {CL_NAT_INIT("\x49\x89\xf8\x49\x29\xf0\x49\xff\xc0", 9, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_4_0_1)), 784, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_4_0_1(TH_PARAMS) { r4 = (uint64_t)((int64_t)r0 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_imul_rrr_4_0_1 = {CL_NAT_INIT("\x48\x89\xf8\x48\xd1\xf8\x4c\x8d\x46\xff\x4c\x0f\xaf\xc0\x49\xff\xc0", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_4_0_1)), 784, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_4_0_1 = {CL_NAT_INIT("\x48\x89\xf8\x48\xd1\xf8\x4c\x8d\x46\xff\x4c\x0f\xaf\xc0\x49\xff\xc0", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_4_0_1)), 785, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_4_0_2(TH_PARAMS) { r4 = r0 + r2 - 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_iadd_rrr_4_0_2 = {CL_NAT_INIT("\x4c\x8d\x04\x17\x49\xff\xc8", 7, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_4_0_2)), 785, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_4_0_2 = {CL_NAT_INIT("\x4c\x8d\x04\x17\x49\xff\xc8", 7, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_4_0_2)), 786, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_4_0_2(TH_PARAMS) { r4 = r0 - r2 + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_isub_rrr_4_0_2 = {CL_NAT_INIT("\x49\x89\xf8\x49\x29\xd0\x49\xff\xc0", 9, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_4_0_2)), 786, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_4_0_2 = {CL_NAT_INIT("\x49\x89\xf8\x49\x29\xd0\x49\xff\xc0", 9, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_4_0_2)), 787, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_4_0_2(TH_PARAMS) { r4 = (uint64_t)((int64_t)r0 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_imul_rrr_4_0_2 = {CL_NAT_INIT("\x48\x89\xf8\x48\xd1\xf8\x4c\x8d\x42\xff\x4c\x0f\xaf\xc0\x49\xff\xc0", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_4_0_2)), 787, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_4_0_2 = {CL_NAT_INIT("\x48\x89\xf8\x48\xd1\xf8\x4c\x8d\x42\xff\x4c\x0f\xaf\xc0\x49\xff\xc0", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_4_0_2)), 788, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_4_0_3(TH_PARAMS) { r4 = r0 + r3 - 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_iadd_rrr_4_0_3 = {CL_NAT_INIT("\x4c\x8d\x04\x0f\x49\xff\xc8", 7, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_4_0_3)), 788, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_4_0_3 = {CL_NAT_INIT("\x4c\x8d\x04\x0f\x49\xff\xc8", 7, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_4_0_3)), 789, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_4_0_3(TH_PARAMS) { r4 = r0 - r3 + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_isub_rrr_4_0_3 = {CL_NAT_INIT("\x49\x89\xf8\x49\x29\xc8\x49\xff\xc0", 9, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_4_0_3)), 789, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_4_0_3 = {CL_NAT_INIT("\x49\x89\xf8\x49\x29\xc8\x49\xff\xc0", 9, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_4_0_3)), 790, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_4_0_3(TH_PARAMS) { r4 = (uint64_t)((int64_t)r0 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_imul_rrr_4_0_3 = {CL_NAT_INIT("\x48\x89\xf8\x48\xd1\xf8\x4c\x8d\x41\xff\x4c\x0f\xaf\xc0\x49\xff\xc0", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_4_0_3)), 790, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_4_0_3 = {CL_NAT_INIT("\x48\x89\xf8\x48\xd1\xf8\x4c\x8d\x41\xff\x4c\x0f\xaf\xc0\x49\xff\xc0", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_4_0_3)), 791, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_4_0_4(TH_PARAMS) { r4 = r0 + r4 - 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_iadd_rrr_4_0_4 = {CL_NAT_INIT("\x49\x01\xf8\x49\xff\xc8", 6, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_4_0_4)), 791, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_4_0_4 = {CL_NAT_INIT("\x49\x01\xf8\x49\xff\xc8", 6, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_4_0_4)), 792, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_4_0_4(TH_PARAMS) { r4 = r0 - r4 + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_isub_rrr_4_0_4 = {CL_NAT_INIT("\x48\x89\xf8\x4c\x29\xc0\x48\xff\xc0\x49\x89\xc0", 12, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_4_0_4)), 792, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_4_0_4 = {CL_NAT_INIT("\x48\x89\xf8\x4c\x29\xc0\x48\xff\xc0\x49\x89\xc0", 12, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_4_0_4)), 793, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_4_0_4(TH_PARAMS) { r4 = (uint64_t)((int64_t)r0 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_imul_rrr_4_0_4 = {CL_NAT_INIT("\x48\x89\xf8\x48\xd1\xf8\x49\xff\xc8\x4c\x0f\xaf\xc0\x49\xff\xc0", 16, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_4_0_4)), 793, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_4_0_4 = {CL_NAT_INIT("\x48\x89\xf8\x48\xd1\xf8\x49\xff\xc8\x4c\x0f\xaf\xc0\x49\xff\xc0", 16, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_4_0_4)), 794, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_mov_rr_4_1(TH_PARAMS) { r4 = r1; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_mov_rr_4_1 = {CL_NAT_INIT("\x49\x89\xf0", 3, 0, 0) CL_TH_FN(CL_TH_R4(th_mov_rr_4_1)), 794, 0, {0,0,0,0}};
+static const Stencil st_mov_rr_4_1 = {CL_NAT_INIT("\x49\x89\xf0", 3, 0, 0) CL_TH_FN(CL_TH_R4(th_mov_rr_4_1)), 795, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rri_4_1(TH_PARAMS) { r4 = r1 + ip[0]; TH_NEXT(1); }
@@ -5000,7 +5014,7 @@ static __attribute__((unused)) CL_CC uint64_t th_iadd_rri_4_1(TH_PARAMS) { r4 = 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_iadd_rri_4_1[] = {{3,'X',0}};
 #endif
-static const Stencil st_iadd_rri_4_1 = {CL_NAT_INIT("\x4c\x8d\x86\x00\x00\x00\x00", 7, 1, ho_st_iadd_rri_4_1) CL_TH_FN(CL_TH_R4(th_iadd_rri_4_1)), 795, 1, {'X',0,0,0}};
+static const Stencil st_iadd_rri_4_1 = {CL_NAT_INIT("\x4c\x8d\x86\x00\x00\x00\x00", 7, 1, ho_st_iadd_rri_4_1) CL_TH_FN(CL_TH_R4(th_iadd_rri_4_1)), 796, 1, {'X',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_imul_rri_4_1(TH_PARAMS) { r4 = (r1 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
@@ -5009,19 +5023,19 @@ static __attribute__((unused)) CL_CC uint64_t th_imul_rri_4_1(TH_PARAMS) { r4 = 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_imul_rri_4_1[] = {{7,'X',0}};
 #endif
-static const Stencil st_imul_rri_4_1 = {CL_NAT_INIT("\x48\x8d\x46\xff\x49\xc7\xc0\x00\x00\x00\x00\x4c\x0f\xaf\xc0\x49\xff\xc0", 18, 1, ho_st_imul_rri_4_1) CL_TH_FN(CL_TH_R4(th_imul_rri_4_1)), 796, 1, {'X',0,0,0}};
+static const Stencil st_imul_rri_4_1 = {CL_NAT_INIT("\x48\x8d\x46\xff\x49\xc7\xc0\x00\x00\x00\x00\x4c\x0f\xaf\xc0\x49\xff\xc0", 18, 1, ho_st_imul_rri_4_1) CL_TH_FN(CL_TH_R4(th_imul_rri_4_1)), 797, 1, {'X',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_head_rr_4_1(TH_PARAMS) { r4 = P(r1)[1]; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_head_rr_4_1 = {CL_NAT_INIT("\x4c\x8b\x46\x08", 4, 0, 0) CL_TH_FN(CL_TH_R4(th_head_rr_4_1)), 797, 0, {0,0,0,0}};
+static const Stencil st_head_rr_4_1 = {CL_NAT_INIT("\x4c\x8b\x46\x08", 4, 0, 0) CL_TH_FN(CL_TH_R4(th_head_rr_4_1)), 798, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_tail_rr_4_1(TH_PARAMS) { r4 = P(r1)[2]; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_tail_rr_4_1 = {CL_NAT_INIT("\x4c\x8b\x46\x10", 4, 0, 0) CL_TH_FN(CL_TH_R4(th_tail_rr_4_1)), 798, 0, {0,0,0,0}};
+static const Stencil st_tail_rr_4_1 = {CL_NAT_INIT("\x4c\x8b\x46\x10", 4, 0, 0) CL_TH_FN(CL_TH_R4(th_tail_rr_4_1)), 799, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_upval_rr_4_1(TH_PARAMS) { r4 = *(V *)((char *)P(r1) + ((int64_t)ip[0])); TH_NEXT(1); }
@@ -5030,7 +5044,7 @@ static __attribute__((unused)) CL_CC uint64_t th_upval_rr_4_1(TH_PARAMS) { r4 = 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_upval_rr_4_1[] = {{3,'X',0}};
 #endif
-static const Stencil st_upval_rr_4_1 = {CL_NAT_INIT("\x4c\x8b\x86\x00\x00\x00\x00", 7, 1, ho_st_upval_rr_4_1) CL_TH_FN(CL_TH_R4(th_upval_rr_4_1)), 799, 1, {'X',0,0,0}};
+static const Stencil st_upval_rr_4_1 = {CL_NAT_INIT("\x4c\x8b\x86\x00\x00\x00\x00", 7, 1, ho_st_upval_rr_4_1) CL_TH_FN(CL_TH_R4(th_upval_rr_4_1)), 800, 1, {'X',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_vec_at_ci_4_1(TH_PARAMS) {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
@@ -5044,7 +5058,7 @@ static __attribute__((unused)) CL_CC uint64_t th_vec_at_ci_4_1(TH_PARAMS) {   ui
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_vec_at_ci_4_1[] = {{9,'X',0},{15,'J',-4},{50,'J',-4},{59,'X',0}};
 #endif
-static const Stencil st_vec_at_ci_4_1 = {CL_NAT_INIT("\x48\x89\xf0\x48\xc1\xe8\x22\x48\x3d\x00\x00\x00\x00\x0f\x82\x00\x00\x00\x00\x49\x8b\x44\x24\x18\x48\x89\xf3\x48\xd1\xeb\x49\xba\xf8\xff\xff\xff\x01\x00\x00\x00\x49\x21\xda\x42\xf6\x04\x10\xf0\x0f\x85\x00\x00\x00\x00\x4c\x01\xd0\x41\xb8\x00\x00\x00\x00\x4e\x8b\x04\xc0", 67, 4, ho_st_vec_at_ci_4_1) CL_TH_FN(CL_TH_R4(th_vec_at_ci_4_1)), 800, 2, {'X','J',0,0}};
+static const Stencil st_vec_at_ci_4_1 = {CL_NAT_INIT("\x48\x89\xf0\x48\xc1\xe8\x22\x48\x3d\x00\x00\x00\x00\x0f\x82\x00\x00\x00\x00\x49\x8b\x44\x24\x18\x48\x89\xf3\x48\xd1\xeb\x49\xba\xf8\xff\xff\xff\x01\x00\x00\x00\x49\x21\xda\x42\xf6\x04\x10\xf0\x0f\x85\x00\x00\x00\x00\x4c\x01\xd0\x41\xb8\x00\x00\x00\x00\x4e\x8b\x04\xc0", 67, 4, ho_st_vec_at_ci_4_1) CL_TH_FN(CL_TH_R4(th_vec_at_ci_4_1)), 801, 2, {'X','J',0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_br_nilt_rr_4_1(TH_PARAMS) { if (!((int64_t)r4 <  (int64_t)r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
@@ -5053,7 +5067,7 @@ static __attribute__((unused)) CL_CC uint64_t th_br_nilt_rr_4_1(TH_PARAMS) { if 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nilt_rr_4_1[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nilt_rr_4_1 = {CL_NAT_INIT("\x49\x39\xf0\x0f\x8d\x00\x00\x00\x00", 9, 1, ho_st_br_nilt_rr_4_1) CL_TH_FN(CL_TH_R4(th_br_nilt_rr_4_1)), 801, 1, {'J',0,0,0}};
+static const Stencil st_br_nilt_rr_4_1 = {CL_NAT_INIT("\x49\x39\xf0\x0f\x8d\x00\x00\x00\x00", 9, 1, ho_st_br_nilt_rr_4_1) CL_TH_FN(CL_TH_R4(th_br_nilt_rr_4_1)), 802, 1, {'J',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_br_nile_rr_4_1(TH_PARAMS) { if (!((int64_t)r4 <= (int64_t)r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
@@ -5062,7 +5076,7 @@ static __attribute__((unused)) CL_CC uint64_t th_br_nile_rr_4_1(TH_PARAMS) { if 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nile_rr_4_1[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nile_rr_4_1 = {CL_NAT_INIT("\x49\x39\xf0\x0f\x8f\x00\x00\x00\x00", 9, 1, ho_st_br_nile_rr_4_1) CL_TH_FN(CL_TH_R4(th_br_nile_rr_4_1)), 802, 1, {'J',0,0,0}};
+static const Stencil st_br_nile_rr_4_1 = {CL_NAT_INIT("\x49\x39\xf0\x0f\x8f\x00\x00\x00\x00", 9, 1, ho_st_br_nile_rr_4_1) CL_TH_FN(CL_TH_R4(th_br_nile_rr_4_1)), 803, 1, {'J',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_br_nigt_rr_4_1(TH_PARAMS) { if (!((int64_t)r4 >  (int64_t)r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
@@ -5071,7 +5085,7 @@ static __attribute__((unused)) CL_CC uint64_t th_br_nigt_rr_4_1(TH_PARAMS) { if 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nigt_rr_4_1[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nigt_rr_4_1 = {CL_NAT_INIT("\x49\x39\xf0\x0f\x8e\x00\x00\x00\x00", 9, 1, ho_st_br_nigt_rr_4_1) CL_TH_FN(CL_TH_R4(th_br_nigt_rr_4_1)), 803, 1, {'J',0,0,0}};
+static const Stencil st_br_nigt_rr_4_1 = {CL_NAT_INIT("\x49\x39\xf0\x0f\x8e\x00\x00\x00\x00", 9, 1, ho_st_br_nigt_rr_4_1) CL_TH_FN(CL_TH_R4(th_br_nigt_rr_4_1)), 804, 1, {'J',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_br_nige_rr_4_1(TH_PARAMS) { if (!((int64_t)r4 >= (int64_t)r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
@@ -5080,7 +5094,7 @@ static __attribute__((unused)) CL_CC uint64_t th_br_nige_rr_4_1(TH_PARAMS) { if 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nige_rr_4_1[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nige_rr_4_1 = {CL_NAT_INIT("\x49\x39\xf0\x0f\x8c\x00\x00\x00\x00", 9, 1, ho_st_br_nige_rr_4_1) CL_TH_FN(CL_TH_R4(th_br_nige_rr_4_1)), 804, 1, {'J',0,0,0}};
+static const Stencil st_br_nige_rr_4_1 = {CL_NAT_INIT("\x49\x39\xf0\x0f\x8c\x00\x00\x00\x00", 9, 1, ho_st_br_nige_rr_4_1) CL_TH_FN(CL_TH_R4(th_br_nige_rr_4_1)), 805, 1, {'J',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_br_nieq_rr_4_1(TH_PARAMS) { if (!(r4 == r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
@@ -5089,7 +5103,7 @@ static __attribute__((unused)) CL_CC uint64_t th_br_nieq_rr_4_1(TH_PARAMS) { if 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nieq_rr_4_1[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nieq_rr_4_1 = {CL_NAT_INIT("\x49\x39\xf0\x75\x08\x4c\x89\xc6\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nieq_rr_4_1) CL_TH_FN(CL_TH_R4(th_br_nieq_rr_4_1)), 805, 1, {'J',0,0,0}};
+static const Stencil st_br_nieq_rr_4_1 = {CL_NAT_INIT("\x49\x39\xf0\x75\x08\x4c\x89\xc6\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nieq_rr_4_1) CL_TH_FN(CL_TH_R4(th_br_nieq_rr_4_1)), 806, 1, {'J',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_br_nine_rr_4_1(TH_PARAMS) { if (!(r4 != r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
@@ -5098,103 +5112,103 @@ static __attribute__((unused)) CL_CC uint64_t th_br_nine_rr_4_1(TH_PARAMS) { if 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nine_rr_4_1[] = {{5,'N',-4},{13,'J',-4}};
 #endif
-static const Stencil st_br_nine_rr_4_1 = {CL_NAT_INIT("\x49\x39\xf0\x0f\x85\x00\x00\x00\x00\x4c\x89\xc6\xe9\x00\x00\x00\x00", 17, 2, ho_st_br_nine_rr_4_1) CL_TH_FN(CL_TH_R4(th_br_nine_rr_4_1)), 806, 1, {'J',0,0,0}};
+static const Stencil st_br_nine_rr_4_1 = {CL_NAT_INIT("\x49\x39\xf0\x0f\x85\x00\x00\x00\x00\x4c\x89\xc6\xe9\x00\x00\x00\x00", 17, 2, ho_st_br_nine_rr_4_1) CL_TH_FN(CL_TH_R4(th_br_nine_rr_4_1)), 807, 1, {'J',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_4_1_0(TH_PARAMS) { r4 = r1 + r0 - 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_iadd_rrr_4_1_0 = {CL_NAT_INIT("\x4c\x8d\x04\x37\x49\xff\xc8", 7, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_4_1_0)), 807, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_4_1_0 = {CL_NAT_INIT("\x4c\x8d\x04\x37\x49\xff\xc8", 7, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_4_1_0)), 808, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_4_1_0(TH_PARAMS) { r4 = r1 - r0 + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_isub_rrr_4_1_0 = {CL_NAT_INIT("\x49\x89\xf0\x49\x29\xf8\x49\xff\xc0", 9, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_4_1_0)), 808, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_4_1_0 = {CL_NAT_INIT("\x49\x89\xf0\x49\x29\xf8\x49\xff\xc0", 9, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_4_1_0)), 809, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_4_1_0(TH_PARAMS) { r4 = (uint64_t)((int64_t)r1 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_imul_rrr_4_1_0 = {CL_NAT_INIT("\x48\x89\xf0\x48\xd1\xf8\x4c\x8d\x47\xff\x4c\x0f\xaf\xc0\x49\xff\xc0", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_4_1_0)), 809, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_4_1_0 = {CL_NAT_INIT("\x48\x89\xf0\x48\xd1\xf8\x4c\x8d\x47\xff\x4c\x0f\xaf\xc0\x49\xff\xc0", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_4_1_0)), 810, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_4_1_1(TH_PARAMS) { r4 = r1 + r1 - 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_iadd_rrr_4_1_1 = {CL_NAT_INIT("\x4c\x8d\x04\x75\xff\xff\xff\xff", 8, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_4_1_1)), 810, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_4_1_1 = {CL_NAT_INIT("\x4c\x8d\x04\x75\xff\xff\xff\xff", 8, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_4_1_1)), 811, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_4_1_1(TH_PARAMS) { r4 = r1 - r1 + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_isub_rrr_4_1_1 = {CL_NAT_INIT("\x41\xb8\x01\x00\x00\x00", 6, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_4_1_1)), 811, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_4_1_1 = {CL_NAT_INIT("\x41\xb8\x01\x00\x00\x00", 6, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_4_1_1)), 812, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_4_1_1(TH_PARAMS) { r4 = (uint64_t)((int64_t)r1 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_imul_rrr_4_1_1 = {CL_NAT_INIT("\x4c\x8d\x46\xff\x48\x89\xf0\x48\xd1\xf8\x4c\x0f\xaf\xc0\x49\xff\xc0", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_4_1_1)), 812, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_4_1_1 = {CL_NAT_INIT("\x4c\x8d\x46\xff\x48\x89\xf0\x48\xd1\xf8\x4c\x0f\xaf\xc0\x49\xff\xc0", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_4_1_1)), 813, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_4_1_2(TH_PARAMS) { r4 = r1 + r2 - 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_iadd_rrr_4_1_2 = {CL_NAT_INIT("\x4c\x8d\x04\x16\x49\xff\xc8", 7, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_4_1_2)), 813, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_4_1_2 = {CL_NAT_INIT("\x4c\x8d\x04\x16\x49\xff\xc8", 7, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_4_1_2)), 814, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_4_1_2(TH_PARAMS) { r4 = r1 - r2 + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_isub_rrr_4_1_2 = {CL_NAT_INIT("\x49\x89\xf0\x49\x29\xd0\x49\xff\xc0", 9, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_4_1_2)), 814, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_4_1_2 = {CL_NAT_INIT("\x49\x89\xf0\x49\x29\xd0\x49\xff\xc0", 9, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_4_1_2)), 815, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_4_1_2(TH_PARAMS) { r4 = (uint64_t)((int64_t)r1 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_imul_rrr_4_1_2 = {CL_NAT_INIT("\x48\x89\xf0\x48\xd1\xf8\x4c\x8d\x42\xff\x4c\x0f\xaf\xc0\x49\xff\xc0", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_4_1_2)), 815, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_4_1_2 = {CL_NAT_INIT("\x48\x89\xf0\x48\xd1\xf8\x4c\x8d\x42\xff\x4c\x0f\xaf\xc0\x49\xff\xc0", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_4_1_2)), 816, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_4_1_3(TH_PARAMS) { r4 = r1 + r3 - 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_iadd_rrr_4_1_3 = {CL_NAT_INIT("\x4c\x8d\x04\x0e\x49\xff\xc8", 7, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_4_1_3)), 816, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_4_1_3 = {CL_NAT_INIT("\x4c\x8d\x04\x0e\x49\xff\xc8", 7, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_4_1_3)), 817, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_4_1_3(TH_PARAMS) { r4 = r1 - r3 + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_isub_rrr_4_1_3 = {CL_NAT_INIT("\x49\x89\xf0\x49\x29\xc8\x49\xff\xc0", 9, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_4_1_3)), 817, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_4_1_3 = {CL_NAT_INIT("\x49\x89\xf0\x49\x29\xc8\x49\xff\xc0", 9, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_4_1_3)), 818, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_4_1_3(TH_PARAMS) { r4 = (uint64_t)((int64_t)r1 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_imul_rrr_4_1_3 = {CL_NAT_INIT("\x48\x89\xf0\x48\xd1\xf8\x4c\x8d\x41\xff\x4c\x0f\xaf\xc0\x49\xff\xc0", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_4_1_3)), 818, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_4_1_3 = {CL_NAT_INIT("\x48\x89\xf0\x48\xd1\xf8\x4c\x8d\x41\xff\x4c\x0f\xaf\xc0\x49\xff\xc0", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_4_1_3)), 819, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_4_1_4(TH_PARAMS) { r4 = r1 + r4 - 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_iadd_rrr_4_1_4 = {CL_NAT_INIT("\x49\x01\xf0\x49\xff\xc8", 6, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_4_1_4)), 819, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_4_1_4 = {CL_NAT_INIT("\x49\x01\xf0\x49\xff\xc8", 6, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_4_1_4)), 820, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_4_1_4(TH_PARAMS) { r4 = r1 - r4 + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_isub_rrr_4_1_4 = {CL_NAT_INIT("\x48\x89\xf0\x4c\x29\xc0\x48\xff\xc0\x49\x89\xc0", 12, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_4_1_4)), 820, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_4_1_4 = {CL_NAT_INIT("\x48\x89\xf0\x4c\x29\xc0\x48\xff\xc0\x49\x89\xc0", 12, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_4_1_4)), 821, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_4_1_4(TH_PARAMS) { r4 = (uint64_t)((int64_t)r1 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_imul_rrr_4_1_4 = {CL_NAT_INIT("\x48\x89\xf0\x48\xd1\xf8\x49\xff\xc8\x4c\x0f\xaf\xc0\x49\xff\xc0", 16, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_4_1_4)), 821, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_4_1_4 = {CL_NAT_INIT("\x48\x89\xf0\x48\xd1\xf8\x49\xff\xc8\x4c\x0f\xaf\xc0\x49\xff\xc0", 16, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_4_1_4)), 822, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_mov_rr_4_2(TH_PARAMS) { r4 = r2; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_mov_rr_4_2 = {CL_NAT_INIT("\x49\x89\xd0", 3, 0, 0) CL_TH_FN(CL_TH_R4(th_mov_rr_4_2)), 822, 0, {0,0,0,0}};
+static const Stencil st_mov_rr_4_2 = {CL_NAT_INIT("\x49\x89\xd0", 3, 0, 0) CL_TH_FN(CL_TH_R4(th_mov_rr_4_2)), 823, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rri_4_2(TH_PARAMS) { r4 = r2 + ip[0]; TH_NEXT(1); }
@@ -5203,7 +5217,7 @@ static __attribute__((unused)) CL_CC uint64_t th_iadd_rri_4_2(TH_PARAMS) { r4 = 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_iadd_rri_4_2[] = {{3,'X',0}};
 #endif
-static const Stencil st_iadd_rri_4_2 = {CL_NAT_INIT("\x4c\x8d\x82\x00\x00\x00\x00", 7, 1, ho_st_iadd_rri_4_2) CL_TH_FN(CL_TH_R4(th_iadd_rri_4_2)), 823, 1, {'X',0,0,0}};
+static const Stencil st_iadd_rri_4_2 = {CL_NAT_INIT("\x4c\x8d\x82\x00\x00\x00\x00", 7, 1, ho_st_iadd_rri_4_2) CL_TH_FN(CL_TH_R4(th_iadd_rri_4_2)), 824, 1, {'X',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_imul_rri_4_2(TH_PARAMS) { r4 = (r2 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
@@ -5212,19 +5226,19 @@ static __attribute__((unused)) CL_CC uint64_t th_imul_rri_4_2(TH_PARAMS) { r4 = 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_imul_rri_4_2[] = {{7,'X',0}};
 #endif
-static const Stencil st_imul_rri_4_2 = {CL_NAT_INIT("\x48\x8d\x42\xff\x49\xc7\xc0\x00\x00\x00\x00\x4c\x0f\xaf\xc0\x49\xff\xc0", 18, 1, ho_st_imul_rri_4_2) CL_TH_FN(CL_TH_R4(th_imul_rri_4_2)), 824, 1, {'X',0,0,0}};
+static const Stencil st_imul_rri_4_2 = {CL_NAT_INIT("\x48\x8d\x42\xff\x49\xc7\xc0\x00\x00\x00\x00\x4c\x0f\xaf\xc0\x49\xff\xc0", 18, 1, ho_st_imul_rri_4_2) CL_TH_FN(CL_TH_R4(th_imul_rri_4_2)), 825, 1, {'X',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_head_rr_4_2(TH_PARAMS) { r4 = P(r2)[1]; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_head_rr_4_2 = {CL_NAT_INIT("\x4c\x8b\x42\x08", 4, 0, 0) CL_TH_FN(CL_TH_R4(th_head_rr_4_2)), 825, 0, {0,0,0,0}};
+static const Stencil st_head_rr_4_2 = {CL_NAT_INIT("\x4c\x8b\x42\x08", 4, 0, 0) CL_TH_FN(CL_TH_R4(th_head_rr_4_2)), 826, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_tail_rr_4_2(TH_PARAMS) { r4 = P(r2)[2]; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_tail_rr_4_2 = {CL_NAT_INIT("\x4c\x8b\x42\x10", 4, 0, 0) CL_TH_FN(CL_TH_R4(th_tail_rr_4_2)), 826, 0, {0,0,0,0}};
+static const Stencil st_tail_rr_4_2 = {CL_NAT_INIT("\x4c\x8b\x42\x10", 4, 0, 0) CL_TH_FN(CL_TH_R4(th_tail_rr_4_2)), 827, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_upval_rr_4_2(TH_PARAMS) { r4 = *(V *)((char *)P(r2) + ((int64_t)ip[0])); TH_NEXT(1); }
@@ -5233,7 +5247,7 @@ static __attribute__((unused)) CL_CC uint64_t th_upval_rr_4_2(TH_PARAMS) { r4 = 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_upval_rr_4_2[] = {{3,'X',0}};
 #endif
-static const Stencil st_upval_rr_4_2 = {CL_NAT_INIT("\x4c\x8b\x82\x00\x00\x00\x00", 7, 1, ho_st_upval_rr_4_2) CL_TH_FN(CL_TH_R4(th_upval_rr_4_2)), 827, 1, {'X',0,0,0}};
+static const Stencil st_upval_rr_4_2 = {CL_NAT_INIT("\x4c\x8b\x82\x00\x00\x00\x00", 7, 1, ho_st_upval_rr_4_2) CL_TH_FN(CL_TH_R4(th_upval_rr_4_2)), 828, 1, {'X',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_vec_at_ci_4_2(TH_PARAMS) {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
@@ -5247,7 +5261,7 @@ static __attribute__((unused)) CL_CC uint64_t th_vec_at_ci_4_2(TH_PARAMS) {   ui
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_vec_at_ci_4_2[] = {{9,'X',0},{15,'J',-4},{50,'J',-4},{59,'X',0}};
 #endif
-static const Stencil st_vec_at_ci_4_2 = {CL_NAT_INIT("\x48\x89\xd0\x48\xc1\xe8\x22\x48\x3d\x00\x00\x00\x00\x0f\x82\x00\x00\x00\x00\x49\x8b\x44\x24\x18\x48\x89\xd3\x48\xd1\xeb\x49\xba\xf8\xff\xff\xff\x01\x00\x00\x00\x49\x21\xda\x42\xf6\x04\x10\xf0\x0f\x85\x00\x00\x00\x00\x4c\x01\xd0\x41\xb8\x00\x00\x00\x00\x4e\x8b\x04\xc0", 67, 4, ho_st_vec_at_ci_4_2) CL_TH_FN(CL_TH_R4(th_vec_at_ci_4_2)), 828, 2, {'X','J',0,0}};
+static const Stencil st_vec_at_ci_4_2 = {CL_NAT_INIT("\x48\x89\xd0\x48\xc1\xe8\x22\x48\x3d\x00\x00\x00\x00\x0f\x82\x00\x00\x00\x00\x49\x8b\x44\x24\x18\x48\x89\xd3\x48\xd1\xeb\x49\xba\xf8\xff\xff\xff\x01\x00\x00\x00\x49\x21\xda\x42\xf6\x04\x10\xf0\x0f\x85\x00\x00\x00\x00\x4c\x01\xd0\x41\xb8\x00\x00\x00\x00\x4e\x8b\x04\xc0", 67, 4, ho_st_vec_at_ci_4_2) CL_TH_FN(CL_TH_R4(th_vec_at_ci_4_2)), 829, 2, {'X','J',0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_br_nilt_rr_4_2(TH_PARAMS) { if (!((int64_t)r4 <  (int64_t)r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
@@ -5256,7 +5270,7 @@ static __attribute__((unused)) CL_CC uint64_t th_br_nilt_rr_4_2(TH_PARAMS) { if 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nilt_rr_4_2[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nilt_rr_4_2 = {CL_NAT_INIT("\x49\x39\xd0\x0f\x8d\x00\x00\x00\x00", 9, 1, ho_st_br_nilt_rr_4_2) CL_TH_FN(CL_TH_R4(th_br_nilt_rr_4_2)), 829, 1, {'J',0,0,0}};
+static const Stencil st_br_nilt_rr_4_2 = {CL_NAT_INIT("\x49\x39\xd0\x0f\x8d\x00\x00\x00\x00", 9, 1, ho_st_br_nilt_rr_4_2) CL_TH_FN(CL_TH_R4(th_br_nilt_rr_4_2)), 830, 1, {'J',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_br_nile_rr_4_2(TH_PARAMS) { if (!((int64_t)r4 <= (int64_t)r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
@@ -5265,7 +5279,7 @@ static __attribute__((unused)) CL_CC uint64_t th_br_nile_rr_4_2(TH_PARAMS) { if 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nile_rr_4_2[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nile_rr_4_2 = {CL_NAT_INIT("\x49\x39\xd0\x0f\x8f\x00\x00\x00\x00", 9, 1, ho_st_br_nile_rr_4_2) CL_TH_FN(CL_TH_R4(th_br_nile_rr_4_2)), 830, 1, {'J',0,0,0}};
+static const Stencil st_br_nile_rr_4_2 = {CL_NAT_INIT("\x49\x39\xd0\x0f\x8f\x00\x00\x00\x00", 9, 1, ho_st_br_nile_rr_4_2) CL_TH_FN(CL_TH_R4(th_br_nile_rr_4_2)), 831, 1, {'J',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_br_nigt_rr_4_2(TH_PARAMS) { if (!((int64_t)r4 >  (int64_t)r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
@@ -5274,7 +5288,7 @@ static __attribute__((unused)) CL_CC uint64_t th_br_nigt_rr_4_2(TH_PARAMS) { if 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nigt_rr_4_2[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nigt_rr_4_2 = {CL_NAT_INIT("\x49\x39\xd0\x0f\x8e\x00\x00\x00\x00", 9, 1, ho_st_br_nigt_rr_4_2) CL_TH_FN(CL_TH_R4(th_br_nigt_rr_4_2)), 831, 1, {'J',0,0,0}};
+static const Stencil st_br_nigt_rr_4_2 = {CL_NAT_INIT("\x49\x39\xd0\x0f\x8e\x00\x00\x00\x00", 9, 1, ho_st_br_nigt_rr_4_2) CL_TH_FN(CL_TH_R4(th_br_nigt_rr_4_2)), 832, 1, {'J',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_br_nige_rr_4_2(TH_PARAMS) { if (!((int64_t)r4 >= (int64_t)r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
@@ -5283,7 +5297,7 @@ static __attribute__((unused)) CL_CC uint64_t th_br_nige_rr_4_2(TH_PARAMS) { if 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nige_rr_4_2[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nige_rr_4_2 = {CL_NAT_INIT("\x49\x39\xd0\x0f\x8c\x00\x00\x00\x00", 9, 1, ho_st_br_nige_rr_4_2) CL_TH_FN(CL_TH_R4(th_br_nige_rr_4_2)), 832, 1, {'J',0,0,0}};
+static const Stencil st_br_nige_rr_4_2 = {CL_NAT_INIT("\x49\x39\xd0\x0f\x8c\x00\x00\x00\x00", 9, 1, ho_st_br_nige_rr_4_2) CL_TH_FN(CL_TH_R4(th_br_nige_rr_4_2)), 833, 1, {'J',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_br_nieq_rr_4_2(TH_PARAMS) { if (!(r4 == r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
@@ -5292,7 +5306,7 @@ static __attribute__((unused)) CL_CC uint64_t th_br_nieq_rr_4_2(TH_PARAMS) { if 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nieq_rr_4_2[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nieq_rr_4_2 = {CL_NAT_INIT("\x49\x39\xd0\x75\x08\x4c\x89\xc2\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nieq_rr_4_2) CL_TH_FN(CL_TH_R4(th_br_nieq_rr_4_2)), 833, 1, {'J',0,0,0}};
+static const Stencil st_br_nieq_rr_4_2 = {CL_NAT_INIT("\x49\x39\xd0\x75\x08\x4c\x89\xc2\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nieq_rr_4_2) CL_TH_FN(CL_TH_R4(th_br_nieq_rr_4_2)), 834, 1, {'J',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_br_nine_rr_4_2(TH_PARAMS) { if (!(r4 != r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
@@ -5301,103 +5315,103 @@ static __attribute__((unused)) CL_CC uint64_t th_br_nine_rr_4_2(TH_PARAMS) { if 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nine_rr_4_2[] = {{5,'N',-4},{13,'J',-4}};
 #endif
-static const Stencil st_br_nine_rr_4_2 = {CL_NAT_INIT("\x49\x39\xd0\x0f\x85\x00\x00\x00\x00\x4c\x89\xc2\xe9\x00\x00\x00\x00", 17, 2, ho_st_br_nine_rr_4_2) CL_TH_FN(CL_TH_R4(th_br_nine_rr_4_2)), 834, 1, {'J',0,0,0}};
+static const Stencil st_br_nine_rr_4_2 = {CL_NAT_INIT("\x49\x39\xd0\x0f\x85\x00\x00\x00\x00\x4c\x89\xc2\xe9\x00\x00\x00\x00", 17, 2, ho_st_br_nine_rr_4_2) CL_TH_FN(CL_TH_R4(th_br_nine_rr_4_2)), 835, 1, {'J',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_4_2_0(TH_PARAMS) { r4 = r2 + r0 - 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_iadd_rrr_4_2_0 = {CL_NAT_INIT("\x4c\x8d\x04\x17\x49\xff\xc8", 7, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_4_2_0)), 835, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_4_2_0 = {CL_NAT_INIT("\x4c\x8d\x04\x17\x49\xff\xc8", 7, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_4_2_0)), 836, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_4_2_0(TH_PARAMS) { r4 = r2 - r0 + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_isub_rrr_4_2_0 = {CL_NAT_INIT("\x49\x89\xd0\x49\x29\xf8\x49\xff\xc0", 9, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_4_2_0)), 836, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_4_2_0 = {CL_NAT_INIT("\x49\x89\xd0\x49\x29\xf8\x49\xff\xc0", 9, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_4_2_0)), 837, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_4_2_0(TH_PARAMS) { r4 = (uint64_t)((int64_t)r2 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_imul_rrr_4_2_0 = {CL_NAT_INIT("\x48\x89\xd0\x48\xd1\xf8\x4c\x8d\x47\xff\x4c\x0f\xaf\xc0\x49\xff\xc0", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_4_2_0)), 837, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_4_2_0 = {CL_NAT_INIT("\x48\x89\xd0\x48\xd1\xf8\x4c\x8d\x47\xff\x4c\x0f\xaf\xc0\x49\xff\xc0", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_4_2_0)), 838, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_4_2_1(TH_PARAMS) { r4 = r2 + r1 - 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_iadd_rrr_4_2_1 = {CL_NAT_INIT("\x4c\x8d\x04\x16\x49\xff\xc8", 7, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_4_2_1)), 838, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_4_2_1 = {CL_NAT_INIT("\x4c\x8d\x04\x16\x49\xff\xc8", 7, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_4_2_1)), 839, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_4_2_1(TH_PARAMS) { r4 = r2 - r1 + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_isub_rrr_4_2_1 = {CL_NAT_INIT("\x49\x89\xd0\x49\x29\xf0\x49\xff\xc0", 9, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_4_2_1)), 839, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_4_2_1 = {CL_NAT_INIT("\x49\x89\xd0\x49\x29\xf0\x49\xff\xc0", 9, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_4_2_1)), 840, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_4_2_1(TH_PARAMS) { r4 = (uint64_t)((int64_t)r2 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_imul_rrr_4_2_1 = {CL_NAT_INIT("\x48\x89\xd0\x48\xd1\xf8\x4c\x8d\x46\xff\x4c\x0f\xaf\xc0\x49\xff\xc0", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_4_2_1)), 840, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_4_2_1 = {CL_NAT_INIT("\x48\x89\xd0\x48\xd1\xf8\x4c\x8d\x46\xff\x4c\x0f\xaf\xc0\x49\xff\xc0", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_4_2_1)), 841, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_4_2_2(TH_PARAMS) { r4 = r2 + r2 - 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_iadd_rrr_4_2_2 = {CL_NAT_INIT("\x4c\x8d\x04\x55\xff\xff\xff\xff", 8, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_4_2_2)), 841, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_4_2_2 = {CL_NAT_INIT("\x4c\x8d\x04\x55\xff\xff\xff\xff", 8, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_4_2_2)), 842, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_4_2_2(TH_PARAMS) { r4 = r2 - r2 + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_isub_rrr_4_2_2 = {CL_NAT_INIT("\x41\xb8\x01\x00\x00\x00", 6, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_4_2_2)), 842, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_4_2_2 = {CL_NAT_INIT("\x41\xb8\x01\x00\x00\x00", 6, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_4_2_2)), 843, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_4_2_2(TH_PARAMS) { r4 = (uint64_t)((int64_t)r2 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_imul_rrr_4_2_2 = {CL_NAT_INIT("\x4c\x8d\x42\xff\x48\x89\xd0\x48\xd1\xf8\x4c\x0f\xaf\xc0\x49\xff\xc0", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_4_2_2)), 843, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_4_2_2 = {CL_NAT_INIT("\x4c\x8d\x42\xff\x48\x89\xd0\x48\xd1\xf8\x4c\x0f\xaf\xc0\x49\xff\xc0", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_4_2_2)), 844, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_4_2_3(TH_PARAMS) { r4 = r2 + r3 - 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_iadd_rrr_4_2_3 = {CL_NAT_INIT("\x4c\x8d\x04\x0a\x49\xff\xc8", 7, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_4_2_3)), 844, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_4_2_3 = {CL_NAT_INIT("\x4c\x8d\x04\x0a\x49\xff\xc8", 7, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_4_2_3)), 845, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_4_2_3(TH_PARAMS) { r4 = r2 - r3 + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_isub_rrr_4_2_3 = {CL_NAT_INIT("\x49\x89\xd0\x49\x29\xc8\x49\xff\xc0", 9, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_4_2_3)), 845, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_4_2_3 = {CL_NAT_INIT("\x49\x89\xd0\x49\x29\xc8\x49\xff\xc0", 9, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_4_2_3)), 846, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_4_2_3(TH_PARAMS) { r4 = (uint64_t)((int64_t)r2 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_imul_rrr_4_2_3 = {CL_NAT_INIT("\x48\x89\xd0\x48\xd1\xf8\x4c\x8d\x41\xff\x4c\x0f\xaf\xc0\x49\xff\xc0", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_4_2_3)), 846, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_4_2_3 = {CL_NAT_INIT("\x48\x89\xd0\x48\xd1\xf8\x4c\x8d\x41\xff\x4c\x0f\xaf\xc0\x49\xff\xc0", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_4_2_3)), 847, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_4_2_4(TH_PARAMS) { r4 = r2 + r4 - 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_iadd_rrr_4_2_4 = {CL_NAT_INIT("\x49\x01\xd0\x49\xff\xc8", 6, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_4_2_4)), 847, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_4_2_4 = {CL_NAT_INIT("\x49\x01\xd0\x49\xff\xc8", 6, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_4_2_4)), 848, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_4_2_4(TH_PARAMS) { r4 = r2 - r4 + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_isub_rrr_4_2_4 = {CL_NAT_INIT("\x48\x89\xd0\x4c\x29\xc0\x48\xff\xc0\x49\x89\xc0", 12, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_4_2_4)), 848, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_4_2_4 = {CL_NAT_INIT("\x48\x89\xd0\x4c\x29\xc0\x48\xff\xc0\x49\x89\xc0", 12, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_4_2_4)), 849, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_4_2_4(TH_PARAMS) { r4 = (uint64_t)((int64_t)r2 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_imul_rrr_4_2_4 = {CL_NAT_INIT("\x48\x89\xd0\x48\xd1\xf8\x49\xff\xc8\x4c\x0f\xaf\xc0\x49\xff\xc0", 16, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_4_2_4)), 849, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_4_2_4 = {CL_NAT_INIT("\x48\x89\xd0\x48\xd1\xf8\x49\xff\xc8\x4c\x0f\xaf\xc0\x49\xff\xc0", 16, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_4_2_4)), 850, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_mov_rr_4_3(TH_PARAMS) { r4 = r3; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_mov_rr_4_3 = {CL_NAT_INIT("\x49\x89\xc8", 3, 0, 0) CL_TH_FN(CL_TH_R4(th_mov_rr_4_3)), 850, 0, {0,0,0,0}};
+static const Stencil st_mov_rr_4_3 = {CL_NAT_INIT("\x49\x89\xc8", 3, 0, 0) CL_TH_FN(CL_TH_R4(th_mov_rr_4_3)), 851, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rri_4_3(TH_PARAMS) { r4 = r3 + ip[0]; TH_NEXT(1); }
@@ -5406,7 +5420,7 @@ static __attribute__((unused)) CL_CC uint64_t th_iadd_rri_4_3(TH_PARAMS) { r4 = 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_iadd_rri_4_3[] = {{3,'X',0}};
 #endif
-static const Stencil st_iadd_rri_4_3 = {CL_NAT_INIT("\x4c\x8d\x81\x00\x00\x00\x00", 7, 1, ho_st_iadd_rri_4_3) CL_TH_FN(CL_TH_R4(th_iadd_rri_4_3)), 851, 1, {'X',0,0,0}};
+static const Stencil st_iadd_rri_4_3 = {CL_NAT_INIT("\x4c\x8d\x81\x00\x00\x00\x00", 7, 1, ho_st_iadd_rri_4_3) CL_TH_FN(CL_TH_R4(th_iadd_rri_4_3)), 852, 1, {'X',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_imul_rri_4_3(TH_PARAMS) { r4 = (r3 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
@@ -5415,19 +5429,19 @@ static __attribute__((unused)) CL_CC uint64_t th_imul_rri_4_3(TH_PARAMS) { r4 = 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_imul_rri_4_3[] = {{7,'X',0}};
 #endif
-static const Stencil st_imul_rri_4_3 = {CL_NAT_INIT("\x48\x8d\x41\xff\x49\xc7\xc0\x00\x00\x00\x00\x4c\x0f\xaf\xc0\x49\xff\xc0", 18, 1, ho_st_imul_rri_4_3) CL_TH_FN(CL_TH_R4(th_imul_rri_4_3)), 852, 1, {'X',0,0,0}};
+static const Stencil st_imul_rri_4_3 = {CL_NAT_INIT("\x48\x8d\x41\xff\x49\xc7\xc0\x00\x00\x00\x00\x4c\x0f\xaf\xc0\x49\xff\xc0", 18, 1, ho_st_imul_rri_4_3) CL_TH_FN(CL_TH_R4(th_imul_rri_4_3)), 853, 1, {'X',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_head_rr_4_3(TH_PARAMS) { r4 = P(r3)[1]; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_head_rr_4_3 = {CL_NAT_INIT("\x4c\x8b\x41\x08", 4, 0, 0) CL_TH_FN(CL_TH_R4(th_head_rr_4_3)), 853, 0, {0,0,0,0}};
+static const Stencil st_head_rr_4_3 = {CL_NAT_INIT("\x4c\x8b\x41\x08", 4, 0, 0) CL_TH_FN(CL_TH_R4(th_head_rr_4_3)), 854, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_tail_rr_4_3(TH_PARAMS) { r4 = P(r3)[2]; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_tail_rr_4_3 = {CL_NAT_INIT("\x4c\x8b\x41\x10", 4, 0, 0) CL_TH_FN(CL_TH_R4(th_tail_rr_4_3)), 854, 0, {0,0,0,0}};
+static const Stencil st_tail_rr_4_3 = {CL_NAT_INIT("\x4c\x8b\x41\x10", 4, 0, 0) CL_TH_FN(CL_TH_R4(th_tail_rr_4_3)), 855, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_upval_rr_4_3(TH_PARAMS) { r4 = *(V *)((char *)P(r3) + ((int64_t)ip[0])); TH_NEXT(1); }
@@ -5436,7 +5450,7 @@ static __attribute__((unused)) CL_CC uint64_t th_upval_rr_4_3(TH_PARAMS) { r4 = 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_upval_rr_4_3[] = {{3,'X',0}};
 #endif
-static const Stencil st_upval_rr_4_3 = {CL_NAT_INIT("\x4c\x8b\x81\x00\x00\x00\x00", 7, 1, ho_st_upval_rr_4_3) CL_TH_FN(CL_TH_R4(th_upval_rr_4_3)), 855, 1, {'X',0,0,0}};
+static const Stencil st_upval_rr_4_3 = {CL_NAT_INIT("\x4c\x8b\x81\x00\x00\x00\x00", 7, 1, ho_st_upval_rr_4_3) CL_TH_FN(CL_TH_R4(th_upval_rr_4_3)), 856, 1, {'X',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_vec_at_ci_4_3(TH_PARAMS) {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
@@ -5450,7 +5464,7 @@ static __attribute__((unused)) CL_CC uint64_t th_vec_at_ci_4_3(TH_PARAMS) {   ui
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_vec_at_ci_4_3[] = {{9,'X',0},{15,'J',-4},{50,'J',-4},{59,'X',0}};
 #endif
-static const Stencil st_vec_at_ci_4_3 = {CL_NAT_INIT("\x48\x89\xc8\x48\xc1\xe8\x22\x48\x3d\x00\x00\x00\x00\x0f\x82\x00\x00\x00\x00\x49\x8b\x44\x24\x18\x48\x89\xcb\x48\xd1\xeb\x49\xba\xf8\xff\xff\xff\x01\x00\x00\x00\x49\x21\xda\x42\xf6\x04\x10\xf0\x0f\x85\x00\x00\x00\x00\x4c\x01\xd0\x41\xb8\x00\x00\x00\x00\x4e\x8b\x04\xc0", 67, 4, ho_st_vec_at_ci_4_3) CL_TH_FN(CL_TH_R4(th_vec_at_ci_4_3)), 856, 2, {'X','J',0,0}};
+static const Stencil st_vec_at_ci_4_3 = {CL_NAT_INIT("\x48\x89\xc8\x48\xc1\xe8\x22\x48\x3d\x00\x00\x00\x00\x0f\x82\x00\x00\x00\x00\x49\x8b\x44\x24\x18\x48\x89\xcb\x48\xd1\xeb\x49\xba\xf8\xff\xff\xff\x01\x00\x00\x00\x49\x21\xda\x42\xf6\x04\x10\xf0\x0f\x85\x00\x00\x00\x00\x4c\x01\xd0\x41\xb8\x00\x00\x00\x00\x4e\x8b\x04\xc0", 67, 4, ho_st_vec_at_ci_4_3) CL_TH_FN(CL_TH_R4(th_vec_at_ci_4_3)), 857, 2, {'X','J',0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_br_nilt_rr_4_3(TH_PARAMS) { if (!((int64_t)r4 <  (int64_t)r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
@@ -5459,7 +5473,7 @@ static __attribute__((unused)) CL_CC uint64_t th_br_nilt_rr_4_3(TH_PARAMS) { if 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nilt_rr_4_3[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nilt_rr_4_3 = {CL_NAT_INIT("\x49\x39\xc8\x0f\x8d\x00\x00\x00\x00", 9, 1, ho_st_br_nilt_rr_4_3) CL_TH_FN(CL_TH_R4(th_br_nilt_rr_4_3)), 857, 1, {'J',0,0,0}};
+static const Stencil st_br_nilt_rr_4_3 = {CL_NAT_INIT("\x49\x39\xc8\x0f\x8d\x00\x00\x00\x00", 9, 1, ho_st_br_nilt_rr_4_3) CL_TH_FN(CL_TH_R4(th_br_nilt_rr_4_3)), 858, 1, {'J',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_br_nile_rr_4_3(TH_PARAMS) { if (!((int64_t)r4 <= (int64_t)r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
@@ -5468,7 +5482,7 @@ static __attribute__((unused)) CL_CC uint64_t th_br_nile_rr_4_3(TH_PARAMS) { if 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nile_rr_4_3[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nile_rr_4_3 = {CL_NAT_INIT("\x49\x39\xc8\x0f\x8f\x00\x00\x00\x00", 9, 1, ho_st_br_nile_rr_4_3) CL_TH_FN(CL_TH_R4(th_br_nile_rr_4_3)), 858, 1, {'J',0,0,0}};
+static const Stencil st_br_nile_rr_4_3 = {CL_NAT_INIT("\x49\x39\xc8\x0f\x8f\x00\x00\x00\x00", 9, 1, ho_st_br_nile_rr_4_3) CL_TH_FN(CL_TH_R4(th_br_nile_rr_4_3)), 859, 1, {'J',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_br_nigt_rr_4_3(TH_PARAMS) { if (!((int64_t)r4 >  (int64_t)r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
@@ -5477,7 +5491,7 @@ static __attribute__((unused)) CL_CC uint64_t th_br_nigt_rr_4_3(TH_PARAMS) { if 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nigt_rr_4_3[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nigt_rr_4_3 = {CL_NAT_INIT("\x49\x39\xc8\x0f\x8e\x00\x00\x00\x00", 9, 1, ho_st_br_nigt_rr_4_3) CL_TH_FN(CL_TH_R4(th_br_nigt_rr_4_3)), 859, 1, {'J',0,0,0}};
+static const Stencil st_br_nigt_rr_4_3 = {CL_NAT_INIT("\x49\x39\xc8\x0f\x8e\x00\x00\x00\x00", 9, 1, ho_st_br_nigt_rr_4_3) CL_TH_FN(CL_TH_R4(th_br_nigt_rr_4_3)), 860, 1, {'J',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_br_nige_rr_4_3(TH_PARAMS) { if (!((int64_t)r4 >= (int64_t)r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
@@ -5486,7 +5500,7 @@ static __attribute__((unused)) CL_CC uint64_t th_br_nige_rr_4_3(TH_PARAMS) { if 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nige_rr_4_3[] = {{5,'J',-4}};
 #endif
-static const Stencil st_br_nige_rr_4_3 = {CL_NAT_INIT("\x49\x39\xc8\x0f\x8c\x00\x00\x00\x00", 9, 1, ho_st_br_nige_rr_4_3) CL_TH_FN(CL_TH_R4(th_br_nige_rr_4_3)), 860, 1, {'J',0,0,0}};
+static const Stencil st_br_nige_rr_4_3 = {CL_NAT_INIT("\x49\x39\xc8\x0f\x8c\x00\x00\x00\x00", 9, 1, ho_st_br_nige_rr_4_3) CL_TH_FN(CL_TH_R4(th_br_nige_rr_4_3)), 861, 1, {'J',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_br_nieq_rr_4_3(TH_PARAMS) { if (!(r4 == r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
@@ -5495,7 +5509,7 @@ static __attribute__((unused)) CL_CC uint64_t th_br_nieq_rr_4_3(TH_PARAMS) { if 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nieq_rr_4_3[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nieq_rr_4_3 = {CL_NAT_INIT("\x49\x39\xc8\x75\x08\x4c\x89\xc1\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nieq_rr_4_3) CL_TH_FN(CL_TH_R4(th_br_nieq_rr_4_3)), 861, 1, {'J',0,0,0}};
+static const Stencil st_br_nieq_rr_4_3 = {CL_NAT_INIT("\x49\x39\xc8\x75\x08\x4c\x89\xc1\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nieq_rr_4_3) CL_TH_FN(CL_TH_R4(th_br_nieq_rr_4_3)), 862, 1, {'J',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_br_nine_rr_4_3(TH_PARAMS) { if (!(r4 != r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
@@ -5504,103 +5518,103 @@ static __attribute__((unused)) CL_CC uint64_t th_br_nine_rr_4_3(TH_PARAMS) { if 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nine_rr_4_3[] = {{5,'N',-4},{13,'J',-4}};
 #endif
-static const Stencil st_br_nine_rr_4_3 = {CL_NAT_INIT("\x49\x39\xc8\x0f\x85\x00\x00\x00\x00\x4c\x89\xc1\xe9\x00\x00\x00\x00", 17, 2, ho_st_br_nine_rr_4_3) CL_TH_FN(CL_TH_R4(th_br_nine_rr_4_3)), 862, 1, {'J',0,0,0}};
+static const Stencil st_br_nine_rr_4_3 = {CL_NAT_INIT("\x49\x39\xc8\x0f\x85\x00\x00\x00\x00\x4c\x89\xc1\xe9\x00\x00\x00\x00", 17, 2, ho_st_br_nine_rr_4_3) CL_TH_FN(CL_TH_R4(th_br_nine_rr_4_3)), 863, 1, {'J',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_4_3_0(TH_PARAMS) { r4 = r3 + r0 - 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_iadd_rrr_4_3_0 = {CL_NAT_INIT("\x4c\x8d\x04\x0f\x49\xff\xc8", 7, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_4_3_0)), 863, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_4_3_0 = {CL_NAT_INIT("\x4c\x8d\x04\x0f\x49\xff\xc8", 7, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_4_3_0)), 864, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_4_3_0(TH_PARAMS) { r4 = r3 - r0 + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_isub_rrr_4_3_0 = {CL_NAT_INIT("\x49\x89\xc8\x49\x29\xf8\x49\xff\xc0", 9, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_4_3_0)), 864, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_4_3_0 = {CL_NAT_INIT("\x49\x89\xc8\x49\x29\xf8\x49\xff\xc0", 9, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_4_3_0)), 865, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_4_3_0(TH_PARAMS) { r4 = (uint64_t)((int64_t)r3 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_imul_rrr_4_3_0 = {CL_NAT_INIT("\x48\x89\xc8\x48\xd1\xf8\x4c\x8d\x47\xff\x4c\x0f\xaf\xc0\x49\xff\xc0", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_4_3_0)), 865, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_4_3_0 = {CL_NAT_INIT("\x48\x89\xc8\x48\xd1\xf8\x4c\x8d\x47\xff\x4c\x0f\xaf\xc0\x49\xff\xc0", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_4_3_0)), 866, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_4_3_1(TH_PARAMS) { r4 = r3 + r1 - 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_iadd_rrr_4_3_1 = {CL_NAT_INIT("\x4c\x8d\x04\x0e\x49\xff\xc8", 7, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_4_3_1)), 866, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_4_3_1 = {CL_NAT_INIT("\x4c\x8d\x04\x0e\x49\xff\xc8", 7, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_4_3_1)), 867, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_4_3_1(TH_PARAMS) { r4 = r3 - r1 + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_isub_rrr_4_3_1 = {CL_NAT_INIT("\x49\x89\xc8\x49\x29\xf0\x49\xff\xc0", 9, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_4_3_1)), 867, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_4_3_1 = {CL_NAT_INIT("\x49\x89\xc8\x49\x29\xf0\x49\xff\xc0", 9, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_4_3_1)), 868, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_4_3_1(TH_PARAMS) { r4 = (uint64_t)((int64_t)r3 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_imul_rrr_4_3_1 = {CL_NAT_INIT("\x48\x89\xc8\x48\xd1\xf8\x4c\x8d\x46\xff\x4c\x0f\xaf\xc0\x49\xff\xc0", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_4_3_1)), 868, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_4_3_1 = {CL_NAT_INIT("\x48\x89\xc8\x48\xd1\xf8\x4c\x8d\x46\xff\x4c\x0f\xaf\xc0\x49\xff\xc0", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_4_3_1)), 869, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_4_3_2(TH_PARAMS) { r4 = r3 + r2 - 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_iadd_rrr_4_3_2 = {CL_NAT_INIT("\x4c\x8d\x04\x0a\x49\xff\xc8", 7, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_4_3_2)), 869, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_4_3_2 = {CL_NAT_INIT("\x4c\x8d\x04\x0a\x49\xff\xc8", 7, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_4_3_2)), 870, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_4_3_2(TH_PARAMS) { r4 = r3 - r2 + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_isub_rrr_4_3_2 = {CL_NAT_INIT("\x49\x89\xc8\x49\x29\xd0\x49\xff\xc0", 9, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_4_3_2)), 870, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_4_3_2 = {CL_NAT_INIT("\x49\x89\xc8\x49\x29\xd0\x49\xff\xc0", 9, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_4_3_2)), 871, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_4_3_2(TH_PARAMS) { r4 = (uint64_t)((int64_t)r3 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_imul_rrr_4_3_2 = {CL_NAT_INIT("\x48\x89\xc8\x48\xd1\xf8\x4c\x8d\x42\xff\x4c\x0f\xaf\xc0\x49\xff\xc0", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_4_3_2)), 871, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_4_3_2 = {CL_NAT_INIT("\x48\x89\xc8\x48\xd1\xf8\x4c\x8d\x42\xff\x4c\x0f\xaf\xc0\x49\xff\xc0", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_4_3_2)), 872, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_4_3_3(TH_PARAMS) { r4 = r3 + r3 - 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_iadd_rrr_4_3_3 = {CL_NAT_INIT("\x4c\x8d\x04\x4d\xff\xff\xff\xff", 8, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_4_3_3)), 872, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_4_3_3 = {CL_NAT_INIT("\x4c\x8d\x04\x4d\xff\xff\xff\xff", 8, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_4_3_3)), 873, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_4_3_3(TH_PARAMS) { r4 = r3 - r3 + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_isub_rrr_4_3_3 = {CL_NAT_INIT("\x41\xb8\x01\x00\x00\x00", 6, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_4_3_3)), 873, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_4_3_3 = {CL_NAT_INIT("\x41\xb8\x01\x00\x00\x00", 6, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_4_3_3)), 874, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_4_3_3(TH_PARAMS) { r4 = (uint64_t)((int64_t)r3 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_imul_rrr_4_3_3 = {CL_NAT_INIT("\x4c\x8d\x41\xff\x48\x89\xc8\x48\xd1\xf8\x4c\x0f\xaf\xc0\x49\xff\xc0", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_4_3_3)), 874, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_4_3_3 = {CL_NAT_INIT("\x4c\x8d\x41\xff\x48\x89\xc8\x48\xd1\xf8\x4c\x0f\xaf\xc0\x49\xff\xc0", 17, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_4_3_3)), 875, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_4_3_4(TH_PARAMS) { r4 = r3 + r4 - 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_iadd_rrr_4_3_4 = {CL_NAT_INIT("\x49\x01\xc8\x49\xff\xc8", 6, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_4_3_4)), 875, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_4_3_4 = {CL_NAT_INIT("\x49\x01\xc8\x49\xff\xc8", 6, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_4_3_4)), 876, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_4_3_4(TH_PARAMS) { r4 = r3 - r4 + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_isub_rrr_4_3_4 = {CL_NAT_INIT("\x48\x89\xc8\x4c\x29\xc0\x48\xff\xc0\x49\x89\xc0", 12, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_4_3_4)), 876, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_4_3_4 = {CL_NAT_INIT("\x48\x89\xc8\x4c\x29\xc0\x48\xff\xc0\x49\x89\xc0", 12, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_4_3_4)), 877, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_4_3_4(TH_PARAMS) { r4 = (uint64_t)((int64_t)r3 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_imul_rrr_4_3_4 = {CL_NAT_INIT("\x48\x89\xc8\x48\xd1\xf8\x49\xff\xc8\x4c\x0f\xaf\xc0\x49\xff\xc0", 16, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_4_3_4)), 877, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_4_3_4 = {CL_NAT_INIT("\x48\x89\xc8\x48\xd1\xf8\x49\xff\xc8\x4c\x0f\xaf\xc0\x49\xff\xc0", 16, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_4_3_4)), 878, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_mov_rr_4_4(TH_PARAMS) { r4 = r4; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_mov_rr_4_4 = {CL_NAT_INIT("", 0, 0, 0) CL_TH_FN(CL_TH_R4(th_mov_rr_4_4)), 878, 0, {0,0,0,0}};
+static const Stencil st_mov_rr_4_4 = {CL_NAT_INIT("", 0, 0, 0) CL_TH_FN(CL_TH_R4(th_mov_rr_4_4)), 879, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rri_4_4(TH_PARAMS) { r4 = r4 + ip[0]; TH_NEXT(1); }
@@ -5609,7 +5623,7 @@ static __attribute__((unused)) CL_CC uint64_t th_iadd_rri_4_4(TH_PARAMS) { r4 = 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_iadd_rri_4_4[] = {{3,'X',0}};
 #endif
-static const Stencil st_iadd_rri_4_4 = {CL_NAT_INIT("\x4d\x8d\x80\x00\x00\x00\x00", 7, 1, ho_st_iadd_rri_4_4) CL_TH_FN(CL_TH_R4(th_iadd_rri_4_4)), 879, 1, {'X',0,0,0}};
+static const Stencil st_iadd_rri_4_4 = {CL_NAT_INIT("\x4d\x8d\x80\x00\x00\x00\x00", 7, 1, ho_st_iadd_rri_4_4) CL_TH_FN(CL_TH_R4(th_iadd_rri_4_4)), 880, 1, {'X',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_imul_rri_4_4(TH_PARAMS) { r4 = (r4 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
@@ -5618,19 +5632,19 @@ static __attribute__((unused)) CL_CC uint64_t th_imul_rri_4_4(TH_PARAMS) { r4 = 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_imul_rri_4_4[] = {{6,'X',0}};
 #endif
-static const Stencil st_imul_rri_4_4 = {CL_NAT_INIT("\x49\xff\xc8\x48\xc7\xc0\x00\x00\x00\x00\x4c\x0f\xaf\xc0\x49\xff\xc0", 17, 1, ho_st_imul_rri_4_4) CL_TH_FN(CL_TH_R4(th_imul_rri_4_4)), 880, 1, {'X',0,0,0}};
+static const Stencil st_imul_rri_4_4 = {CL_NAT_INIT("\x49\xff\xc8\x48\xc7\xc0\x00\x00\x00\x00\x4c\x0f\xaf\xc0\x49\xff\xc0", 17, 1, ho_st_imul_rri_4_4) CL_TH_FN(CL_TH_R4(th_imul_rri_4_4)), 881, 1, {'X',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_head_rr_4_4(TH_PARAMS) { r4 = P(r4)[1]; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_head_rr_4_4 = {CL_NAT_INIT("\x4d\x8b\x40\x08", 4, 0, 0) CL_TH_FN(CL_TH_R4(th_head_rr_4_4)), 881, 0, {0,0,0,0}};
+static const Stencil st_head_rr_4_4 = {CL_NAT_INIT("\x4d\x8b\x40\x08", 4, 0, 0) CL_TH_FN(CL_TH_R4(th_head_rr_4_4)), 882, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_tail_rr_4_4(TH_PARAMS) { r4 = P(r4)[2]; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_tail_rr_4_4 = {CL_NAT_INIT("\x4d\x8b\x40\x10", 4, 0, 0) CL_TH_FN(CL_TH_R4(th_tail_rr_4_4)), 882, 0, {0,0,0,0}};
+static const Stencil st_tail_rr_4_4 = {CL_NAT_INIT("\x4d\x8b\x40\x10", 4, 0, 0) CL_TH_FN(CL_TH_R4(th_tail_rr_4_4)), 883, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_upval_rr_4_4(TH_PARAMS) { r4 = *(V *)((char *)P(r4) + ((int64_t)ip[0])); TH_NEXT(1); }
@@ -5639,7 +5653,7 @@ static __attribute__((unused)) CL_CC uint64_t th_upval_rr_4_4(TH_PARAMS) { r4 = 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_upval_rr_4_4[] = {{3,'X',0}};
 #endif
-static const Stencil st_upval_rr_4_4 = {CL_NAT_INIT("\x4d\x8b\x80\x00\x00\x00\x00", 7, 1, ho_st_upval_rr_4_4) CL_TH_FN(CL_TH_R4(th_upval_rr_4_4)), 883, 1, {'X',0,0,0}};
+static const Stencil st_upval_rr_4_4 = {CL_NAT_INIT("\x4d\x8b\x80\x00\x00\x00\x00", 7, 1, ho_st_upval_rr_4_4) CL_TH_FN(CL_TH_R4(th_upval_rr_4_4)), 884, 1, {'X',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_vec_at_ci_4_4(TH_PARAMS) {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
@@ -5653,7 +5667,7 @@ static __attribute__((unused)) CL_CC uint64_t th_vec_at_ci_4_4(TH_PARAMS) {   ui
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_vec_at_ci_4_4[] = {{9,'X',0},{15,'J',-4},{50,'J',-4},{59,'X',0}};
 #endif
-static const Stencil st_vec_at_ci_4_4 = {CL_NAT_INIT("\x4c\x89\xc0\x48\xc1\xe8\x22\x48\x3d\x00\x00\x00\x00\x0f\x82\x00\x00\x00\x00\x49\x8b\x44\x24\x18\x4c\x89\xc3\x48\xd1\xeb\x49\xba\xf8\xff\xff\xff\x01\x00\x00\x00\x49\x21\xda\x42\xf6\x04\x10\xf0\x0f\x85\x00\x00\x00\x00\x4c\x01\xd0\x41\xb8\x00\x00\x00\x00\x4e\x8b\x04\xc0", 67, 4, ho_st_vec_at_ci_4_4) CL_TH_FN(CL_TH_R4(th_vec_at_ci_4_4)), 884, 2, {'X','J',0,0}};
+static const Stencil st_vec_at_ci_4_4 = {CL_NAT_INIT("\x4c\x89\xc0\x48\xc1\xe8\x22\x48\x3d\x00\x00\x00\x00\x0f\x82\x00\x00\x00\x00\x49\x8b\x44\x24\x18\x4c\x89\xc3\x48\xd1\xeb\x49\xba\xf8\xff\xff\xff\x01\x00\x00\x00\x49\x21\xda\x42\xf6\x04\x10\xf0\x0f\x85\x00\x00\x00\x00\x4c\x01\xd0\x41\xb8\x00\x00\x00\x00\x4e\x8b\x04\xc0", 67, 4, ho_st_vec_at_ci_4_4) CL_TH_FN(CL_TH_R4(th_vec_at_ci_4_4)), 885, 2, {'X','J',0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_br_nilt_rr_4_4(TH_PARAMS) { if (!((int64_t)r4 <  (int64_t)r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
@@ -5662,13 +5676,13 @@ static __attribute__((unused)) CL_CC uint64_t th_br_nilt_rr_4_4(TH_PARAMS) { if 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nilt_rr_4_4[] = {{1,'J',-4}};
 #endif
-static const Stencil st_br_nilt_rr_4_4 = {CL_NAT_INIT("\xe9\x00\x00\x00\x00", 5, 1, ho_st_br_nilt_rr_4_4) CL_TH_FN(CL_TH_R4(th_br_nilt_rr_4_4)), 885, 1, {'J',0,0,0}};
+static const Stencil st_br_nilt_rr_4_4 = {CL_NAT_INIT("\xe9\x00\x00\x00\x00", 5, 1, ho_st_br_nilt_rr_4_4) CL_TH_FN(CL_TH_R4(th_br_nilt_rr_4_4)), 886, 1, {'J',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_br_nile_rr_4_4(TH_PARAMS) { if (!((int64_t)r4 <= (int64_t)r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #endif
-static const Stencil st_br_nile_rr_4_4 = {CL_NAT_INIT("", 0, 0, 0) CL_TH_FN(CL_TH_R4(th_br_nile_rr_4_4)), 886, 1, {'J',0,0,0}};
+static const Stencil st_br_nile_rr_4_4 = {CL_NAT_INIT("", 0, 0, 0) CL_TH_FN(CL_TH_R4(th_br_nile_rr_4_4)), 887, 1, {'J',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_br_nigt_rr_4_4(TH_PARAMS) { if (!((int64_t)r4 >  (int64_t)r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
@@ -5677,19 +5691,19 @@ static __attribute__((unused)) CL_CC uint64_t th_br_nigt_rr_4_4(TH_PARAMS) { if 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nigt_rr_4_4[] = {{1,'J',-4}};
 #endif
-static const Stencil st_br_nigt_rr_4_4 = {CL_NAT_INIT("\xe9\x00\x00\x00\x00", 5, 1, ho_st_br_nigt_rr_4_4) CL_TH_FN(CL_TH_R4(th_br_nigt_rr_4_4)), 887, 1, {'J',0,0,0}};
+static const Stencil st_br_nigt_rr_4_4 = {CL_NAT_INIT("\xe9\x00\x00\x00\x00", 5, 1, ho_st_br_nigt_rr_4_4) CL_TH_FN(CL_TH_R4(th_br_nigt_rr_4_4)), 888, 1, {'J',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_br_nige_rr_4_4(TH_PARAMS) { if (!((int64_t)r4 >= (int64_t)r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #endif
-static const Stencil st_br_nige_rr_4_4 = {CL_NAT_INIT("", 0, 0, 0) CL_TH_FN(CL_TH_R4(th_br_nige_rr_4_4)), 888, 1, {'J',0,0,0}};
+static const Stencil st_br_nige_rr_4_4 = {CL_NAT_INIT("", 0, 0, 0) CL_TH_FN(CL_TH_R4(th_br_nige_rr_4_4)), 889, 1, {'J',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_br_nieq_rr_4_4(TH_PARAMS) { if (!(r4 == r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #endif
-static const Stencil st_br_nieq_rr_4_4 = {CL_NAT_INIT("", 0, 0, 0) CL_TH_FN(CL_TH_R4(th_br_nieq_rr_4_4)), 889, 1, {'J',0,0,0}};
+static const Stencil st_br_nieq_rr_4_4 = {CL_NAT_INIT("", 0, 0, 0) CL_TH_FN(CL_TH_R4(th_br_nieq_rr_4_4)), 890, 1, {'J',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_br_nine_rr_4_4(TH_PARAMS) { if (!(r4 != r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
@@ -5698,3109 +5712,3109 @@ static __attribute__((unused)) CL_CC uint64_t th_br_nine_rr_4_4(TH_PARAMS) { if 
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nine_rr_4_4[] = {{1,'J',-4}};
 #endif
-static const Stencil st_br_nine_rr_4_4 = {CL_NAT_INIT("\xe9\x00\x00\x00\x00", 5, 1, ho_st_br_nine_rr_4_4) CL_TH_FN(CL_TH_R4(th_br_nine_rr_4_4)), 890, 1, {'J',0,0,0}};
+static const Stencil st_br_nine_rr_4_4 = {CL_NAT_INIT("\xe9\x00\x00\x00\x00", 5, 1, ho_st_br_nine_rr_4_4) CL_TH_FN(CL_TH_R4(th_br_nine_rr_4_4)), 891, 1, {'J',0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_4_4_0(TH_PARAMS) { r4 = r4 + r0 - 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_iadd_rrr_4_4_0 = {CL_NAT_INIT("\x49\x01\xf8\x49\xff\xc8", 6, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_4_4_0)), 891, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_4_4_0 = {CL_NAT_INIT("\x49\x01\xf8\x49\xff\xc8", 6, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_4_4_0)), 892, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_4_4_0(TH_PARAMS) { r4 = r4 - r0 + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_isub_rrr_4_4_0 = {CL_NAT_INIT("\x49\x29\xf8\x49\xff\xc0", 6, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_4_4_0)), 892, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_4_4_0 = {CL_NAT_INIT("\x49\x29\xf8\x49\xff\xc0", 6, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_4_4_0)), 893, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_4_4_0(TH_PARAMS) { r4 = (uint64_t)((int64_t)r4 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_imul_rrr_4_4_0 = {CL_NAT_INIT("\x49\xd1\xf8\x48\x8d\x47\xff\x4c\x0f\xaf\xc0\x49\xff\xc0", 14, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_4_4_0)), 893, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_4_4_0 = {CL_NAT_INIT("\x49\xd1\xf8\x48\x8d\x47\xff\x4c\x0f\xaf\xc0\x49\xff\xc0", 14, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_4_4_0)), 894, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_4_4_1(TH_PARAMS) { r4 = r4 + r1 - 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_iadd_rrr_4_4_1 = {CL_NAT_INIT("\x49\x01\xf0\x49\xff\xc8", 6, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_4_4_1)), 894, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_4_4_1 = {CL_NAT_INIT("\x49\x01\xf0\x49\xff\xc8", 6, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_4_4_1)), 895, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_4_4_1(TH_PARAMS) { r4 = r4 - r1 + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_isub_rrr_4_4_1 = {CL_NAT_INIT("\x49\x29\xf0\x49\xff\xc0", 6, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_4_4_1)), 895, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_4_4_1 = {CL_NAT_INIT("\x49\x29\xf0\x49\xff\xc0", 6, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_4_4_1)), 896, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_4_4_1(TH_PARAMS) { r4 = (uint64_t)((int64_t)r4 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_imul_rrr_4_4_1 = {CL_NAT_INIT("\x49\xd1\xf8\x48\x8d\x46\xff\x4c\x0f\xaf\xc0\x49\xff\xc0", 14, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_4_4_1)), 896, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_4_4_1 = {CL_NAT_INIT("\x49\xd1\xf8\x48\x8d\x46\xff\x4c\x0f\xaf\xc0\x49\xff\xc0", 14, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_4_4_1)), 897, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_4_4_2(TH_PARAMS) { r4 = r4 + r2 - 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_iadd_rrr_4_4_2 = {CL_NAT_INIT("\x49\x01\xd0\x49\xff\xc8", 6, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_4_4_2)), 897, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_4_4_2 = {CL_NAT_INIT("\x49\x01\xd0\x49\xff\xc8", 6, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_4_4_2)), 898, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_4_4_2(TH_PARAMS) { r4 = r4 - r2 + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_isub_rrr_4_4_2 = {CL_NAT_INIT("\x49\x29\xd0\x49\xff\xc0", 6, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_4_4_2)), 898, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_4_4_2 = {CL_NAT_INIT("\x49\x29\xd0\x49\xff\xc0", 6, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_4_4_2)), 899, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_4_4_2(TH_PARAMS) { r4 = (uint64_t)((int64_t)r4 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_imul_rrr_4_4_2 = {CL_NAT_INIT("\x49\xd1\xf8\x48\x8d\x42\xff\x4c\x0f\xaf\xc0\x49\xff\xc0", 14, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_4_4_2)), 899, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_4_4_2 = {CL_NAT_INIT("\x49\xd1\xf8\x48\x8d\x42\xff\x4c\x0f\xaf\xc0\x49\xff\xc0", 14, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_4_4_2)), 900, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_4_4_3(TH_PARAMS) { r4 = r4 + r3 - 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_iadd_rrr_4_4_3 = {CL_NAT_INIT("\x49\x01\xc8\x49\xff\xc8", 6, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_4_4_3)), 900, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_4_4_3 = {CL_NAT_INIT("\x49\x01\xc8\x49\xff\xc8", 6, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_4_4_3)), 901, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_4_4_3(TH_PARAMS) { r4 = r4 - r3 + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_isub_rrr_4_4_3 = {CL_NAT_INIT("\x49\x29\xc8\x49\xff\xc0", 6, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_4_4_3)), 901, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_4_4_3 = {CL_NAT_INIT("\x49\x29\xc8\x49\xff\xc0", 6, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_4_4_3)), 902, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_4_4_3(TH_PARAMS) { r4 = (uint64_t)((int64_t)r4 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_imul_rrr_4_4_3 = {CL_NAT_INIT("\x49\xd1\xf8\x48\x8d\x41\xff\x4c\x0f\xaf\xc0\x49\xff\xc0", 14, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_4_4_3)), 902, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_4_4_3 = {CL_NAT_INIT("\x49\xd1\xf8\x48\x8d\x41\xff\x4c\x0f\xaf\xc0\x49\xff\xc0", 14, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_4_4_3)), 903, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_iadd_rrr_4_4_4(TH_PARAMS) { r4 = r4 + r4 - 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_iadd_rrr_4_4_4 = {CL_NAT_INIT("\x4e\x8d\x04\x45\xff\xff\xff\xff", 8, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_4_4_4)), 903, 0, {0,0,0,0}};
+static const Stencil st_iadd_rrr_4_4_4 = {CL_NAT_INIT("\x4e\x8d\x04\x45\xff\xff\xff\xff", 8, 0, 0) CL_TH_FN(CL_TH_R4(th_iadd_rrr_4_4_4)), 904, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_isub_rrr_4_4_4(TH_PARAMS) { r4 = r4 - r4 + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_isub_rrr_4_4_4 = {CL_NAT_INIT("\x41\xb8\x01\x00\x00\x00", 6, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_4_4_4)), 904, 0, {0,0,0,0}};
+static const Stencil st_isub_rrr_4_4_4 = {CL_NAT_INIT("\x41\xb8\x01\x00\x00\x00", 6, 0, 0) CL_TH_FN(CL_TH_R4(th_isub_rrr_4_4_4)), 905, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_imul_rrr_4_4_4(TH_PARAMS) { r4 = (uint64_t)((int64_t)r4 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_imul_rrr_4_4_4 = {CL_NAT_INIT("\x4c\x89\xc0\x48\xd1\xf8\x49\xff\xc8\x4c\x0f\xaf\xc0\x49\xff\xc0", 16, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_4_4_4)), 905, 0, {0,0,0,0}};
+static const Stencil st_imul_rrr_4_4_4 = {CL_NAT_INIT("\x4c\x89\xc0\x48\xd1\xf8\x49\xff\xc8\x4c\x0f\xaf\xc0\x49\xff\xc0", 16, 0, 0) CL_TH_FN(CL_TH_R4(th_imul_rrr_4_4_4)), 906, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_get_fx_0(TH_PARAMS) { fx = f0; TH_NEXT(0); }
 #endif
-static const Stencil st_get_fx_0 = {CL_NAT_INIT("\x0f\x28\xf0", 3, 0, 0) CL_TH_FN(&th_get_fx_0), 906, 0, {0,0,0,0}};
+static const Stencil st_get_fx_0 = {CL_NAT_INIT("\x0f\x28\xf0", 3, 0, 0) CL_TH_FN(&th_get_fx_0), 907, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_put_fx_0(TH_PARAMS) { f0 = fx; TH_NEXT(0); }
 #endif
-static const Stencil st_put_fx_0 = {CL_NAT_INIT("\x0f\x28\xc6", 3, 0, 0) CL_TH_FN(&th_put_fx_0), 907, 0, {0,0,0,0}};
+static const Stencil st_put_fx_0 = {CL_NAT_INIT("\x0f\x28\xc6", 3, 0, 0) CL_TH_FN(&th_put_fx_0), 908, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_get_fy_0(TH_PARAMS) { fy = f0; TH_NEXT(0); }
 #endif
-static const Stencil st_get_fy_0 = {CL_NAT_INIT("\x0f\x28\xf8", 3, 0, 0) CL_TH_FN(&th_get_fy_0), 908, 0, {0,0,0,0}};
+static const Stencil st_get_fy_0 = {CL_NAT_INIT("\x0f\x28\xf8", 3, 0, 0) CL_TH_FN(&th_get_fy_0), 909, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fimm64_f_0(TH_PARAMS) { f0 = th_f64(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_fimm64_f_0[] = {{2,'L',0}};
 #endif
-static const Stencil st_fimm64_f_0 = {CL_NAT_INIT("\x48\xb8\x00\x00\x00\x00\x00\x00\x00\x00\x66\x48\x0f\x6e\xc0", 15, 1, ho_st_fimm64_f_0) CL_TH_FN(&th_fimm64_f_0), 909, 1, {'L',0,0,0}};
+static const Stencil st_fimm64_f_0 = {CL_NAT_INIT("\x48\xb8\x00\x00\x00\x00\x00\x00\x00\x00\x66\x48\x0f\x6e\xc0", 15, 1, ho_st_fimm64_f_0) CL_TH_FN(&th_fimm64_f_0), 910, 1, {'L',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fload_f_0(TH_PARAMS) { f0 = (*(double *)((char *)fp + (int64_t)ip[0])); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_fload_f_0[] = {{5,'X',0}};
 #endif
-static const Stencil st_fload_f_0 = {CL_NAT_INIT("\xf2\x41\x0f\x10\x85\x00\x00\x00\x00", 9, 1, ho_st_fload_f_0) CL_TH_FN(&th_fload_f_0), 910, 1, {'X',0,0,0}};
+static const Stencil st_fload_f_0 = {CL_NAT_INIT("\xf2\x41\x0f\x10\x85\x00\x00\x00\x00", 9, 1, ho_st_fload_f_0) CL_TH_FN(&th_fload_f_0), 911, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fstore_f_0(TH_PARAMS) { (*(double *)((char *)fp + (int64_t)ip[0])) = f0; TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_fstore_f_0[] = {{5,'X',0}};
 #endif
-static const Stencil st_fstore_f_0 = {CL_NAT_INIT("\xf2\x41\x0f\x11\x85\x00\x00\x00\x00", 9, 1, ho_st_fstore_f_0) CL_TH_FN(&th_fstore_f_0), 911, 1, {'X',0,0,0}};
+static const Stencil st_fstore_f_0 = {CL_NAT_INIT("\xf2\x41\x0f\x11\x85\x00\x00\x00\x00", 9, 1, ho_st_fstore_f_0) CL_TH_FN(&th_fstore_f_0), 912, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fadd_fx_0(TH_PARAMS) { f0 = f0 + fx; TH_NEXT(0); }
 #endif
-static const Stencil st_fadd_fx_0 = {CL_NAT_INIT("\xf2\x0f\x58\xc6", 4, 0, 0) CL_TH_FN(&th_fadd_fx_0), 912, 0, {0,0,0,0}};
+static const Stencil st_fadd_fx_0 = {CL_NAT_INIT("\xf2\x0f\x58\xc6", 4, 0, 0) CL_TH_FN(&th_fadd_fx_0), 913, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsub_fx_0(TH_PARAMS) { f0 = f0 - fx; TH_NEXT(0); }
 #endif
-static const Stencil st_fsub_fx_0 = {CL_NAT_INIT("\xf2\x0f\x5c\xc6", 4, 0, 0) CL_TH_FN(&th_fsub_fx_0), 913, 0, {0,0,0,0}};
+static const Stencil st_fsub_fx_0 = {CL_NAT_INIT("\xf2\x0f\x5c\xc6", 4, 0, 0) CL_TH_FN(&th_fsub_fx_0), 914, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmul_fx_0(TH_PARAMS) { f0 = f0 * fx; TH_NEXT(0); }
 #endif
-static const Stencil st_fmul_fx_0 = {CL_NAT_INIT("\xf2\x0f\x59\xc6", 4, 0, 0) CL_TH_FN(&th_fmul_fx_0), 914, 0, {0,0,0,0}};
+static const Stencil st_fmul_fx_0 = {CL_NAT_INIT("\xf2\x0f\x59\xc6", 4, 0, 0) CL_TH_FN(&th_fmul_fx_0), 915, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fdiv_fx_0(TH_PARAMS) { f0 = f0 / fx; TH_NEXT(0); }
 #endif
-static const Stencil st_fdiv_fx_0 = {CL_NAT_INIT("\xf2\x0f\x5e\xc6", 4, 0, 0) CL_TH_FN(&th_fdiv_fx_0), 915, 0, {0,0,0,0}};
+static const Stencil st_fdiv_fx_0 = {CL_NAT_INIT("\xf2\x0f\x5e\xc6", 4, 0, 0) CL_TH_FN(&th_fdiv_fx_0), 916, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmov_fm_0(TH_PARAMS) { f0 = th_f64(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_fmov_fm_0[] = {{4,'M',-4}};
 #endif
-static const Stencil st_fmov_fm_0 = {CL_NAT_INIT("\xf2\x0f\x10\x05\x00\x00\x00\x00", 8, 1, ho_st_fmov_fm_0) CL_TH_FN(&th_fmov_fm_0), 916, 1, {'M',0,0,0}};
+static const Stencil st_fmov_fm_0 = {CL_NAT_INIT("\xf2\x0f\x10\x05\x00\x00\x00\x00", 8, 1, ho_st_fmov_fm_0) CL_TH_FN(&th_fmov_fm_0), 917, 1, {'M',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fadd_fm_0(TH_PARAMS) { f0 = f0 + th_f64(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_fadd_fm_0[] = {{4,'M',-4}};
 #endif
-static const Stencil st_fadd_fm_0 = {CL_NAT_INIT("\xf2\x0f\x58\x05\x00\x00\x00\x00", 8, 1, ho_st_fadd_fm_0) CL_TH_FN(&th_fadd_fm_0), 917, 1, {'M',0,0,0}};
+static const Stencil st_fadd_fm_0 = {CL_NAT_INIT("\xf2\x0f\x58\x05\x00\x00\x00\x00", 8, 1, ho_st_fadd_fm_0) CL_TH_FN(&th_fadd_fm_0), 918, 1, {'M',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsub_fm_0(TH_PARAMS) { f0 = f0 - th_f64(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_fsub_fm_0[] = {{4,'M',-4}};
 #endif
-static const Stencil st_fsub_fm_0 = {CL_NAT_INIT("\xf2\x0f\x5c\x05\x00\x00\x00\x00", 8, 1, ho_st_fsub_fm_0) CL_TH_FN(&th_fsub_fm_0), 918, 1, {'M',0,0,0}};
+static const Stencil st_fsub_fm_0 = {CL_NAT_INIT("\xf2\x0f\x5c\x05\x00\x00\x00\x00", 8, 1, ho_st_fsub_fm_0) CL_TH_FN(&th_fsub_fm_0), 919, 1, {'M',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmul_fm_0(TH_PARAMS) { f0 = f0 * th_f64(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_fmul_fm_0[] = {{4,'M',-4}};
 #endif
-static const Stencil st_fmul_fm_0 = {CL_NAT_INIT("\xf2\x0f\x59\x05\x00\x00\x00\x00", 8, 1, ho_st_fmul_fm_0) CL_TH_FN(&th_fmul_fm_0), 919, 1, {'M',0,0,0}};
+static const Stencil st_fmul_fm_0 = {CL_NAT_INIT("\xf2\x0f\x59\x05\x00\x00\x00\x00", 8, 1, ho_st_fmul_fm_0) CL_TH_FN(&th_fmul_fm_0), 920, 1, {'M',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fdiv_fm_0(TH_PARAMS) { f0 = f0 / th_f64(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_fdiv_fm_0[] = {{4,'M',-4}};
 #endif
-static const Stencil st_fdiv_fm_0 = {CL_NAT_INIT("\xf2\x0f\x5e\x05\x00\x00\x00\x00", 8, 1, ho_st_fdiv_fm_0) CL_TH_FN(&th_fdiv_fm_0), 920, 1, {'M',0,0,0}};
+static const Stencil st_fdiv_fm_0 = {CL_NAT_INIT("\xf2\x0f\x5e\x05\x00\x00\x00\x00", 8, 1, ho_st_fdiv_fm_0) CL_TH_FN(&th_fdiv_fm_0), 921, 1, {'M',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_itof_fr_0_0(TH_PARAMS) { f0 = (double)NUM(r0); TH_NEXT(0); }
 #endif
-static const Stencil st_itof_fr_0_0 = {CL_NAT_INIT("\x48\x89\xf8\x48\xd1\xf8\xf2\x48\x0f\x2a\xc0", 11, 0, 0) CL_TH_FN(&th_itof_fr_0_0), 921, 0, {0,0,0,0}};
+static const Stencil st_itof_fr_0_0 = {CL_NAT_INIT("\x48\x89\xf8\x48\xd1\xf8\xf2\x48\x0f\x2a\xc0", 11, 0, 0) CL_TH_FN(&th_itof_fr_0_0), 922, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_itof_fr_0_1(TH_PARAMS) { f0 = (double)NUM(r1); TH_NEXT(0); }
 #endif
-static const Stencil st_itof_fr_0_1 = {CL_NAT_INIT("\x48\x89\xf0\x48\xd1\xf8\xf2\x48\x0f\x2a\xc0", 11, 0, 0) CL_TH_FN(&th_itof_fr_0_1), 922, 0, {0,0,0,0}};
+static const Stencil st_itof_fr_0_1 = {CL_NAT_INIT("\x48\x89\xf0\x48\xd1\xf8\xf2\x48\x0f\x2a\xc0", 11, 0, 0) CL_TH_FN(&th_itof_fr_0_1), 923, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_itof_fr_0_2(TH_PARAMS) { f0 = (double)NUM(r2); TH_NEXT(0); }
 #endif
-static const Stencil st_itof_fr_0_2 = {CL_NAT_INIT("\x48\x89\xd0\x48\xd1\xf8\xf2\x48\x0f\x2a\xc0", 11, 0, 0) CL_TH_FN(&th_itof_fr_0_2), 923, 0, {0,0,0,0}};
+static const Stencil st_itof_fr_0_2 = {CL_NAT_INIT("\x48\x89\xd0\x48\xd1\xf8\xf2\x48\x0f\x2a\xc0", 11, 0, 0) CL_TH_FN(&th_itof_fr_0_2), 924, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_itof_fr_0_3(TH_PARAMS) { f0 = (double)NUM(r3); TH_NEXT(0); }
 #endif
-static const Stencil st_itof_fr_0_3 = {CL_NAT_INIT("\x48\x89\xc8\x48\xd1\xf8\xf2\x48\x0f\x2a\xc0", 11, 0, 0) CL_TH_FN(&th_itof_fr_0_3), 924, 0, {0,0,0,0}};
+static const Stencil st_itof_fr_0_3 = {CL_NAT_INIT("\x48\x89\xc8\x48\xd1\xf8\xf2\x48\x0f\x2a\xc0", 11, 0, 0) CL_TH_FN(&th_itof_fr_0_3), 925, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_itof_fr_0_4(TH_PARAMS) { f0 = (double)NUM(r4); TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_itof_fr_0_4 = {CL_NAT_INIT("\x4c\x89\xc0\x48\xd1\xf8\xf2\x48\x0f\x2a\xc0", 11, 0, 0) CL_TH_FN(CL_TH_R4(th_itof_fr_0_4)), 925, 0, {0,0,0,0}};
+static const Stencil st_itof_fr_0_4 = {CL_NAT_INIT("\x4c\x89\xc0\x48\xd1\xf8\xf2\x48\x0f\x2a\xc0", 11, 0, 0) CL_TH_FN(CL_TH_R4(th_itof_fr_0_4)), 926, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmov_ff_0_0(TH_PARAMS) { f0 = f0; TH_NEXT(0); }
 #endif
-static const Stencil st_fmov_ff_0_0 = {CL_NAT_INIT("", 0, 0, 0) CL_TH_FN(&th_fmov_ff_0_0), 926, 0, {0,0,0,0}};
+static const Stencil st_fmov_ff_0_0 = {CL_NAT_INIT("", 0, 0, 0) CL_TH_FN(&th_fmov_ff_0_0), 927, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fadd_ff_0_0(TH_PARAMS) { f0 = f0 + f0; TH_NEXT(0); }
 #endif
-static const Stencil st_fadd_ff_0_0 = {CL_NAT_INIT("\xf2\x0f\x58\xc0", 4, 0, 0) CL_TH_FN(&th_fadd_ff_0_0), 927, 0, {0,0,0,0}};
+static const Stencil st_fadd_ff_0_0 = {CL_NAT_INIT("\xf2\x0f\x58\xc0", 4, 0, 0) CL_TH_FN(&th_fadd_ff_0_0), 928, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsub_ff_0_0(TH_PARAMS) { f0 = f0 - f0; TH_NEXT(0); }
 #endif
-static const Stencil st_fsub_ff_0_0 = {CL_NAT_INIT("\xf2\x0f\x5c\xc0", 4, 0, 0) CL_TH_FN(&th_fsub_ff_0_0), 928, 0, {0,0,0,0}};
+static const Stencil st_fsub_ff_0_0 = {CL_NAT_INIT("\xf2\x0f\x5c\xc0", 4, 0, 0) CL_TH_FN(&th_fsub_ff_0_0), 929, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmul_ff_0_0(TH_PARAMS) { f0 = f0 * f0; TH_NEXT(0); }
 #endif
-static const Stencil st_fmul_ff_0_0 = {CL_NAT_INIT("\xf2\x0f\x59\xc0", 4, 0, 0) CL_TH_FN(&th_fmul_ff_0_0), 929, 0, {0,0,0,0}};
+static const Stencil st_fmul_ff_0_0 = {CL_NAT_INIT("\xf2\x0f\x59\xc0", 4, 0, 0) CL_TH_FN(&th_fmul_ff_0_0), 930, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fdiv_ff_0_0(TH_PARAMS) { f0 = f0 / f0; TH_NEXT(0); }
 #endif
-static const Stencil st_fdiv_ff_0_0 = {CL_NAT_INIT("\xf2\x0f\x5e\xc0", 4, 0, 0) CL_TH_FN(&th_fdiv_ff_0_0), 930, 0, {0,0,0,0}};
+static const Stencil st_fdiv_ff_0_0 = {CL_NAT_INIT("\xf2\x0f\x5e\xc0", 4, 0, 0) CL_TH_FN(&th_fdiv_ff_0_0), 931, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsqrt_ff_0_0(TH_PARAMS) { f0 = cl_sqrt(f0); TH_NEXT(0); }
 #endif
-static const Stencil st_fsqrt_ff_0_0 = {CL_NAT_INIT("\xf2\x0f\x51\xc0", 4, 0, 0) CL_TH_FN(&th_fsqrt_ff_0_0), 931, 0, {0,0,0,0}};
+static const Stencil st_fsqrt_ff_0_0 = {CL_NAT_INIT("\xf2\x0f\x51\xc0", 4, 0, 0) CL_TH_FN(&th_fsqrt_ff_0_0), 932, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nflt_ff_0_0(TH_PARAMS) { if (UNLIKELY(!(f0 <  f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nflt_ff_0_0[] = {{1,'J',-4}};
 #endif
-static const Stencil st_br_nflt_ff_0_0 = {CL_NAT_INIT("\xe9\x00\x00\x00\x00", 5, 1, ho_st_br_nflt_ff_0_0) CL_TH_FN(&th_br_nflt_ff_0_0), 932, 1, {'J',0,0,0}};
+static const Stencil st_br_nflt_ff_0_0 = {CL_NAT_INIT("\xe9\x00\x00\x00\x00", 5, 1, ho_st_br_nflt_ff_0_0) CL_TH_FN(&th_br_nflt_ff_0_0), 933, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfle_ff_0_0(TH_PARAMS) { if (UNLIKELY(!(f0 <= f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfle_ff_0_0[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfle_ff_0_0 = {CL_NAT_INIT("\x66\x0f\x2e\xc0\x0f\x8a\x00\x00\x00\x00", 10, 1, ho_st_br_nfle_ff_0_0) CL_TH_FN(&th_br_nfle_ff_0_0), 933, 1, {'J',0,0,0}};
+static const Stencil st_br_nfle_ff_0_0 = {CL_NAT_INIT("\x66\x0f\x2e\xc0\x0f\x8a\x00\x00\x00\x00", 10, 1, ho_st_br_nfle_ff_0_0) CL_TH_FN(&th_br_nfle_ff_0_0), 934, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfgt_ff_0_0(TH_PARAMS) { if (UNLIKELY(!(f0 >  f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfgt_ff_0_0[] = {{1,'J',-4}};
 #endif
-static const Stencil st_br_nfgt_ff_0_0 = {CL_NAT_INIT("\xe9\x00\x00\x00\x00", 5, 1, ho_st_br_nfgt_ff_0_0) CL_TH_FN(&th_br_nfgt_ff_0_0), 934, 1, {'J',0,0,0}};
+static const Stencil st_br_nfgt_ff_0_0 = {CL_NAT_INIT("\xe9\x00\x00\x00\x00", 5, 1, ho_st_br_nfgt_ff_0_0) CL_TH_FN(&th_br_nfgt_ff_0_0), 935, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfge_ff_0_0(TH_PARAMS) { if (UNLIKELY(!(f0 >= f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfge_ff_0_0[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfge_ff_0_0 = {CL_NAT_INIT("\x66\x0f\x2e\xc0\x0f\x8a\x00\x00\x00\x00", 10, 1, ho_st_br_nfge_ff_0_0) CL_TH_FN(&th_br_nfge_ff_0_0), 935, 1, {'J',0,0,0}};
+static const Stencil st_br_nfge_ff_0_0 = {CL_NAT_INIT("\x66\x0f\x2e\xc0\x0f\x8a\x00\x00\x00\x00", 10, 1, ho_st_br_nfge_ff_0_0) CL_TH_FN(&th_br_nfge_ff_0_0), 936, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfeq_ff_0_0(TH_PARAMS) { if (UNLIKELY(!(f0 == f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfeq_ff_0_0[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfeq_ff_0_0 = {CL_NAT_INIT("\x66\x0f\x2e\xc0\x0f\x8a\x00\x00\x00\x00", 10, 1, ho_st_br_nfeq_ff_0_0) CL_TH_FN(&th_br_nfeq_ff_0_0), 936, 1, {'J',0,0,0}};
+static const Stencil st_br_nfeq_ff_0_0 = {CL_NAT_INIT("\x66\x0f\x2e\xc0\x0f\x8a\x00\x00\x00\x00", 10, 1, ho_st_br_nfeq_ff_0_0) CL_TH_FN(&th_br_nfeq_ff_0_0), 937, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfne_ff_0_0(TH_PARAMS) { if (UNLIKELY(!(f0 != f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfne_ff_0_0[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfne_ff_0_0 = {CL_NAT_INIT("\x66\x0f\x2e\xc0\x0f\x8b\x00\x00\x00\x00", 10, 1, ho_st_br_nfne_ff_0_0) CL_TH_FN(&th_br_nfne_ff_0_0), 937, 1, {'J',0,0,0}};
+static const Stencil st_br_nfne_ff_0_0 = {CL_NAT_INIT("\x66\x0f\x2e\xc0\x0f\x8b\x00\x00\x00\x00", 10, 1, ho_st_br_nfne_ff_0_0) CL_TH_FN(&th_br_nfne_ff_0_0), 938, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmov_ff_0_1(TH_PARAMS) { f0 = f1; TH_NEXT(0); }
 #endif
-static const Stencil st_fmov_ff_0_1 = {CL_NAT_INIT("\x0f\x28\xc1", 3, 0, 0) CL_TH_FN(&th_fmov_ff_0_1), 938, 0, {0,0,0,0}};
+static const Stencil st_fmov_ff_0_1 = {CL_NAT_INIT("\x0f\x28\xc1", 3, 0, 0) CL_TH_FN(&th_fmov_ff_0_1), 939, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fadd_ff_0_1(TH_PARAMS) { f0 = f0 + f1; TH_NEXT(0); }
 #endif
-static const Stencil st_fadd_ff_0_1 = {CL_NAT_INIT("\xf2\x0f\x58\xc1", 4, 0, 0) CL_TH_FN(&th_fadd_ff_0_1), 939, 0, {0,0,0,0}};
+static const Stencil st_fadd_ff_0_1 = {CL_NAT_INIT("\xf2\x0f\x58\xc1", 4, 0, 0) CL_TH_FN(&th_fadd_ff_0_1), 940, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsub_ff_0_1(TH_PARAMS) { f0 = f0 - f1; TH_NEXT(0); }
 #endif
-static const Stencil st_fsub_ff_0_1 = {CL_NAT_INIT("\xf2\x0f\x5c\xc1", 4, 0, 0) CL_TH_FN(&th_fsub_ff_0_1), 940, 0, {0,0,0,0}};
+static const Stencil st_fsub_ff_0_1 = {CL_NAT_INIT("\xf2\x0f\x5c\xc1", 4, 0, 0) CL_TH_FN(&th_fsub_ff_0_1), 941, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmul_ff_0_1(TH_PARAMS) { f0 = f0 * f1; TH_NEXT(0); }
 #endif
-static const Stencil st_fmul_ff_0_1 = {CL_NAT_INIT("\xf2\x0f\x59\xc1", 4, 0, 0) CL_TH_FN(&th_fmul_ff_0_1), 941, 0, {0,0,0,0}};
+static const Stencil st_fmul_ff_0_1 = {CL_NAT_INIT("\xf2\x0f\x59\xc1", 4, 0, 0) CL_TH_FN(&th_fmul_ff_0_1), 942, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fdiv_ff_0_1(TH_PARAMS) { f0 = f0 / f1; TH_NEXT(0); }
 #endif
-static const Stencil st_fdiv_ff_0_1 = {CL_NAT_INIT("\xf2\x0f\x5e\xc1", 4, 0, 0) CL_TH_FN(&th_fdiv_ff_0_1), 942, 0, {0,0,0,0}};
+static const Stencil st_fdiv_ff_0_1 = {CL_NAT_INIT("\xf2\x0f\x5e\xc1", 4, 0, 0) CL_TH_FN(&th_fdiv_ff_0_1), 943, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsqrt_ff_0_1(TH_PARAMS) { f0 = cl_sqrt(f1); TH_NEXT(0); }
 #endif
-static const Stencil st_fsqrt_ff_0_1 = {CL_NAT_INIT("\xf2\x0f\x51\xc1", 4, 0, 0) CL_TH_FN(&th_fsqrt_ff_0_1), 943, 0, {0,0,0,0}};
+static const Stencil st_fsqrt_ff_0_1 = {CL_NAT_INIT("\xf2\x0f\x51\xc1", 4, 0, 0) CL_TH_FN(&th_fsqrt_ff_0_1), 944, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nflt_ff_0_1(TH_PARAMS) { if (UNLIKELY(!(f0 <  f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nflt_ff_0_1[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nflt_ff_0_1 = {CL_NAT_INIT("\x66\x0f\x2e\xc8\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nflt_ff_0_1) CL_TH_FN(&th_br_nflt_ff_0_1), 944, 1, {'J',0,0,0}};
+static const Stencil st_br_nflt_ff_0_1 = {CL_NAT_INIT("\x66\x0f\x2e\xc8\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nflt_ff_0_1) CL_TH_FN(&th_br_nflt_ff_0_1), 945, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfle_ff_0_1(TH_PARAMS) { if (UNLIKELY(!(f0 <= f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfle_ff_0_1[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfle_ff_0_1 = {CL_NAT_INIT("\x66\x0f\x2e\xc8\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfle_ff_0_1) CL_TH_FN(&th_br_nfle_ff_0_1), 945, 1, {'J',0,0,0}};
+static const Stencil st_br_nfle_ff_0_1 = {CL_NAT_INIT("\x66\x0f\x2e\xc8\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfle_ff_0_1) CL_TH_FN(&th_br_nfle_ff_0_1), 946, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfgt_ff_0_1(TH_PARAMS) { if (UNLIKELY(!(f0 >  f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfgt_ff_0_1[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfgt_ff_0_1 = {CL_NAT_INIT("\x66\x0f\x2e\xc1\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nfgt_ff_0_1) CL_TH_FN(&th_br_nfgt_ff_0_1), 946, 1, {'J',0,0,0}};
+static const Stencil st_br_nfgt_ff_0_1 = {CL_NAT_INIT("\x66\x0f\x2e\xc1\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nfgt_ff_0_1) CL_TH_FN(&th_br_nfgt_ff_0_1), 947, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfge_ff_0_1(TH_PARAMS) { if (UNLIKELY(!(f0 >= f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfge_ff_0_1[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfge_ff_0_1 = {CL_NAT_INIT("\x66\x0f\x2e\xc1\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfge_ff_0_1) CL_TH_FN(&th_br_nfge_ff_0_1), 947, 1, {'J',0,0,0}};
+static const Stencil st_br_nfge_ff_0_1 = {CL_NAT_INIT("\x66\x0f\x2e\xc1\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfge_ff_0_1) CL_TH_FN(&th_br_nfge_ff_0_1), 948, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfeq_ff_0_1(TH_PARAMS) { if (UNLIKELY(!(f0 == f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfeq_ff_0_1[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nfeq_ff_0_1 = {CL_NAT_INIT("\x66\x0f\x2e\xc1\x75\x07\x7a\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfeq_ff_0_1) CL_TH_FN(&th_br_nfeq_ff_0_1), 948, 1, {'J',0,0,0}};
+static const Stencil st_br_nfeq_ff_0_1 = {CL_NAT_INIT("\x66\x0f\x2e\xc1\x75\x07\x7a\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfeq_ff_0_1) CL_TH_FN(&th_br_nfeq_ff_0_1), 949, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfne_ff_0_1(TH_PARAMS) { if (UNLIKELY(!(f0 != f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfne_ff_0_1[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nfne_ff_0_1 = {CL_NAT_INIT("\x66\x0f\x2e\xc1\x75\x02\x7b\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfne_ff_0_1) CL_TH_FN(&th_br_nfne_ff_0_1), 949, 1, {'J',0,0,0}};
+static const Stencil st_br_nfne_ff_0_1 = {CL_NAT_INIT("\x66\x0f\x2e\xc1\x75\x02\x7b\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfne_ff_0_1) CL_TH_FN(&th_br_nfne_ff_0_1), 950, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmov_ff_0_2(TH_PARAMS) { f0 = f2; TH_NEXT(0); }
 #endif
-static const Stencil st_fmov_ff_0_2 = {CL_NAT_INIT("\x0f\x28\xc2", 3, 0, 0) CL_TH_FN(&th_fmov_ff_0_2), 950, 0, {0,0,0,0}};
+static const Stencil st_fmov_ff_0_2 = {CL_NAT_INIT("\x0f\x28\xc2", 3, 0, 0) CL_TH_FN(&th_fmov_ff_0_2), 951, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fadd_ff_0_2(TH_PARAMS) { f0 = f0 + f2; TH_NEXT(0); }
 #endif
-static const Stencil st_fadd_ff_0_2 = {CL_NAT_INIT("\xf2\x0f\x58\xc2", 4, 0, 0) CL_TH_FN(&th_fadd_ff_0_2), 951, 0, {0,0,0,0}};
+static const Stencil st_fadd_ff_0_2 = {CL_NAT_INIT("\xf2\x0f\x58\xc2", 4, 0, 0) CL_TH_FN(&th_fadd_ff_0_2), 952, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsub_ff_0_2(TH_PARAMS) { f0 = f0 - f2; TH_NEXT(0); }
 #endif
-static const Stencil st_fsub_ff_0_2 = {CL_NAT_INIT("\xf2\x0f\x5c\xc2", 4, 0, 0) CL_TH_FN(&th_fsub_ff_0_2), 952, 0, {0,0,0,0}};
+static const Stencil st_fsub_ff_0_2 = {CL_NAT_INIT("\xf2\x0f\x5c\xc2", 4, 0, 0) CL_TH_FN(&th_fsub_ff_0_2), 953, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmul_ff_0_2(TH_PARAMS) { f0 = f0 * f2; TH_NEXT(0); }
 #endif
-static const Stencil st_fmul_ff_0_2 = {CL_NAT_INIT("\xf2\x0f\x59\xc2", 4, 0, 0) CL_TH_FN(&th_fmul_ff_0_2), 953, 0, {0,0,0,0}};
+static const Stencil st_fmul_ff_0_2 = {CL_NAT_INIT("\xf2\x0f\x59\xc2", 4, 0, 0) CL_TH_FN(&th_fmul_ff_0_2), 954, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fdiv_ff_0_2(TH_PARAMS) { f0 = f0 / f2; TH_NEXT(0); }
 #endif
-static const Stencil st_fdiv_ff_0_2 = {CL_NAT_INIT("\xf2\x0f\x5e\xc2", 4, 0, 0) CL_TH_FN(&th_fdiv_ff_0_2), 954, 0, {0,0,0,0}};
+static const Stencil st_fdiv_ff_0_2 = {CL_NAT_INIT("\xf2\x0f\x5e\xc2", 4, 0, 0) CL_TH_FN(&th_fdiv_ff_0_2), 955, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsqrt_ff_0_2(TH_PARAMS) { f0 = cl_sqrt(f2); TH_NEXT(0); }
 #endif
-static const Stencil st_fsqrt_ff_0_2 = {CL_NAT_INIT("\xf2\x0f\x51\xc2", 4, 0, 0) CL_TH_FN(&th_fsqrt_ff_0_2), 955, 0, {0,0,0,0}};
+static const Stencil st_fsqrt_ff_0_2 = {CL_NAT_INIT("\xf2\x0f\x51\xc2", 4, 0, 0) CL_TH_FN(&th_fsqrt_ff_0_2), 956, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nflt_ff_0_2(TH_PARAMS) { if (UNLIKELY(!(f0 <  f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nflt_ff_0_2[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nflt_ff_0_2 = {CL_NAT_INIT("\x66\x0f\x2e\xd0\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nflt_ff_0_2) CL_TH_FN(&th_br_nflt_ff_0_2), 956, 1, {'J',0,0,0}};
+static const Stencil st_br_nflt_ff_0_2 = {CL_NAT_INIT("\x66\x0f\x2e\xd0\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nflt_ff_0_2) CL_TH_FN(&th_br_nflt_ff_0_2), 957, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfle_ff_0_2(TH_PARAMS) { if (UNLIKELY(!(f0 <= f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfle_ff_0_2[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfle_ff_0_2 = {CL_NAT_INIT("\x66\x0f\x2e\xd0\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfle_ff_0_2) CL_TH_FN(&th_br_nfle_ff_0_2), 957, 1, {'J',0,0,0}};
+static const Stencil st_br_nfle_ff_0_2 = {CL_NAT_INIT("\x66\x0f\x2e\xd0\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfle_ff_0_2) CL_TH_FN(&th_br_nfle_ff_0_2), 958, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfgt_ff_0_2(TH_PARAMS) { if (UNLIKELY(!(f0 >  f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfgt_ff_0_2[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfgt_ff_0_2 = {CL_NAT_INIT("\x66\x0f\x2e\xc2\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nfgt_ff_0_2) CL_TH_FN(&th_br_nfgt_ff_0_2), 958, 1, {'J',0,0,0}};
+static const Stencil st_br_nfgt_ff_0_2 = {CL_NAT_INIT("\x66\x0f\x2e\xc2\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nfgt_ff_0_2) CL_TH_FN(&th_br_nfgt_ff_0_2), 959, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfge_ff_0_2(TH_PARAMS) { if (UNLIKELY(!(f0 >= f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfge_ff_0_2[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfge_ff_0_2 = {CL_NAT_INIT("\x66\x0f\x2e\xc2\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfge_ff_0_2) CL_TH_FN(&th_br_nfge_ff_0_2), 959, 1, {'J',0,0,0}};
+static const Stencil st_br_nfge_ff_0_2 = {CL_NAT_INIT("\x66\x0f\x2e\xc2\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfge_ff_0_2) CL_TH_FN(&th_br_nfge_ff_0_2), 960, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfeq_ff_0_2(TH_PARAMS) { if (UNLIKELY(!(f0 == f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfeq_ff_0_2[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nfeq_ff_0_2 = {CL_NAT_INIT("\x66\x0f\x2e\xc2\x75\x07\x7a\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfeq_ff_0_2) CL_TH_FN(&th_br_nfeq_ff_0_2), 960, 1, {'J',0,0,0}};
+static const Stencil st_br_nfeq_ff_0_2 = {CL_NAT_INIT("\x66\x0f\x2e\xc2\x75\x07\x7a\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfeq_ff_0_2) CL_TH_FN(&th_br_nfeq_ff_0_2), 961, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfne_ff_0_2(TH_PARAMS) { if (UNLIKELY(!(f0 != f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfne_ff_0_2[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nfne_ff_0_2 = {CL_NAT_INIT("\x66\x0f\x2e\xc2\x75\x02\x7b\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfne_ff_0_2) CL_TH_FN(&th_br_nfne_ff_0_2), 961, 1, {'J',0,0,0}};
+static const Stencil st_br_nfne_ff_0_2 = {CL_NAT_INIT("\x66\x0f\x2e\xc2\x75\x02\x7b\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfne_ff_0_2) CL_TH_FN(&th_br_nfne_ff_0_2), 962, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmov_ff_0_3(TH_PARAMS) { f0 = f3; TH_NEXT(0); }
 #endif
-static const Stencil st_fmov_ff_0_3 = {CL_NAT_INIT("\x0f\x28\xc3", 3, 0, 0) CL_TH_FN(&th_fmov_ff_0_3), 962, 0, {0,0,0,0}};
+static const Stencil st_fmov_ff_0_3 = {CL_NAT_INIT("\x0f\x28\xc3", 3, 0, 0) CL_TH_FN(&th_fmov_ff_0_3), 963, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fadd_ff_0_3(TH_PARAMS) { f0 = f0 + f3; TH_NEXT(0); }
 #endif
-static const Stencil st_fadd_ff_0_3 = {CL_NAT_INIT("\xf2\x0f\x58\xc3", 4, 0, 0) CL_TH_FN(&th_fadd_ff_0_3), 963, 0, {0,0,0,0}};
+static const Stencil st_fadd_ff_0_3 = {CL_NAT_INIT("\xf2\x0f\x58\xc3", 4, 0, 0) CL_TH_FN(&th_fadd_ff_0_3), 964, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsub_ff_0_3(TH_PARAMS) { f0 = f0 - f3; TH_NEXT(0); }
 #endif
-static const Stencil st_fsub_ff_0_3 = {CL_NAT_INIT("\xf2\x0f\x5c\xc3", 4, 0, 0) CL_TH_FN(&th_fsub_ff_0_3), 964, 0, {0,0,0,0}};
+static const Stencil st_fsub_ff_0_3 = {CL_NAT_INIT("\xf2\x0f\x5c\xc3", 4, 0, 0) CL_TH_FN(&th_fsub_ff_0_3), 965, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmul_ff_0_3(TH_PARAMS) { f0 = f0 * f3; TH_NEXT(0); }
 #endif
-static const Stencil st_fmul_ff_0_3 = {CL_NAT_INIT("\xf2\x0f\x59\xc3", 4, 0, 0) CL_TH_FN(&th_fmul_ff_0_3), 965, 0, {0,0,0,0}};
+static const Stencil st_fmul_ff_0_3 = {CL_NAT_INIT("\xf2\x0f\x59\xc3", 4, 0, 0) CL_TH_FN(&th_fmul_ff_0_3), 966, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fdiv_ff_0_3(TH_PARAMS) { f0 = f0 / f3; TH_NEXT(0); }
 #endif
-static const Stencil st_fdiv_ff_0_3 = {CL_NAT_INIT("\xf2\x0f\x5e\xc3", 4, 0, 0) CL_TH_FN(&th_fdiv_ff_0_3), 966, 0, {0,0,0,0}};
+static const Stencil st_fdiv_ff_0_3 = {CL_NAT_INIT("\xf2\x0f\x5e\xc3", 4, 0, 0) CL_TH_FN(&th_fdiv_ff_0_3), 967, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsqrt_ff_0_3(TH_PARAMS) { f0 = cl_sqrt(f3); TH_NEXT(0); }
 #endif
-static const Stencil st_fsqrt_ff_0_3 = {CL_NAT_INIT("\xf2\x0f\x51\xc3", 4, 0, 0) CL_TH_FN(&th_fsqrt_ff_0_3), 967, 0, {0,0,0,0}};
+static const Stencil st_fsqrt_ff_0_3 = {CL_NAT_INIT("\xf2\x0f\x51\xc3", 4, 0, 0) CL_TH_FN(&th_fsqrt_ff_0_3), 968, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nflt_ff_0_3(TH_PARAMS) { if (UNLIKELY(!(f0 <  f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nflt_ff_0_3[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nflt_ff_0_3 = {CL_NAT_INIT("\x66\x0f\x2e\xd8\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nflt_ff_0_3) CL_TH_FN(&th_br_nflt_ff_0_3), 968, 1, {'J',0,0,0}};
+static const Stencil st_br_nflt_ff_0_3 = {CL_NAT_INIT("\x66\x0f\x2e\xd8\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nflt_ff_0_3) CL_TH_FN(&th_br_nflt_ff_0_3), 969, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfle_ff_0_3(TH_PARAMS) { if (UNLIKELY(!(f0 <= f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfle_ff_0_3[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfle_ff_0_3 = {CL_NAT_INIT("\x66\x0f\x2e\xd8\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfle_ff_0_3) CL_TH_FN(&th_br_nfle_ff_0_3), 969, 1, {'J',0,0,0}};
+static const Stencil st_br_nfle_ff_0_3 = {CL_NAT_INIT("\x66\x0f\x2e\xd8\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfle_ff_0_3) CL_TH_FN(&th_br_nfle_ff_0_3), 970, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfgt_ff_0_3(TH_PARAMS) { if (UNLIKELY(!(f0 >  f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfgt_ff_0_3[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfgt_ff_0_3 = {CL_NAT_INIT("\x66\x0f\x2e\xc3\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nfgt_ff_0_3) CL_TH_FN(&th_br_nfgt_ff_0_3), 970, 1, {'J',0,0,0}};
+static const Stencil st_br_nfgt_ff_0_3 = {CL_NAT_INIT("\x66\x0f\x2e\xc3\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nfgt_ff_0_3) CL_TH_FN(&th_br_nfgt_ff_0_3), 971, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfge_ff_0_3(TH_PARAMS) { if (UNLIKELY(!(f0 >= f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfge_ff_0_3[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfge_ff_0_3 = {CL_NAT_INIT("\x66\x0f\x2e\xc3\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfge_ff_0_3) CL_TH_FN(&th_br_nfge_ff_0_3), 971, 1, {'J',0,0,0}};
+static const Stencil st_br_nfge_ff_0_3 = {CL_NAT_INIT("\x66\x0f\x2e\xc3\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfge_ff_0_3) CL_TH_FN(&th_br_nfge_ff_0_3), 972, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfeq_ff_0_3(TH_PARAMS) { if (UNLIKELY(!(f0 == f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfeq_ff_0_3[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nfeq_ff_0_3 = {CL_NAT_INIT("\x66\x0f\x2e\xc3\x75\x07\x7a\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfeq_ff_0_3) CL_TH_FN(&th_br_nfeq_ff_0_3), 972, 1, {'J',0,0,0}};
+static const Stencil st_br_nfeq_ff_0_3 = {CL_NAT_INIT("\x66\x0f\x2e\xc3\x75\x07\x7a\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfeq_ff_0_3) CL_TH_FN(&th_br_nfeq_ff_0_3), 973, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfne_ff_0_3(TH_PARAMS) { if (UNLIKELY(!(f0 != f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfne_ff_0_3[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nfne_ff_0_3 = {CL_NAT_INIT("\x66\x0f\x2e\xc3\x75\x02\x7b\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfne_ff_0_3) CL_TH_FN(&th_br_nfne_ff_0_3), 973, 1, {'J',0,0,0}};
+static const Stencil st_br_nfne_ff_0_3 = {CL_NAT_INIT("\x66\x0f\x2e\xc3\x75\x02\x7b\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfne_ff_0_3) CL_TH_FN(&th_br_nfne_ff_0_3), 974, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmov_ff_0_4(TH_PARAMS) { f0 = f4; TH_NEXT(0); }
 #endif
-static const Stencil st_fmov_ff_0_4 = {CL_NAT_INIT("\x0f\x28\xc4", 3, 0, 0) CL_TH_FN(&th_fmov_ff_0_4), 974, 0, {0,0,0,0}};
+static const Stencil st_fmov_ff_0_4 = {CL_NAT_INIT("\x0f\x28\xc4", 3, 0, 0) CL_TH_FN(&th_fmov_ff_0_4), 975, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fadd_ff_0_4(TH_PARAMS) { f0 = f0 + f4; TH_NEXT(0); }
 #endif
-static const Stencil st_fadd_ff_0_4 = {CL_NAT_INIT("\xf2\x0f\x58\xc4", 4, 0, 0) CL_TH_FN(&th_fadd_ff_0_4), 975, 0, {0,0,0,0}};
+static const Stencil st_fadd_ff_0_4 = {CL_NAT_INIT("\xf2\x0f\x58\xc4", 4, 0, 0) CL_TH_FN(&th_fadd_ff_0_4), 976, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsub_ff_0_4(TH_PARAMS) { f0 = f0 - f4; TH_NEXT(0); }
 #endif
-static const Stencil st_fsub_ff_0_4 = {CL_NAT_INIT("\xf2\x0f\x5c\xc4", 4, 0, 0) CL_TH_FN(&th_fsub_ff_0_4), 976, 0, {0,0,0,0}};
+static const Stencil st_fsub_ff_0_4 = {CL_NAT_INIT("\xf2\x0f\x5c\xc4", 4, 0, 0) CL_TH_FN(&th_fsub_ff_0_4), 977, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmul_ff_0_4(TH_PARAMS) { f0 = f0 * f4; TH_NEXT(0); }
 #endif
-static const Stencil st_fmul_ff_0_4 = {CL_NAT_INIT("\xf2\x0f\x59\xc4", 4, 0, 0) CL_TH_FN(&th_fmul_ff_0_4), 977, 0, {0,0,0,0}};
+static const Stencil st_fmul_ff_0_4 = {CL_NAT_INIT("\xf2\x0f\x59\xc4", 4, 0, 0) CL_TH_FN(&th_fmul_ff_0_4), 978, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fdiv_ff_0_4(TH_PARAMS) { f0 = f0 / f4; TH_NEXT(0); }
 #endif
-static const Stencil st_fdiv_ff_0_4 = {CL_NAT_INIT("\xf2\x0f\x5e\xc4", 4, 0, 0) CL_TH_FN(&th_fdiv_ff_0_4), 978, 0, {0,0,0,0}};
+static const Stencil st_fdiv_ff_0_4 = {CL_NAT_INIT("\xf2\x0f\x5e\xc4", 4, 0, 0) CL_TH_FN(&th_fdiv_ff_0_4), 979, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsqrt_ff_0_4(TH_PARAMS) { f0 = cl_sqrt(f4); TH_NEXT(0); }
 #endif
-static const Stencil st_fsqrt_ff_0_4 = {CL_NAT_INIT("\xf2\x0f\x51\xc4", 4, 0, 0) CL_TH_FN(&th_fsqrt_ff_0_4), 979, 0, {0,0,0,0}};
+static const Stencil st_fsqrt_ff_0_4 = {CL_NAT_INIT("\xf2\x0f\x51\xc4", 4, 0, 0) CL_TH_FN(&th_fsqrt_ff_0_4), 980, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nflt_ff_0_4(TH_PARAMS) { if (UNLIKELY(!(f0 <  f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nflt_ff_0_4[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nflt_ff_0_4 = {CL_NAT_INIT("\x66\x0f\x2e\xe0\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nflt_ff_0_4) CL_TH_FN(&th_br_nflt_ff_0_4), 980, 1, {'J',0,0,0}};
+static const Stencil st_br_nflt_ff_0_4 = {CL_NAT_INIT("\x66\x0f\x2e\xe0\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nflt_ff_0_4) CL_TH_FN(&th_br_nflt_ff_0_4), 981, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfle_ff_0_4(TH_PARAMS) { if (UNLIKELY(!(f0 <= f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfle_ff_0_4[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfle_ff_0_4 = {CL_NAT_INIT("\x66\x0f\x2e\xe0\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfle_ff_0_4) CL_TH_FN(&th_br_nfle_ff_0_4), 981, 1, {'J',0,0,0}};
+static const Stencil st_br_nfle_ff_0_4 = {CL_NAT_INIT("\x66\x0f\x2e\xe0\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfle_ff_0_4) CL_TH_FN(&th_br_nfle_ff_0_4), 982, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfgt_ff_0_4(TH_PARAMS) { if (UNLIKELY(!(f0 >  f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfgt_ff_0_4[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfgt_ff_0_4 = {CL_NAT_INIT("\x66\x0f\x2e\xc4\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nfgt_ff_0_4) CL_TH_FN(&th_br_nfgt_ff_0_4), 982, 1, {'J',0,0,0}};
+static const Stencil st_br_nfgt_ff_0_4 = {CL_NAT_INIT("\x66\x0f\x2e\xc4\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nfgt_ff_0_4) CL_TH_FN(&th_br_nfgt_ff_0_4), 983, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfge_ff_0_4(TH_PARAMS) { if (UNLIKELY(!(f0 >= f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfge_ff_0_4[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfge_ff_0_4 = {CL_NAT_INIT("\x66\x0f\x2e\xc4\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfge_ff_0_4) CL_TH_FN(&th_br_nfge_ff_0_4), 983, 1, {'J',0,0,0}};
+static const Stencil st_br_nfge_ff_0_4 = {CL_NAT_INIT("\x66\x0f\x2e\xc4\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfge_ff_0_4) CL_TH_FN(&th_br_nfge_ff_0_4), 984, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfeq_ff_0_4(TH_PARAMS) { if (UNLIKELY(!(f0 == f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfeq_ff_0_4[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nfeq_ff_0_4 = {CL_NAT_INIT("\x66\x0f\x2e\xc4\x75\x07\x7a\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfeq_ff_0_4) CL_TH_FN(&th_br_nfeq_ff_0_4), 984, 1, {'J',0,0,0}};
+static const Stencil st_br_nfeq_ff_0_4 = {CL_NAT_INIT("\x66\x0f\x2e\xc4\x75\x07\x7a\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfeq_ff_0_4) CL_TH_FN(&th_br_nfeq_ff_0_4), 985, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfne_ff_0_4(TH_PARAMS) { if (UNLIKELY(!(f0 != f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfne_ff_0_4[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nfne_ff_0_4 = {CL_NAT_INIT("\x66\x0f\x2e\xc4\x75\x02\x7b\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfne_ff_0_4) CL_TH_FN(&th_br_nfne_ff_0_4), 985, 1, {'J',0,0,0}};
+static const Stencil st_br_nfne_ff_0_4 = {CL_NAT_INIT("\x66\x0f\x2e\xc4\x75\x02\x7b\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfne_ff_0_4) CL_TH_FN(&th_br_nfne_ff_0_4), 986, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmov_ff_0_5(TH_PARAMS) { f0 = f5; TH_NEXT(0); }
 #endif
-static const Stencil st_fmov_ff_0_5 = {CL_NAT_INIT("\x0f\x28\xc5", 3, 0, 0) CL_TH_FN(&th_fmov_ff_0_5), 986, 0, {0,0,0,0}};
+static const Stencil st_fmov_ff_0_5 = {CL_NAT_INIT("\x0f\x28\xc5", 3, 0, 0) CL_TH_FN(&th_fmov_ff_0_5), 987, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fadd_ff_0_5(TH_PARAMS) { f0 = f0 + f5; TH_NEXT(0); }
 #endif
-static const Stencil st_fadd_ff_0_5 = {CL_NAT_INIT("\xf2\x0f\x58\xc5", 4, 0, 0) CL_TH_FN(&th_fadd_ff_0_5), 987, 0, {0,0,0,0}};
+static const Stencil st_fadd_ff_0_5 = {CL_NAT_INIT("\xf2\x0f\x58\xc5", 4, 0, 0) CL_TH_FN(&th_fadd_ff_0_5), 988, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsub_ff_0_5(TH_PARAMS) { f0 = f0 - f5; TH_NEXT(0); }
 #endif
-static const Stencil st_fsub_ff_0_5 = {CL_NAT_INIT("\xf2\x0f\x5c\xc5", 4, 0, 0) CL_TH_FN(&th_fsub_ff_0_5), 988, 0, {0,0,0,0}};
+static const Stencil st_fsub_ff_0_5 = {CL_NAT_INIT("\xf2\x0f\x5c\xc5", 4, 0, 0) CL_TH_FN(&th_fsub_ff_0_5), 989, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmul_ff_0_5(TH_PARAMS) { f0 = f0 * f5; TH_NEXT(0); }
 #endif
-static const Stencil st_fmul_ff_0_5 = {CL_NAT_INIT("\xf2\x0f\x59\xc5", 4, 0, 0) CL_TH_FN(&th_fmul_ff_0_5), 989, 0, {0,0,0,0}};
+static const Stencil st_fmul_ff_0_5 = {CL_NAT_INIT("\xf2\x0f\x59\xc5", 4, 0, 0) CL_TH_FN(&th_fmul_ff_0_5), 990, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fdiv_ff_0_5(TH_PARAMS) { f0 = f0 / f5; TH_NEXT(0); }
 #endif
-static const Stencil st_fdiv_ff_0_5 = {CL_NAT_INIT("\xf2\x0f\x5e\xc5", 4, 0, 0) CL_TH_FN(&th_fdiv_ff_0_5), 990, 0, {0,0,0,0}};
+static const Stencil st_fdiv_ff_0_5 = {CL_NAT_INIT("\xf2\x0f\x5e\xc5", 4, 0, 0) CL_TH_FN(&th_fdiv_ff_0_5), 991, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsqrt_ff_0_5(TH_PARAMS) { f0 = cl_sqrt(f5); TH_NEXT(0); }
 #endif
-static const Stencil st_fsqrt_ff_0_5 = {CL_NAT_INIT("\xf2\x0f\x51\xc5", 4, 0, 0) CL_TH_FN(&th_fsqrt_ff_0_5), 991, 0, {0,0,0,0}};
+static const Stencil st_fsqrt_ff_0_5 = {CL_NAT_INIT("\xf2\x0f\x51\xc5", 4, 0, 0) CL_TH_FN(&th_fsqrt_ff_0_5), 992, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nflt_ff_0_5(TH_PARAMS) { if (UNLIKELY(!(f0 <  f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nflt_ff_0_5[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nflt_ff_0_5 = {CL_NAT_INIT("\x66\x0f\x2e\xe8\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nflt_ff_0_5) CL_TH_FN(&th_br_nflt_ff_0_5), 992, 1, {'J',0,0,0}};
+static const Stencil st_br_nflt_ff_0_5 = {CL_NAT_INIT("\x66\x0f\x2e\xe8\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nflt_ff_0_5) CL_TH_FN(&th_br_nflt_ff_0_5), 993, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfle_ff_0_5(TH_PARAMS) { if (UNLIKELY(!(f0 <= f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfle_ff_0_5[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfle_ff_0_5 = {CL_NAT_INIT("\x66\x0f\x2e\xe8\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfle_ff_0_5) CL_TH_FN(&th_br_nfle_ff_0_5), 993, 1, {'J',0,0,0}};
+static const Stencil st_br_nfle_ff_0_5 = {CL_NAT_INIT("\x66\x0f\x2e\xe8\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfle_ff_0_5) CL_TH_FN(&th_br_nfle_ff_0_5), 994, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfgt_ff_0_5(TH_PARAMS) { if (UNLIKELY(!(f0 >  f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfgt_ff_0_5[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfgt_ff_0_5 = {CL_NAT_INIT("\x66\x0f\x2e\xc5\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nfgt_ff_0_5) CL_TH_FN(&th_br_nfgt_ff_0_5), 994, 1, {'J',0,0,0}};
+static const Stencil st_br_nfgt_ff_0_5 = {CL_NAT_INIT("\x66\x0f\x2e\xc5\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nfgt_ff_0_5) CL_TH_FN(&th_br_nfgt_ff_0_5), 995, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfge_ff_0_5(TH_PARAMS) { if (UNLIKELY(!(f0 >= f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfge_ff_0_5[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfge_ff_0_5 = {CL_NAT_INIT("\x66\x0f\x2e\xc5\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfge_ff_0_5) CL_TH_FN(&th_br_nfge_ff_0_5), 995, 1, {'J',0,0,0}};
+static const Stencil st_br_nfge_ff_0_5 = {CL_NAT_INIT("\x66\x0f\x2e\xc5\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfge_ff_0_5) CL_TH_FN(&th_br_nfge_ff_0_5), 996, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfeq_ff_0_5(TH_PARAMS) { if (UNLIKELY(!(f0 == f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfeq_ff_0_5[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nfeq_ff_0_5 = {CL_NAT_INIT("\x66\x0f\x2e\xc5\x75\x07\x7a\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfeq_ff_0_5) CL_TH_FN(&th_br_nfeq_ff_0_5), 996, 1, {'J',0,0,0}};
+static const Stencil st_br_nfeq_ff_0_5 = {CL_NAT_INIT("\x66\x0f\x2e\xc5\x75\x07\x7a\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfeq_ff_0_5) CL_TH_FN(&th_br_nfeq_ff_0_5), 997, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfne_ff_0_5(TH_PARAMS) { if (UNLIKELY(!(f0 != f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfne_ff_0_5[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nfne_ff_0_5 = {CL_NAT_INIT("\x66\x0f\x2e\xc5\x75\x02\x7b\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfne_ff_0_5) CL_TH_FN(&th_br_nfne_ff_0_5), 997, 1, {'J',0,0,0}};
+static const Stencil st_br_nfne_ff_0_5 = {CL_NAT_INIT("\x66\x0f\x2e\xc5\x75\x02\x7b\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfne_ff_0_5) CL_TH_FN(&th_br_nfne_ff_0_5), 998, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_get_fx_1(TH_PARAMS) { fx = f1; TH_NEXT(0); }
 #endif
-static const Stencil st_get_fx_1 = {CL_NAT_INIT("\x0f\x28\xf1", 3, 0, 0) CL_TH_FN(&th_get_fx_1), 998, 0, {0,0,0,0}};
+static const Stencil st_get_fx_1 = {CL_NAT_INIT("\x0f\x28\xf1", 3, 0, 0) CL_TH_FN(&th_get_fx_1), 999, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_put_fx_1(TH_PARAMS) { f1 = fx; TH_NEXT(0); }
 #endif
-static const Stencil st_put_fx_1 = {CL_NAT_INIT("\x0f\x28\xce", 3, 0, 0) CL_TH_FN(&th_put_fx_1), 999, 0, {0,0,0,0}};
+static const Stencil st_put_fx_1 = {CL_NAT_INIT("\x0f\x28\xce", 3, 0, 0) CL_TH_FN(&th_put_fx_1), 1000, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_get_fy_1(TH_PARAMS) { fy = f1; TH_NEXT(0); }
 #endif
-static const Stencil st_get_fy_1 = {CL_NAT_INIT("\x0f\x28\xf9", 3, 0, 0) CL_TH_FN(&th_get_fy_1), 1000, 0, {0,0,0,0}};
+static const Stencil st_get_fy_1 = {CL_NAT_INIT("\x0f\x28\xf9", 3, 0, 0) CL_TH_FN(&th_get_fy_1), 1001, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fimm64_f_1(TH_PARAMS) { f1 = th_f64(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_fimm64_f_1[] = {{2,'L',0}};
 #endif
-static const Stencil st_fimm64_f_1 = {CL_NAT_INIT("\x48\xb8\x00\x00\x00\x00\x00\x00\x00\x00\x66\x48\x0f\x6e\xc8", 15, 1, ho_st_fimm64_f_1) CL_TH_FN(&th_fimm64_f_1), 1001, 1, {'L',0,0,0}};
+static const Stencil st_fimm64_f_1 = {CL_NAT_INIT("\x48\xb8\x00\x00\x00\x00\x00\x00\x00\x00\x66\x48\x0f\x6e\xc8", 15, 1, ho_st_fimm64_f_1) CL_TH_FN(&th_fimm64_f_1), 1002, 1, {'L',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fload_f_1(TH_PARAMS) { f1 = (*(double *)((char *)fp + (int64_t)ip[0])); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_fload_f_1[] = {{5,'X',0}};
 #endif
-static const Stencil st_fload_f_1 = {CL_NAT_INIT("\xf2\x41\x0f\x10\x8d\x00\x00\x00\x00", 9, 1, ho_st_fload_f_1) CL_TH_FN(&th_fload_f_1), 1002, 1, {'X',0,0,0}};
+static const Stencil st_fload_f_1 = {CL_NAT_INIT("\xf2\x41\x0f\x10\x8d\x00\x00\x00\x00", 9, 1, ho_st_fload_f_1) CL_TH_FN(&th_fload_f_1), 1003, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fstore_f_1(TH_PARAMS) { (*(double *)((char *)fp + (int64_t)ip[0])) = f1; TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_fstore_f_1[] = {{5,'X',0}};
 #endif
-static const Stencil st_fstore_f_1 = {CL_NAT_INIT("\xf2\x41\x0f\x11\x8d\x00\x00\x00\x00", 9, 1, ho_st_fstore_f_1) CL_TH_FN(&th_fstore_f_1), 1003, 1, {'X',0,0,0}};
+static const Stencil st_fstore_f_1 = {CL_NAT_INIT("\xf2\x41\x0f\x11\x8d\x00\x00\x00\x00", 9, 1, ho_st_fstore_f_1) CL_TH_FN(&th_fstore_f_1), 1004, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fadd_fx_1(TH_PARAMS) { f1 = f1 + fx; TH_NEXT(0); }
 #endif
-static const Stencil st_fadd_fx_1 = {CL_NAT_INIT("\xf2\x0f\x58\xce", 4, 0, 0) CL_TH_FN(&th_fadd_fx_1), 1004, 0, {0,0,0,0}};
+static const Stencil st_fadd_fx_1 = {CL_NAT_INIT("\xf2\x0f\x58\xce", 4, 0, 0) CL_TH_FN(&th_fadd_fx_1), 1005, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsub_fx_1(TH_PARAMS) { f1 = f1 - fx; TH_NEXT(0); }
 #endif
-static const Stencil st_fsub_fx_1 = {CL_NAT_INIT("\xf2\x0f\x5c\xce", 4, 0, 0) CL_TH_FN(&th_fsub_fx_1), 1005, 0, {0,0,0,0}};
+static const Stencil st_fsub_fx_1 = {CL_NAT_INIT("\xf2\x0f\x5c\xce", 4, 0, 0) CL_TH_FN(&th_fsub_fx_1), 1006, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmul_fx_1(TH_PARAMS) { f1 = f1 * fx; TH_NEXT(0); }
 #endif
-static const Stencil st_fmul_fx_1 = {CL_NAT_INIT("\xf2\x0f\x59\xce", 4, 0, 0) CL_TH_FN(&th_fmul_fx_1), 1006, 0, {0,0,0,0}};
+static const Stencil st_fmul_fx_1 = {CL_NAT_INIT("\xf2\x0f\x59\xce", 4, 0, 0) CL_TH_FN(&th_fmul_fx_1), 1007, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fdiv_fx_1(TH_PARAMS) { f1 = f1 / fx; TH_NEXT(0); }
 #endif
-static const Stencil st_fdiv_fx_1 = {CL_NAT_INIT("\xf2\x0f\x5e\xce", 4, 0, 0) CL_TH_FN(&th_fdiv_fx_1), 1007, 0, {0,0,0,0}};
+static const Stencil st_fdiv_fx_1 = {CL_NAT_INIT("\xf2\x0f\x5e\xce", 4, 0, 0) CL_TH_FN(&th_fdiv_fx_1), 1008, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmov_fm_1(TH_PARAMS) { f1 = th_f64(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_fmov_fm_1[] = {{4,'M',-4}};
 #endif
-static const Stencil st_fmov_fm_1 = {CL_NAT_INIT("\xf2\x0f\x10\x0d\x00\x00\x00\x00", 8, 1, ho_st_fmov_fm_1) CL_TH_FN(&th_fmov_fm_1), 1008, 1, {'M',0,0,0}};
+static const Stencil st_fmov_fm_1 = {CL_NAT_INIT("\xf2\x0f\x10\x0d\x00\x00\x00\x00", 8, 1, ho_st_fmov_fm_1) CL_TH_FN(&th_fmov_fm_1), 1009, 1, {'M',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fadd_fm_1(TH_PARAMS) { f1 = f1 + th_f64(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_fadd_fm_1[] = {{4,'M',-4}};
 #endif
-static const Stencil st_fadd_fm_1 = {CL_NAT_INIT("\xf2\x0f\x58\x0d\x00\x00\x00\x00", 8, 1, ho_st_fadd_fm_1) CL_TH_FN(&th_fadd_fm_1), 1009, 1, {'M',0,0,0}};
+static const Stencil st_fadd_fm_1 = {CL_NAT_INIT("\xf2\x0f\x58\x0d\x00\x00\x00\x00", 8, 1, ho_st_fadd_fm_1) CL_TH_FN(&th_fadd_fm_1), 1010, 1, {'M',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsub_fm_1(TH_PARAMS) { f1 = f1 - th_f64(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_fsub_fm_1[] = {{4,'M',-4}};
 #endif
-static const Stencil st_fsub_fm_1 = {CL_NAT_INIT("\xf2\x0f\x5c\x0d\x00\x00\x00\x00", 8, 1, ho_st_fsub_fm_1) CL_TH_FN(&th_fsub_fm_1), 1010, 1, {'M',0,0,0}};
+static const Stencil st_fsub_fm_1 = {CL_NAT_INIT("\xf2\x0f\x5c\x0d\x00\x00\x00\x00", 8, 1, ho_st_fsub_fm_1) CL_TH_FN(&th_fsub_fm_1), 1011, 1, {'M',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmul_fm_1(TH_PARAMS) { f1 = f1 * th_f64(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_fmul_fm_1[] = {{4,'M',-4}};
 #endif
-static const Stencil st_fmul_fm_1 = {CL_NAT_INIT("\xf2\x0f\x59\x0d\x00\x00\x00\x00", 8, 1, ho_st_fmul_fm_1) CL_TH_FN(&th_fmul_fm_1), 1011, 1, {'M',0,0,0}};
+static const Stencil st_fmul_fm_1 = {CL_NAT_INIT("\xf2\x0f\x59\x0d\x00\x00\x00\x00", 8, 1, ho_st_fmul_fm_1) CL_TH_FN(&th_fmul_fm_1), 1012, 1, {'M',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fdiv_fm_1(TH_PARAMS) { f1 = f1 / th_f64(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_fdiv_fm_1[] = {{4,'M',-4}};
 #endif
-static const Stencil st_fdiv_fm_1 = {CL_NAT_INIT("\xf2\x0f\x5e\x0d\x00\x00\x00\x00", 8, 1, ho_st_fdiv_fm_1) CL_TH_FN(&th_fdiv_fm_1), 1012, 1, {'M',0,0,0}};
+static const Stencil st_fdiv_fm_1 = {CL_NAT_INIT("\xf2\x0f\x5e\x0d\x00\x00\x00\x00", 8, 1, ho_st_fdiv_fm_1) CL_TH_FN(&th_fdiv_fm_1), 1013, 1, {'M',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_itof_fr_1_0(TH_PARAMS) { f1 = (double)NUM(r0); TH_NEXT(0); }
 #endif
-static const Stencil st_itof_fr_1_0 = {CL_NAT_INIT("\x48\x89\xf8\x48\xd1\xf8\xf2\x48\x0f\x2a\xc8", 11, 0, 0) CL_TH_FN(&th_itof_fr_1_0), 1013, 0, {0,0,0,0}};
+static const Stencil st_itof_fr_1_0 = {CL_NAT_INIT("\x48\x89\xf8\x48\xd1\xf8\xf2\x48\x0f\x2a\xc8", 11, 0, 0) CL_TH_FN(&th_itof_fr_1_0), 1014, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_itof_fr_1_1(TH_PARAMS) { f1 = (double)NUM(r1); TH_NEXT(0); }
 #endif
-static const Stencil st_itof_fr_1_1 = {CL_NAT_INIT("\x48\x89\xf0\x48\xd1\xf8\xf2\x48\x0f\x2a\xc8", 11, 0, 0) CL_TH_FN(&th_itof_fr_1_1), 1014, 0, {0,0,0,0}};
+static const Stencil st_itof_fr_1_1 = {CL_NAT_INIT("\x48\x89\xf0\x48\xd1\xf8\xf2\x48\x0f\x2a\xc8", 11, 0, 0) CL_TH_FN(&th_itof_fr_1_1), 1015, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_itof_fr_1_2(TH_PARAMS) { f1 = (double)NUM(r2); TH_NEXT(0); }
 #endif
-static const Stencil st_itof_fr_1_2 = {CL_NAT_INIT("\x48\x89\xd0\x48\xd1\xf8\xf2\x48\x0f\x2a\xc8", 11, 0, 0) CL_TH_FN(&th_itof_fr_1_2), 1015, 0, {0,0,0,0}};
+static const Stencil st_itof_fr_1_2 = {CL_NAT_INIT("\x48\x89\xd0\x48\xd1\xf8\xf2\x48\x0f\x2a\xc8", 11, 0, 0) CL_TH_FN(&th_itof_fr_1_2), 1016, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_itof_fr_1_3(TH_PARAMS) { f1 = (double)NUM(r3); TH_NEXT(0); }
 #endif
-static const Stencil st_itof_fr_1_3 = {CL_NAT_INIT("\x48\x89\xc8\x48\xd1\xf8\xf2\x48\x0f\x2a\xc8", 11, 0, 0) CL_TH_FN(&th_itof_fr_1_3), 1016, 0, {0,0,0,0}};
+static const Stencil st_itof_fr_1_3 = {CL_NAT_INIT("\x48\x89\xc8\x48\xd1\xf8\xf2\x48\x0f\x2a\xc8", 11, 0, 0) CL_TH_FN(&th_itof_fr_1_3), 1017, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_itof_fr_1_4(TH_PARAMS) { f1 = (double)NUM(r4); TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_itof_fr_1_4 = {CL_NAT_INIT("\x4c\x89\xc0\x48\xd1\xf8\xf2\x48\x0f\x2a\xc8", 11, 0, 0) CL_TH_FN(CL_TH_R4(th_itof_fr_1_4)), 1017, 0, {0,0,0,0}};
+static const Stencil st_itof_fr_1_4 = {CL_NAT_INIT("\x4c\x89\xc0\x48\xd1\xf8\xf2\x48\x0f\x2a\xc8", 11, 0, 0) CL_TH_FN(CL_TH_R4(th_itof_fr_1_4)), 1018, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmov_ff_1_0(TH_PARAMS) { f1 = f0; TH_NEXT(0); }
 #endif
-static const Stencil st_fmov_ff_1_0 = {CL_NAT_INIT("\x0f\x28\xc8", 3, 0, 0) CL_TH_FN(&th_fmov_ff_1_0), 1018, 0, {0,0,0,0}};
+static const Stencil st_fmov_ff_1_0 = {CL_NAT_INIT("\x0f\x28\xc8", 3, 0, 0) CL_TH_FN(&th_fmov_ff_1_0), 1019, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fadd_ff_1_0(TH_PARAMS) { f1 = f1 + f0; TH_NEXT(0); }
 #endif
-static const Stencil st_fadd_ff_1_0 = {CL_NAT_INIT("\xf2\x0f\x58\xc8", 4, 0, 0) CL_TH_FN(&th_fadd_ff_1_0), 1019, 0, {0,0,0,0}};
+static const Stencil st_fadd_ff_1_0 = {CL_NAT_INIT("\xf2\x0f\x58\xc8", 4, 0, 0) CL_TH_FN(&th_fadd_ff_1_0), 1020, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsub_ff_1_0(TH_PARAMS) { f1 = f1 - f0; TH_NEXT(0); }
 #endif
-static const Stencil st_fsub_ff_1_0 = {CL_NAT_INIT("\xf2\x0f\x5c\xc8", 4, 0, 0) CL_TH_FN(&th_fsub_ff_1_0), 1020, 0, {0,0,0,0}};
+static const Stencil st_fsub_ff_1_0 = {CL_NAT_INIT("\xf2\x0f\x5c\xc8", 4, 0, 0) CL_TH_FN(&th_fsub_ff_1_0), 1021, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmul_ff_1_0(TH_PARAMS) { f1 = f1 * f0; TH_NEXT(0); }
 #endif
-static const Stencil st_fmul_ff_1_0 = {CL_NAT_INIT("\xf2\x0f\x59\xc8", 4, 0, 0) CL_TH_FN(&th_fmul_ff_1_0), 1021, 0, {0,0,0,0}};
+static const Stencil st_fmul_ff_1_0 = {CL_NAT_INIT("\xf2\x0f\x59\xc8", 4, 0, 0) CL_TH_FN(&th_fmul_ff_1_0), 1022, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fdiv_ff_1_0(TH_PARAMS) { f1 = f1 / f0; TH_NEXT(0); }
 #endif
-static const Stencil st_fdiv_ff_1_0 = {CL_NAT_INIT("\xf2\x0f\x5e\xc8", 4, 0, 0) CL_TH_FN(&th_fdiv_ff_1_0), 1022, 0, {0,0,0,0}};
+static const Stencil st_fdiv_ff_1_0 = {CL_NAT_INIT("\xf2\x0f\x5e\xc8", 4, 0, 0) CL_TH_FN(&th_fdiv_ff_1_0), 1023, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsqrt_ff_1_0(TH_PARAMS) { f1 = cl_sqrt(f0); TH_NEXT(0); }
 #endif
-static const Stencil st_fsqrt_ff_1_0 = {CL_NAT_INIT("\xf2\x0f\x51\xc8", 4, 0, 0) CL_TH_FN(&th_fsqrt_ff_1_0), 1023, 0, {0,0,0,0}};
+static const Stencil st_fsqrt_ff_1_0 = {CL_NAT_INIT("\xf2\x0f\x51\xc8", 4, 0, 0) CL_TH_FN(&th_fsqrt_ff_1_0), 1024, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nflt_ff_1_0(TH_PARAMS) { if (UNLIKELY(!(f1 <  f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nflt_ff_1_0[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nflt_ff_1_0 = {CL_NAT_INIT("\x66\x0f\x2e\xc1\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nflt_ff_1_0) CL_TH_FN(&th_br_nflt_ff_1_0), 1024, 1, {'J',0,0,0}};
+static const Stencil st_br_nflt_ff_1_0 = {CL_NAT_INIT("\x66\x0f\x2e\xc1\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nflt_ff_1_0) CL_TH_FN(&th_br_nflt_ff_1_0), 1025, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfle_ff_1_0(TH_PARAMS) { if (UNLIKELY(!(f1 <= f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfle_ff_1_0[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfle_ff_1_0 = {CL_NAT_INIT("\x66\x0f\x2e\xc1\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfle_ff_1_0) CL_TH_FN(&th_br_nfle_ff_1_0), 1025, 1, {'J',0,0,0}};
+static const Stencil st_br_nfle_ff_1_0 = {CL_NAT_INIT("\x66\x0f\x2e\xc1\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfle_ff_1_0) CL_TH_FN(&th_br_nfle_ff_1_0), 1026, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfgt_ff_1_0(TH_PARAMS) { if (UNLIKELY(!(f1 >  f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfgt_ff_1_0[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfgt_ff_1_0 = {CL_NAT_INIT("\x66\x0f\x2e\xc8\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nfgt_ff_1_0) CL_TH_FN(&th_br_nfgt_ff_1_0), 1026, 1, {'J',0,0,0}};
+static const Stencil st_br_nfgt_ff_1_0 = {CL_NAT_INIT("\x66\x0f\x2e\xc8\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nfgt_ff_1_0) CL_TH_FN(&th_br_nfgt_ff_1_0), 1027, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfge_ff_1_0(TH_PARAMS) { if (UNLIKELY(!(f1 >= f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfge_ff_1_0[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfge_ff_1_0 = {CL_NAT_INIT("\x66\x0f\x2e\xc8\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfge_ff_1_0) CL_TH_FN(&th_br_nfge_ff_1_0), 1027, 1, {'J',0,0,0}};
+static const Stencil st_br_nfge_ff_1_0 = {CL_NAT_INIT("\x66\x0f\x2e\xc8\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfge_ff_1_0) CL_TH_FN(&th_br_nfge_ff_1_0), 1028, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfeq_ff_1_0(TH_PARAMS) { if (UNLIKELY(!(f1 == f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfeq_ff_1_0[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nfeq_ff_1_0 = {CL_NAT_INIT("\x66\x0f\x2e\xc8\x75\x07\x7a\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfeq_ff_1_0) CL_TH_FN(&th_br_nfeq_ff_1_0), 1028, 1, {'J',0,0,0}};
+static const Stencil st_br_nfeq_ff_1_0 = {CL_NAT_INIT("\x66\x0f\x2e\xc8\x75\x07\x7a\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfeq_ff_1_0) CL_TH_FN(&th_br_nfeq_ff_1_0), 1029, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfne_ff_1_0(TH_PARAMS) { if (UNLIKELY(!(f1 != f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfne_ff_1_0[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nfne_ff_1_0 = {CL_NAT_INIT("\x66\x0f\x2e\xc8\x75\x02\x7b\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfne_ff_1_0) CL_TH_FN(&th_br_nfne_ff_1_0), 1029, 1, {'J',0,0,0}};
+static const Stencil st_br_nfne_ff_1_0 = {CL_NAT_INIT("\x66\x0f\x2e\xc8\x75\x02\x7b\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfne_ff_1_0) CL_TH_FN(&th_br_nfne_ff_1_0), 1030, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmov_ff_1_1(TH_PARAMS) { f1 = f1; TH_NEXT(0); }
 #endif
-static const Stencil st_fmov_ff_1_1 = {CL_NAT_INIT("", 0, 0, 0) CL_TH_FN(&th_fmov_ff_1_1), 1030, 0, {0,0,0,0}};
+static const Stencil st_fmov_ff_1_1 = {CL_NAT_INIT("", 0, 0, 0) CL_TH_FN(&th_fmov_ff_1_1), 1031, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fadd_ff_1_1(TH_PARAMS) { f1 = f1 + f1; TH_NEXT(0); }
 #endif
-static const Stencil st_fadd_ff_1_1 = {CL_NAT_INIT("\xf2\x0f\x58\xc9", 4, 0, 0) CL_TH_FN(&th_fadd_ff_1_1), 1031, 0, {0,0,0,0}};
+static const Stencil st_fadd_ff_1_1 = {CL_NAT_INIT("\xf2\x0f\x58\xc9", 4, 0, 0) CL_TH_FN(&th_fadd_ff_1_1), 1032, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsub_ff_1_1(TH_PARAMS) { f1 = f1 - f1; TH_NEXT(0); }
 #endif
-static const Stencil st_fsub_ff_1_1 = {CL_NAT_INIT("\xf2\x0f\x5c\xc9", 4, 0, 0) CL_TH_FN(&th_fsub_ff_1_1), 1032, 0, {0,0,0,0}};
+static const Stencil st_fsub_ff_1_1 = {CL_NAT_INIT("\xf2\x0f\x5c\xc9", 4, 0, 0) CL_TH_FN(&th_fsub_ff_1_1), 1033, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmul_ff_1_1(TH_PARAMS) { f1 = f1 * f1; TH_NEXT(0); }
 #endif
-static const Stencil st_fmul_ff_1_1 = {CL_NAT_INIT("\xf2\x0f\x59\xc9", 4, 0, 0) CL_TH_FN(&th_fmul_ff_1_1), 1033, 0, {0,0,0,0}};
+static const Stencil st_fmul_ff_1_1 = {CL_NAT_INIT("\xf2\x0f\x59\xc9", 4, 0, 0) CL_TH_FN(&th_fmul_ff_1_1), 1034, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fdiv_ff_1_1(TH_PARAMS) { f1 = f1 / f1; TH_NEXT(0); }
 #endif
-static const Stencil st_fdiv_ff_1_1 = {CL_NAT_INIT("\xf2\x0f\x5e\xc9", 4, 0, 0) CL_TH_FN(&th_fdiv_ff_1_1), 1034, 0, {0,0,0,0}};
+static const Stencil st_fdiv_ff_1_1 = {CL_NAT_INIT("\xf2\x0f\x5e\xc9", 4, 0, 0) CL_TH_FN(&th_fdiv_ff_1_1), 1035, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsqrt_ff_1_1(TH_PARAMS) { f1 = cl_sqrt(f1); TH_NEXT(0); }
 #endif
-static const Stencil st_fsqrt_ff_1_1 = {CL_NAT_INIT("\xf2\x0f\x51\xc9", 4, 0, 0) CL_TH_FN(&th_fsqrt_ff_1_1), 1035, 0, {0,0,0,0}};
+static const Stencil st_fsqrt_ff_1_1 = {CL_NAT_INIT("\xf2\x0f\x51\xc9", 4, 0, 0) CL_TH_FN(&th_fsqrt_ff_1_1), 1036, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nflt_ff_1_1(TH_PARAMS) { if (UNLIKELY(!(f1 <  f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nflt_ff_1_1[] = {{1,'J',-4}};
 #endif
-static const Stencil st_br_nflt_ff_1_1 = {CL_NAT_INIT("\xe9\x00\x00\x00\x00", 5, 1, ho_st_br_nflt_ff_1_1) CL_TH_FN(&th_br_nflt_ff_1_1), 1036, 1, {'J',0,0,0}};
+static const Stencil st_br_nflt_ff_1_1 = {CL_NAT_INIT("\xe9\x00\x00\x00\x00", 5, 1, ho_st_br_nflt_ff_1_1) CL_TH_FN(&th_br_nflt_ff_1_1), 1037, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfle_ff_1_1(TH_PARAMS) { if (UNLIKELY(!(f1 <= f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfle_ff_1_1[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfle_ff_1_1 = {CL_NAT_INIT("\x66\x0f\x2e\xc9\x0f\x8a\x00\x00\x00\x00", 10, 1, ho_st_br_nfle_ff_1_1) CL_TH_FN(&th_br_nfle_ff_1_1), 1037, 1, {'J',0,0,0}};
+static const Stencil st_br_nfle_ff_1_1 = {CL_NAT_INIT("\x66\x0f\x2e\xc9\x0f\x8a\x00\x00\x00\x00", 10, 1, ho_st_br_nfle_ff_1_1) CL_TH_FN(&th_br_nfle_ff_1_1), 1038, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfgt_ff_1_1(TH_PARAMS) { if (UNLIKELY(!(f1 >  f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfgt_ff_1_1[] = {{1,'J',-4}};
 #endif
-static const Stencil st_br_nfgt_ff_1_1 = {CL_NAT_INIT("\xe9\x00\x00\x00\x00", 5, 1, ho_st_br_nfgt_ff_1_1) CL_TH_FN(&th_br_nfgt_ff_1_1), 1038, 1, {'J',0,0,0}};
+static const Stencil st_br_nfgt_ff_1_1 = {CL_NAT_INIT("\xe9\x00\x00\x00\x00", 5, 1, ho_st_br_nfgt_ff_1_1) CL_TH_FN(&th_br_nfgt_ff_1_1), 1039, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfge_ff_1_1(TH_PARAMS) { if (UNLIKELY(!(f1 >= f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfge_ff_1_1[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfge_ff_1_1 = {CL_NAT_INIT("\x66\x0f\x2e\xc9\x0f\x8a\x00\x00\x00\x00", 10, 1, ho_st_br_nfge_ff_1_1) CL_TH_FN(&th_br_nfge_ff_1_1), 1039, 1, {'J',0,0,0}};
+static const Stencil st_br_nfge_ff_1_1 = {CL_NAT_INIT("\x66\x0f\x2e\xc9\x0f\x8a\x00\x00\x00\x00", 10, 1, ho_st_br_nfge_ff_1_1) CL_TH_FN(&th_br_nfge_ff_1_1), 1040, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfeq_ff_1_1(TH_PARAMS) { if (UNLIKELY(!(f1 == f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfeq_ff_1_1[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfeq_ff_1_1 = {CL_NAT_INIT("\x66\x0f\x2e\xc9\x0f\x8a\x00\x00\x00\x00", 10, 1, ho_st_br_nfeq_ff_1_1) CL_TH_FN(&th_br_nfeq_ff_1_1), 1040, 1, {'J',0,0,0}};
+static const Stencil st_br_nfeq_ff_1_1 = {CL_NAT_INIT("\x66\x0f\x2e\xc9\x0f\x8a\x00\x00\x00\x00", 10, 1, ho_st_br_nfeq_ff_1_1) CL_TH_FN(&th_br_nfeq_ff_1_1), 1041, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfne_ff_1_1(TH_PARAMS) { if (UNLIKELY(!(f1 != f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfne_ff_1_1[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfne_ff_1_1 = {CL_NAT_INIT("\x66\x0f\x2e\xc9\x0f\x8b\x00\x00\x00\x00", 10, 1, ho_st_br_nfne_ff_1_1) CL_TH_FN(&th_br_nfne_ff_1_1), 1041, 1, {'J',0,0,0}};
+static const Stencil st_br_nfne_ff_1_1 = {CL_NAT_INIT("\x66\x0f\x2e\xc9\x0f\x8b\x00\x00\x00\x00", 10, 1, ho_st_br_nfne_ff_1_1) CL_TH_FN(&th_br_nfne_ff_1_1), 1042, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmov_ff_1_2(TH_PARAMS) { f1 = f2; TH_NEXT(0); }
 #endif
-static const Stencil st_fmov_ff_1_2 = {CL_NAT_INIT("\x0f\x28\xca", 3, 0, 0) CL_TH_FN(&th_fmov_ff_1_2), 1042, 0, {0,0,0,0}};
+static const Stencil st_fmov_ff_1_2 = {CL_NAT_INIT("\x0f\x28\xca", 3, 0, 0) CL_TH_FN(&th_fmov_ff_1_2), 1043, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fadd_ff_1_2(TH_PARAMS) { f1 = f1 + f2; TH_NEXT(0); }
 #endif
-static const Stencil st_fadd_ff_1_2 = {CL_NAT_INIT("\xf2\x0f\x58\xca", 4, 0, 0) CL_TH_FN(&th_fadd_ff_1_2), 1043, 0, {0,0,0,0}};
+static const Stencil st_fadd_ff_1_2 = {CL_NAT_INIT("\xf2\x0f\x58\xca", 4, 0, 0) CL_TH_FN(&th_fadd_ff_1_2), 1044, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsub_ff_1_2(TH_PARAMS) { f1 = f1 - f2; TH_NEXT(0); }
 #endif
-static const Stencil st_fsub_ff_1_2 = {CL_NAT_INIT("\xf2\x0f\x5c\xca", 4, 0, 0) CL_TH_FN(&th_fsub_ff_1_2), 1044, 0, {0,0,0,0}};
+static const Stencil st_fsub_ff_1_2 = {CL_NAT_INIT("\xf2\x0f\x5c\xca", 4, 0, 0) CL_TH_FN(&th_fsub_ff_1_2), 1045, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmul_ff_1_2(TH_PARAMS) { f1 = f1 * f2; TH_NEXT(0); }
 #endif
-static const Stencil st_fmul_ff_1_2 = {CL_NAT_INIT("\xf2\x0f\x59\xca", 4, 0, 0) CL_TH_FN(&th_fmul_ff_1_2), 1045, 0, {0,0,0,0}};
+static const Stencil st_fmul_ff_1_2 = {CL_NAT_INIT("\xf2\x0f\x59\xca", 4, 0, 0) CL_TH_FN(&th_fmul_ff_1_2), 1046, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fdiv_ff_1_2(TH_PARAMS) { f1 = f1 / f2; TH_NEXT(0); }
 #endif
-static const Stencil st_fdiv_ff_1_2 = {CL_NAT_INIT("\xf2\x0f\x5e\xca", 4, 0, 0) CL_TH_FN(&th_fdiv_ff_1_2), 1046, 0, {0,0,0,0}};
+static const Stencil st_fdiv_ff_1_2 = {CL_NAT_INIT("\xf2\x0f\x5e\xca", 4, 0, 0) CL_TH_FN(&th_fdiv_ff_1_2), 1047, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsqrt_ff_1_2(TH_PARAMS) { f1 = cl_sqrt(f2); TH_NEXT(0); }
 #endif
-static const Stencil st_fsqrt_ff_1_2 = {CL_NAT_INIT("\xf2\x0f\x51\xca", 4, 0, 0) CL_TH_FN(&th_fsqrt_ff_1_2), 1047, 0, {0,0,0,0}};
+static const Stencil st_fsqrt_ff_1_2 = {CL_NAT_INIT("\xf2\x0f\x51\xca", 4, 0, 0) CL_TH_FN(&th_fsqrt_ff_1_2), 1048, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nflt_ff_1_2(TH_PARAMS) { if (UNLIKELY(!(f1 <  f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nflt_ff_1_2[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nflt_ff_1_2 = {CL_NAT_INIT("\x66\x0f\x2e\xd1\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nflt_ff_1_2) CL_TH_FN(&th_br_nflt_ff_1_2), 1048, 1, {'J',0,0,0}};
+static const Stencil st_br_nflt_ff_1_2 = {CL_NAT_INIT("\x66\x0f\x2e\xd1\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nflt_ff_1_2) CL_TH_FN(&th_br_nflt_ff_1_2), 1049, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfle_ff_1_2(TH_PARAMS) { if (UNLIKELY(!(f1 <= f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfle_ff_1_2[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfle_ff_1_2 = {CL_NAT_INIT("\x66\x0f\x2e\xd1\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfle_ff_1_2) CL_TH_FN(&th_br_nfle_ff_1_2), 1049, 1, {'J',0,0,0}};
+static const Stencil st_br_nfle_ff_1_2 = {CL_NAT_INIT("\x66\x0f\x2e\xd1\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfle_ff_1_2) CL_TH_FN(&th_br_nfle_ff_1_2), 1050, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfgt_ff_1_2(TH_PARAMS) { if (UNLIKELY(!(f1 >  f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfgt_ff_1_2[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfgt_ff_1_2 = {CL_NAT_INIT("\x66\x0f\x2e\xca\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nfgt_ff_1_2) CL_TH_FN(&th_br_nfgt_ff_1_2), 1050, 1, {'J',0,0,0}};
+static const Stencil st_br_nfgt_ff_1_2 = {CL_NAT_INIT("\x66\x0f\x2e\xca\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nfgt_ff_1_2) CL_TH_FN(&th_br_nfgt_ff_1_2), 1051, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfge_ff_1_2(TH_PARAMS) { if (UNLIKELY(!(f1 >= f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfge_ff_1_2[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfge_ff_1_2 = {CL_NAT_INIT("\x66\x0f\x2e\xca\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfge_ff_1_2) CL_TH_FN(&th_br_nfge_ff_1_2), 1051, 1, {'J',0,0,0}};
+static const Stencil st_br_nfge_ff_1_2 = {CL_NAT_INIT("\x66\x0f\x2e\xca\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfge_ff_1_2) CL_TH_FN(&th_br_nfge_ff_1_2), 1052, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfeq_ff_1_2(TH_PARAMS) { if (UNLIKELY(!(f1 == f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfeq_ff_1_2[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nfeq_ff_1_2 = {CL_NAT_INIT("\x66\x0f\x2e\xca\x75\x07\x7a\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfeq_ff_1_2) CL_TH_FN(&th_br_nfeq_ff_1_2), 1052, 1, {'J',0,0,0}};
+static const Stencil st_br_nfeq_ff_1_2 = {CL_NAT_INIT("\x66\x0f\x2e\xca\x75\x07\x7a\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfeq_ff_1_2) CL_TH_FN(&th_br_nfeq_ff_1_2), 1053, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfne_ff_1_2(TH_PARAMS) { if (UNLIKELY(!(f1 != f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfne_ff_1_2[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nfne_ff_1_2 = {CL_NAT_INIT("\x66\x0f\x2e\xca\x75\x02\x7b\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfne_ff_1_2) CL_TH_FN(&th_br_nfne_ff_1_2), 1053, 1, {'J',0,0,0}};
+static const Stencil st_br_nfne_ff_1_2 = {CL_NAT_INIT("\x66\x0f\x2e\xca\x75\x02\x7b\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfne_ff_1_2) CL_TH_FN(&th_br_nfne_ff_1_2), 1054, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmov_ff_1_3(TH_PARAMS) { f1 = f3; TH_NEXT(0); }
 #endif
-static const Stencil st_fmov_ff_1_3 = {CL_NAT_INIT("\x0f\x28\xcb", 3, 0, 0) CL_TH_FN(&th_fmov_ff_1_3), 1054, 0, {0,0,0,0}};
+static const Stencil st_fmov_ff_1_3 = {CL_NAT_INIT("\x0f\x28\xcb", 3, 0, 0) CL_TH_FN(&th_fmov_ff_1_3), 1055, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fadd_ff_1_3(TH_PARAMS) { f1 = f1 + f3; TH_NEXT(0); }
 #endif
-static const Stencil st_fadd_ff_1_3 = {CL_NAT_INIT("\xf2\x0f\x58\xcb", 4, 0, 0) CL_TH_FN(&th_fadd_ff_1_3), 1055, 0, {0,0,0,0}};
+static const Stencil st_fadd_ff_1_3 = {CL_NAT_INIT("\xf2\x0f\x58\xcb", 4, 0, 0) CL_TH_FN(&th_fadd_ff_1_3), 1056, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsub_ff_1_3(TH_PARAMS) { f1 = f1 - f3; TH_NEXT(0); }
 #endif
-static const Stencil st_fsub_ff_1_3 = {CL_NAT_INIT("\xf2\x0f\x5c\xcb", 4, 0, 0) CL_TH_FN(&th_fsub_ff_1_3), 1056, 0, {0,0,0,0}};
+static const Stencil st_fsub_ff_1_3 = {CL_NAT_INIT("\xf2\x0f\x5c\xcb", 4, 0, 0) CL_TH_FN(&th_fsub_ff_1_3), 1057, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmul_ff_1_3(TH_PARAMS) { f1 = f1 * f3; TH_NEXT(0); }
 #endif
-static const Stencil st_fmul_ff_1_3 = {CL_NAT_INIT("\xf2\x0f\x59\xcb", 4, 0, 0) CL_TH_FN(&th_fmul_ff_1_3), 1057, 0, {0,0,0,0}};
+static const Stencil st_fmul_ff_1_3 = {CL_NAT_INIT("\xf2\x0f\x59\xcb", 4, 0, 0) CL_TH_FN(&th_fmul_ff_1_3), 1058, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fdiv_ff_1_3(TH_PARAMS) { f1 = f1 / f3; TH_NEXT(0); }
 #endif
-static const Stencil st_fdiv_ff_1_3 = {CL_NAT_INIT("\xf2\x0f\x5e\xcb", 4, 0, 0) CL_TH_FN(&th_fdiv_ff_1_3), 1058, 0, {0,0,0,0}};
+static const Stencil st_fdiv_ff_1_3 = {CL_NAT_INIT("\xf2\x0f\x5e\xcb", 4, 0, 0) CL_TH_FN(&th_fdiv_ff_1_3), 1059, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsqrt_ff_1_3(TH_PARAMS) { f1 = cl_sqrt(f3); TH_NEXT(0); }
 #endif
-static const Stencil st_fsqrt_ff_1_3 = {CL_NAT_INIT("\xf2\x0f\x51\xcb", 4, 0, 0) CL_TH_FN(&th_fsqrt_ff_1_3), 1059, 0, {0,0,0,0}};
+static const Stencil st_fsqrt_ff_1_3 = {CL_NAT_INIT("\xf2\x0f\x51\xcb", 4, 0, 0) CL_TH_FN(&th_fsqrt_ff_1_3), 1060, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nflt_ff_1_3(TH_PARAMS) { if (UNLIKELY(!(f1 <  f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nflt_ff_1_3[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nflt_ff_1_3 = {CL_NAT_INIT("\x66\x0f\x2e\xd9\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nflt_ff_1_3) CL_TH_FN(&th_br_nflt_ff_1_3), 1060, 1, {'J',0,0,0}};
+static const Stencil st_br_nflt_ff_1_3 = {CL_NAT_INIT("\x66\x0f\x2e\xd9\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nflt_ff_1_3) CL_TH_FN(&th_br_nflt_ff_1_3), 1061, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfle_ff_1_3(TH_PARAMS) { if (UNLIKELY(!(f1 <= f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfle_ff_1_3[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfle_ff_1_3 = {CL_NAT_INIT("\x66\x0f\x2e\xd9\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfle_ff_1_3) CL_TH_FN(&th_br_nfle_ff_1_3), 1061, 1, {'J',0,0,0}};
+static const Stencil st_br_nfle_ff_1_3 = {CL_NAT_INIT("\x66\x0f\x2e\xd9\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfle_ff_1_3) CL_TH_FN(&th_br_nfle_ff_1_3), 1062, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfgt_ff_1_3(TH_PARAMS) { if (UNLIKELY(!(f1 >  f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfgt_ff_1_3[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfgt_ff_1_3 = {CL_NAT_INIT("\x66\x0f\x2e\xcb\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nfgt_ff_1_3) CL_TH_FN(&th_br_nfgt_ff_1_3), 1062, 1, {'J',0,0,0}};
+static const Stencil st_br_nfgt_ff_1_3 = {CL_NAT_INIT("\x66\x0f\x2e\xcb\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nfgt_ff_1_3) CL_TH_FN(&th_br_nfgt_ff_1_3), 1063, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfge_ff_1_3(TH_PARAMS) { if (UNLIKELY(!(f1 >= f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfge_ff_1_3[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfge_ff_1_3 = {CL_NAT_INIT("\x66\x0f\x2e\xcb\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfge_ff_1_3) CL_TH_FN(&th_br_nfge_ff_1_3), 1063, 1, {'J',0,0,0}};
+static const Stencil st_br_nfge_ff_1_3 = {CL_NAT_INIT("\x66\x0f\x2e\xcb\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfge_ff_1_3) CL_TH_FN(&th_br_nfge_ff_1_3), 1064, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfeq_ff_1_3(TH_PARAMS) { if (UNLIKELY(!(f1 == f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfeq_ff_1_3[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nfeq_ff_1_3 = {CL_NAT_INIT("\x66\x0f\x2e\xcb\x75\x07\x7a\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfeq_ff_1_3) CL_TH_FN(&th_br_nfeq_ff_1_3), 1064, 1, {'J',0,0,0}};
+static const Stencil st_br_nfeq_ff_1_3 = {CL_NAT_INIT("\x66\x0f\x2e\xcb\x75\x07\x7a\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfeq_ff_1_3) CL_TH_FN(&th_br_nfeq_ff_1_3), 1065, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfne_ff_1_3(TH_PARAMS) { if (UNLIKELY(!(f1 != f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfne_ff_1_3[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nfne_ff_1_3 = {CL_NAT_INIT("\x66\x0f\x2e\xcb\x75\x02\x7b\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfne_ff_1_3) CL_TH_FN(&th_br_nfne_ff_1_3), 1065, 1, {'J',0,0,0}};
+static const Stencil st_br_nfne_ff_1_3 = {CL_NAT_INIT("\x66\x0f\x2e\xcb\x75\x02\x7b\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfne_ff_1_3) CL_TH_FN(&th_br_nfne_ff_1_3), 1066, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmov_ff_1_4(TH_PARAMS) { f1 = f4; TH_NEXT(0); }
 #endif
-static const Stencil st_fmov_ff_1_4 = {CL_NAT_INIT("\x0f\x28\xcc", 3, 0, 0) CL_TH_FN(&th_fmov_ff_1_4), 1066, 0, {0,0,0,0}};
+static const Stencil st_fmov_ff_1_4 = {CL_NAT_INIT("\x0f\x28\xcc", 3, 0, 0) CL_TH_FN(&th_fmov_ff_1_4), 1067, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fadd_ff_1_4(TH_PARAMS) { f1 = f1 + f4; TH_NEXT(0); }
 #endif
-static const Stencil st_fadd_ff_1_4 = {CL_NAT_INIT("\xf2\x0f\x58\xcc", 4, 0, 0) CL_TH_FN(&th_fadd_ff_1_4), 1067, 0, {0,0,0,0}};
+static const Stencil st_fadd_ff_1_4 = {CL_NAT_INIT("\xf2\x0f\x58\xcc", 4, 0, 0) CL_TH_FN(&th_fadd_ff_1_4), 1068, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsub_ff_1_4(TH_PARAMS) { f1 = f1 - f4; TH_NEXT(0); }
 #endif
-static const Stencil st_fsub_ff_1_4 = {CL_NAT_INIT("\xf2\x0f\x5c\xcc", 4, 0, 0) CL_TH_FN(&th_fsub_ff_1_4), 1068, 0, {0,0,0,0}};
+static const Stencil st_fsub_ff_1_4 = {CL_NAT_INIT("\xf2\x0f\x5c\xcc", 4, 0, 0) CL_TH_FN(&th_fsub_ff_1_4), 1069, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmul_ff_1_4(TH_PARAMS) { f1 = f1 * f4; TH_NEXT(0); }
 #endif
-static const Stencil st_fmul_ff_1_4 = {CL_NAT_INIT("\xf2\x0f\x59\xcc", 4, 0, 0) CL_TH_FN(&th_fmul_ff_1_4), 1069, 0, {0,0,0,0}};
+static const Stencil st_fmul_ff_1_4 = {CL_NAT_INIT("\xf2\x0f\x59\xcc", 4, 0, 0) CL_TH_FN(&th_fmul_ff_1_4), 1070, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fdiv_ff_1_4(TH_PARAMS) { f1 = f1 / f4; TH_NEXT(0); }
 #endif
-static const Stencil st_fdiv_ff_1_4 = {CL_NAT_INIT("\xf2\x0f\x5e\xcc", 4, 0, 0) CL_TH_FN(&th_fdiv_ff_1_4), 1070, 0, {0,0,0,0}};
+static const Stencil st_fdiv_ff_1_4 = {CL_NAT_INIT("\xf2\x0f\x5e\xcc", 4, 0, 0) CL_TH_FN(&th_fdiv_ff_1_4), 1071, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsqrt_ff_1_4(TH_PARAMS) { f1 = cl_sqrt(f4); TH_NEXT(0); }
 #endif
-static const Stencil st_fsqrt_ff_1_4 = {CL_NAT_INIT("\xf2\x0f\x51\xcc", 4, 0, 0) CL_TH_FN(&th_fsqrt_ff_1_4), 1071, 0, {0,0,0,0}};
+static const Stencil st_fsqrt_ff_1_4 = {CL_NAT_INIT("\xf2\x0f\x51\xcc", 4, 0, 0) CL_TH_FN(&th_fsqrt_ff_1_4), 1072, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nflt_ff_1_4(TH_PARAMS) { if (UNLIKELY(!(f1 <  f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nflt_ff_1_4[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nflt_ff_1_4 = {CL_NAT_INIT("\x66\x0f\x2e\xe1\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nflt_ff_1_4) CL_TH_FN(&th_br_nflt_ff_1_4), 1072, 1, {'J',0,0,0}};
+static const Stencil st_br_nflt_ff_1_4 = {CL_NAT_INIT("\x66\x0f\x2e\xe1\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nflt_ff_1_4) CL_TH_FN(&th_br_nflt_ff_1_4), 1073, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfle_ff_1_4(TH_PARAMS) { if (UNLIKELY(!(f1 <= f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfle_ff_1_4[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfle_ff_1_4 = {CL_NAT_INIT("\x66\x0f\x2e\xe1\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfle_ff_1_4) CL_TH_FN(&th_br_nfle_ff_1_4), 1073, 1, {'J',0,0,0}};
+static const Stencil st_br_nfle_ff_1_4 = {CL_NAT_INIT("\x66\x0f\x2e\xe1\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfle_ff_1_4) CL_TH_FN(&th_br_nfle_ff_1_4), 1074, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfgt_ff_1_4(TH_PARAMS) { if (UNLIKELY(!(f1 >  f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfgt_ff_1_4[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfgt_ff_1_4 = {CL_NAT_INIT("\x66\x0f\x2e\xcc\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nfgt_ff_1_4) CL_TH_FN(&th_br_nfgt_ff_1_4), 1074, 1, {'J',0,0,0}};
+static const Stencil st_br_nfgt_ff_1_4 = {CL_NAT_INIT("\x66\x0f\x2e\xcc\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nfgt_ff_1_4) CL_TH_FN(&th_br_nfgt_ff_1_4), 1075, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfge_ff_1_4(TH_PARAMS) { if (UNLIKELY(!(f1 >= f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfge_ff_1_4[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfge_ff_1_4 = {CL_NAT_INIT("\x66\x0f\x2e\xcc\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfge_ff_1_4) CL_TH_FN(&th_br_nfge_ff_1_4), 1075, 1, {'J',0,0,0}};
+static const Stencil st_br_nfge_ff_1_4 = {CL_NAT_INIT("\x66\x0f\x2e\xcc\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfge_ff_1_4) CL_TH_FN(&th_br_nfge_ff_1_4), 1076, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfeq_ff_1_4(TH_PARAMS) { if (UNLIKELY(!(f1 == f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfeq_ff_1_4[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nfeq_ff_1_4 = {CL_NAT_INIT("\x66\x0f\x2e\xcc\x75\x07\x7a\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfeq_ff_1_4) CL_TH_FN(&th_br_nfeq_ff_1_4), 1076, 1, {'J',0,0,0}};
+static const Stencil st_br_nfeq_ff_1_4 = {CL_NAT_INIT("\x66\x0f\x2e\xcc\x75\x07\x7a\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfeq_ff_1_4) CL_TH_FN(&th_br_nfeq_ff_1_4), 1077, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfne_ff_1_4(TH_PARAMS) { if (UNLIKELY(!(f1 != f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfne_ff_1_4[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nfne_ff_1_4 = {CL_NAT_INIT("\x66\x0f\x2e\xcc\x75\x02\x7b\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfne_ff_1_4) CL_TH_FN(&th_br_nfne_ff_1_4), 1077, 1, {'J',0,0,0}};
+static const Stencil st_br_nfne_ff_1_4 = {CL_NAT_INIT("\x66\x0f\x2e\xcc\x75\x02\x7b\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfne_ff_1_4) CL_TH_FN(&th_br_nfne_ff_1_4), 1078, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmov_ff_1_5(TH_PARAMS) { f1 = f5; TH_NEXT(0); }
 #endif
-static const Stencil st_fmov_ff_1_5 = {CL_NAT_INIT("\x0f\x28\xcd", 3, 0, 0) CL_TH_FN(&th_fmov_ff_1_5), 1078, 0, {0,0,0,0}};
+static const Stencil st_fmov_ff_1_5 = {CL_NAT_INIT("\x0f\x28\xcd", 3, 0, 0) CL_TH_FN(&th_fmov_ff_1_5), 1079, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fadd_ff_1_5(TH_PARAMS) { f1 = f1 + f5; TH_NEXT(0); }
 #endif
-static const Stencil st_fadd_ff_1_5 = {CL_NAT_INIT("\xf2\x0f\x58\xcd", 4, 0, 0) CL_TH_FN(&th_fadd_ff_1_5), 1079, 0, {0,0,0,0}};
+static const Stencil st_fadd_ff_1_5 = {CL_NAT_INIT("\xf2\x0f\x58\xcd", 4, 0, 0) CL_TH_FN(&th_fadd_ff_1_5), 1080, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsub_ff_1_5(TH_PARAMS) { f1 = f1 - f5; TH_NEXT(0); }
 #endif
-static const Stencil st_fsub_ff_1_5 = {CL_NAT_INIT("\xf2\x0f\x5c\xcd", 4, 0, 0) CL_TH_FN(&th_fsub_ff_1_5), 1080, 0, {0,0,0,0}};
+static const Stencil st_fsub_ff_1_5 = {CL_NAT_INIT("\xf2\x0f\x5c\xcd", 4, 0, 0) CL_TH_FN(&th_fsub_ff_1_5), 1081, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmul_ff_1_5(TH_PARAMS) { f1 = f1 * f5; TH_NEXT(0); }
 #endif
-static const Stencil st_fmul_ff_1_5 = {CL_NAT_INIT("\xf2\x0f\x59\xcd", 4, 0, 0) CL_TH_FN(&th_fmul_ff_1_5), 1081, 0, {0,0,0,0}};
+static const Stencil st_fmul_ff_1_5 = {CL_NAT_INIT("\xf2\x0f\x59\xcd", 4, 0, 0) CL_TH_FN(&th_fmul_ff_1_5), 1082, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fdiv_ff_1_5(TH_PARAMS) { f1 = f1 / f5; TH_NEXT(0); }
 #endif
-static const Stencil st_fdiv_ff_1_5 = {CL_NAT_INIT("\xf2\x0f\x5e\xcd", 4, 0, 0) CL_TH_FN(&th_fdiv_ff_1_5), 1082, 0, {0,0,0,0}};
+static const Stencil st_fdiv_ff_1_5 = {CL_NAT_INIT("\xf2\x0f\x5e\xcd", 4, 0, 0) CL_TH_FN(&th_fdiv_ff_1_5), 1083, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsqrt_ff_1_5(TH_PARAMS) { f1 = cl_sqrt(f5); TH_NEXT(0); }
 #endif
-static const Stencil st_fsqrt_ff_1_5 = {CL_NAT_INIT("\xf2\x0f\x51\xcd", 4, 0, 0) CL_TH_FN(&th_fsqrt_ff_1_5), 1083, 0, {0,0,0,0}};
+static const Stencil st_fsqrt_ff_1_5 = {CL_NAT_INIT("\xf2\x0f\x51\xcd", 4, 0, 0) CL_TH_FN(&th_fsqrt_ff_1_5), 1084, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nflt_ff_1_5(TH_PARAMS) { if (UNLIKELY(!(f1 <  f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nflt_ff_1_5[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nflt_ff_1_5 = {CL_NAT_INIT("\x66\x0f\x2e\xe9\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nflt_ff_1_5) CL_TH_FN(&th_br_nflt_ff_1_5), 1084, 1, {'J',0,0,0}};
+static const Stencil st_br_nflt_ff_1_5 = {CL_NAT_INIT("\x66\x0f\x2e\xe9\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nflt_ff_1_5) CL_TH_FN(&th_br_nflt_ff_1_5), 1085, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfle_ff_1_5(TH_PARAMS) { if (UNLIKELY(!(f1 <= f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfle_ff_1_5[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfle_ff_1_5 = {CL_NAT_INIT("\x66\x0f\x2e\xe9\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfle_ff_1_5) CL_TH_FN(&th_br_nfle_ff_1_5), 1085, 1, {'J',0,0,0}};
+static const Stencil st_br_nfle_ff_1_5 = {CL_NAT_INIT("\x66\x0f\x2e\xe9\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfle_ff_1_5) CL_TH_FN(&th_br_nfle_ff_1_5), 1086, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfgt_ff_1_5(TH_PARAMS) { if (UNLIKELY(!(f1 >  f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfgt_ff_1_5[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfgt_ff_1_5 = {CL_NAT_INIT("\x66\x0f\x2e\xcd\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nfgt_ff_1_5) CL_TH_FN(&th_br_nfgt_ff_1_5), 1086, 1, {'J',0,0,0}};
+static const Stencil st_br_nfgt_ff_1_5 = {CL_NAT_INIT("\x66\x0f\x2e\xcd\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nfgt_ff_1_5) CL_TH_FN(&th_br_nfgt_ff_1_5), 1087, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfge_ff_1_5(TH_PARAMS) { if (UNLIKELY(!(f1 >= f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfge_ff_1_5[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfge_ff_1_5 = {CL_NAT_INIT("\x66\x0f\x2e\xcd\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfge_ff_1_5) CL_TH_FN(&th_br_nfge_ff_1_5), 1087, 1, {'J',0,0,0}};
+static const Stencil st_br_nfge_ff_1_5 = {CL_NAT_INIT("\x66\x0f\x2e\xcd\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfge_ff_1_5) CL_TH_FN(&th_br_nfge_ff_1_5), 1088, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfeq_ff_1_5(TH_PARAMS) { if (UNLIKELY(!(f1 == f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfeq_ff_1_5[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nfeq_ff_1_5 = {CL_NAT_INIT("\x66\x0f\x2e\xcd\x75\x07\x7a\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfeq_ff_1_5) CL_TH_FN(&th_br_nfeq_ff_1_5), 1088, 1, {'J',0,0,0}};
+static const Stencil st_br_nfeq_ff_1_5 = {CL_NAT_INIT("\x66\x0f\x2e\xcd\x75\x07\x7a\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfeq_ff_1_5) CL_TH_FN(&th_br_nfeq_ff_1_5), 1089, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfne_ff_1_5(TH_PARAMS) { if (UNLIKELY(!(f1 != f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfne_ff_1_5[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nfne_ff_1_5 = {CL_NAT_INIT("\x66\x0f\x2e\xcd\x75\x02\x7b\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfne_ff_1_5) CL_TH_FN(&th_br_nfne_ff_1_5), 1089, 1, {'J',0,0,0}};
+static const Stencil st_br_nfne_ff_1_5 = {CL_NAT_INIT("\x66\x0f\x2e\xcd\x75\x02\x7b\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfne_ff_1_5) CL_TH_FN(&th_br_nfne_ff_1_5), 1090, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_get_fx_2(TH_PARAMS) { fx = f2; TH_NEXT(0); }
 #endif
-static const Stencil st_get_fx_2 = {CL_NAT_INIT("\x0f\x28\xf2", 3, 0, 0) CL_TH_FN(&th_get_fx_2), 1090, 0, {0,0,0,0}};
+static const Stencil st_get_fx_2 = {CL_NAT_INIT("\x0f\x28\xf2", 3, 0, 0) CL_TH_FN(&th_get_fx_2), 1091, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_put_fx_2(TH_PARAMS) { f2 = fx; TH_NEXT(0); }
 #endif
-static const Stencil st_put_fx_2 = {CL_NAT_INIT("\x0f\x28\xd6", 3, 0, 0) CL_TH_FN(&th_put_fx_2), 1091, 0, {0,0,0,0}};
+static const Stencil st_put_fx_2 = {CL_NAT_INIT("\x0f\x28\xd6", 3, 0, 0) CL_TH_FN(&th_put_fx_2), 1092, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_get_fy_2(TH_PARAMS) { fy = f2; TH_NEXT(0); }
 #endif
-static const Stencil st_get_fy_2 = {CL_NAT_INIT("\x0f\x28\xfa", 3, 0, 0) CL_TH_FN(&th_get_fy_2), 1092, 0, {0,0,0,0}};
+static const Stencil st_get_fy_2 = {CL_NAT_INIT("\x0f\x28\xfa", 3, 0, 0) CL_TH_FN(&th_get_fy_2), 1093, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fimm64_f_2(TH_PARAMS) { f2 = th_f64(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_fimm64_f_2[] = {{2,'L',0}};
 #endif
-static const Stencil st_fimm64_f_2 = {CL_NAT_INIT("\x48\xb8\x00\x00\x00\x00\x00\x00\x00\x00\x66\x48\x0f\x6e\xd0", 15, 1, ho_st_fimm64_f_2) CL_TH_FN(&th_fimm64_f_2), 1093, 1, {'L',0,0,0}};
+static const Stencil st_fimm64_f_2 = {CL_NAT_INIT("\x48\xb8\x00\x00\x00\x00\x00\x00\x00\x00\x66\x48\x0f\x6e\xd0", 15, 1, ho_st_fimm64_f_2) CL_TH_FN(&th_fimm64_f_2), 1094, 1, {'L',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fload_f_2(TH_PARAMS) { f2 = (*(double *)((char *)fp + (int64_t)ip[0])); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_fload_f_2[] = {{5,'X',0}};
 #endif
-static const Stencil st_fload_f_2 = {CL_NAT_INIT("\xf2\x41\x0f\x10\x95\x00\x00\x00\x00", 9, 1, ho_st_fload_f_2) CL_TH_FN(&th_fload_f_2), 1094, 1, {'X',0,0,0}};
+static const Stencil st_fload_f_2 = {CL_NAT_INIT("\xf2\x41\x0f\x10\x95\x00\x00\x00\x00", 9, 1, ho_st_fload_f_2) CL_TH_FN(&th_fload_f_2), 1095, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fstore_f_2(TH_PARAMS) { (*(double *)((char *)fp + (int64_t)ip[0])) = f2; TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_fstore_f_2[] = {{5,'X',0}};
 #endif
-static const Stencil st_fstore_f_2 = {CL_NAT_INIT("\xf2\x41\x0f\x11\x95\x00\x00\x00\x00", 9, 1, ho_st_fstore_f_2) CL_TH_FN(&th_fstore_f_2), 1095, 1, {'X',0,0,0}};
+static const Stencil st_fstore_f_2 = {CL_NAT_INIT("\xf2\x41\x0f\x11\x95\x00\x00\x00\x00", 9, 1, ho_st_fstore_f_2) CL_TH_FN(&th_fstore_f_2), 1096, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fadd_fx_2(TH_PARAMS) { f2 = f2 + fx; TH_NEXT(0); }
 #endif
-static const Stencil st_fadd_fx_2 = {CL_NAT_INIT("\xf2\x0f\x58\xd6", 4, 0, 0) CL_TH_FN(&th_fadd_fx_2), 1096, 0, {0,0,0,0}};
+static const Stencil st_fadd_fx_2 = {CL_NAT_INIT("\xf2\x0f\x58\xd6", 4, 0, 0) CL_TH_FN(&th_fadd_fx_2), 1097, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsub_fx_2(TH_PARAMS) { f2 = f2 - fx; TH_NEXT(0); }
 #endif
-static const Stencil st_fsub_fx_2 = {CL_NAT_INIT("\xf2\x0f\x5c\xd6", 4, 0, 0) CL_TH_FN(&th_fsub_fx_2), 1097, 0, {0,0,0,0}};
+static const Stencil st_fsub_fx_2 = {CL_NAT_INIT("\xf2\x0f\x5c\xd6", 4, 0, 0) CL_TH_FN(&th_fsub_fx_2), 1098, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmul_fx_2(TH_PARAMS) { f2 = f2 * fx; TH_NEXT(0); }
 #endif
-static const Stencil st_fmul_fx_2 = {CL_NAT_INIT("\xf2\x0f\x59\xd6", 4, 0, 0) CL_TH_FN(&th_fmul_fx_2), 1098, 0, {0,0,0,0}};
+static const Stencil st_fmul_fx_2 = {CL_NAT_INIT("\xf2\x0f\x59\xd6", 4, 0, 0) CL_TH_FN(&th_fmul_fx_2), 1099, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fdiv_fx_2(TH_PARAMS) { f2 = f2 / fx; TH_NEXT(0); }
 #endif
-static const Stencil st_fdiv_fx_2 = {CL_NAT_INIT("\xf2\x0f\x5e\xd6", 4, 0, 0) CL_TH_FN(&th_fdiv_fx_2), 1099, 0, {0,0,0,0}};
+static const Stencil st_fdiv_fx_2 = {CL_NAT_INIT("\xf2\x0f\x5e\xd6", 4, 0, 0) CL_TH_FN(&th_fdiv_fx_2), 1100, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmov_fm_2(TH_PARAMS) { f2 = th_f64(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_fmov_fm_2[] = {{4,'M',-4}};
 #endif
-static const Stencil st_fmov_fm_2 = {CL_NAT_INIT("\xf2\x0f\x10\x15\x00\x00\x00\x00", 8, 1, ho_st_fmov_fm_2) CL_TH_FN(&th_fmov_fm_2), 1100, 1, {'M',0,0,0}};
+static const Stencil st_fmov_fm_2 = {CL_NAT_INIT("\xf2\x0f\x10\x15\x00\x00\x00\x00", 8, 1, ho_st_fmov_fm_2) CL_TH_FN(&th_fmov_fm_2), 1101, 1, {'M',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fadd_fm_2(TH_PARAMS) { f2 = f2 + th_f64(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_fadd_fm_2[] = {{4,'M',-4}};
 #endif
-static const Stencil st_fadd_fm_2 = {CL_NAT_INIT("\xf2\x0f\x58\x15\x00\x00\x00\x00", 8, 1, ho_st_fadd_fm_2) CL_TH_FN(&th_fadd_fm_2), 1101, 1, {'M',0,0,0}};
+static const Stencil st_fadd_fm_2 = {CL_NAT_INIT("\xf2\x0f\x58\x15\x00\x00\x00\x00", 8, 1, ho_st_fadd_fm_2) CL_TH_FN(&th_fadd_fm_2), 1102, 1, {'M',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsub_fm_2(TH_PARAMS) { f2 = f2 - th_f64(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_fsub_fm_2[] = {{4,'M',-4}};
 #endif
-static const Stencil st_fsub_fm_2 = {CL_NAT_INIT("\xf2\x0f\x5c\x15\x00\x00\x00\x00", 8, 1, ho_st_fsub_fm_2) CL_TH_FN(&th_fsub_fm_2), 1102, 1, {'M',0,0,0}};
+static const Stencil st_fsub_fm_2 = {CL_NAT_INIT("\xf2\x0f\x5c\x15\x00\x00\x00\x00", 8, 1, ho_st_fsub_fm_2) CL_TH_FN(&th_fsub_fm_2), 1103, 1, {'M',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmul_fm_2(TH_PARAMS) { f2 = f2 * th_f64(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_fmul_fm_2[] = {{4,'M',-4}};
 #endif
-static const Stencil st_fmul_fm_2 = {CL_NAT_INIT("\xf2\x0f\x59\x15\x00\x00\x00\x00", 8, 1, ho_st_fmul_fm_2) CL_TH_FN(&th_fmul_fm_2), 1103, 1, {'M',0,0,0}};
+static const Stencil st_fmul_fm_2 = {CL_NAT_INIT("\xf2\x0f\x59\x15\x00\x00\x00\x00", 8, 1, ho_st_fmul_fm_2) CL_TH_FN(&th_fmul_fm_2), 1104, 1, {'M',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fdiv_fm_2(TH_PARAMS) { f2 = f2 / th_f64(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_fdiv_fm_2[] = {{4,'M',-4}};
 #endif
-static const Stencil st_fdiv_fm_2 = {CL_NAT_INIT("\xf2\x0f\x5e\x15\x00\x00\x00\x00", 8, 1, ho_st_fdiv_fm_2) CL_TH_FN(&th_fdiv_fm_2), 1104, 1, {'M',0,0,0}};
+static const Stencil st_fdiv_fm_2 = {CL_NAT_INIT("\xf2\x0f\x5e\x15\x00\x00\x00\x00", 8, 1, ho_st_fdiv_fm_2) CL_TH_FN(&th_fdiv_fm_2), 1105, 1, {'M',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_itof_fr_2_0(TH_PARAMS) { f2 = (double)NUM(r0); TH_NEXT(0); }
 #endif
-static const Stencil st_itof_fr_2_0 = {CL_NAT_INIT("\x48\x89\xf8\x48\xd1\xf8\xf2\x48\x0f\x2a\xd0", 11, 0, 0) CL_TH_FN(&th_itof_fr_2_0), 1105, 0, {0,0,0,0}};
+static const Stencil st_itof_fr_2_0 = {CL_NAT_INIT("\x48\x89\xf8\x48\xd1\xf8\xf2\x48\x0f\x2a\xd0", 11, 0, 0) CL_TH_FN(&th_itof_fr_2_0), 1106, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_itof_fr_2_1(TH_PARAMS) { f2 = (double)NUM(r1); TH_NEXT(0); }
 #endif
-static const Stencil st_itof_fr_2_1 = {CL_NAT_INIT("\x48\x89\xf0\x48\xd1\xf8\xf2\x48\x0f\x2a\xd0", 11, 0, 0) CL_TH_FN(&th_itof_fr_2_1), 1106, 0, {0,0,0,0}};
+static const Stencil st_itof_fr_2_1 = {CL_NAT_INIT("\x48\x89\xf0\x48\xd1\xf8\xf2\x48\x0f\x2a\xd0", 11, 0, 0) CL_TH_FN(&th_itof_fr_2_1), 1107, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_itof_fr_2_2(TH_PARAMS) { f2 = (double)NUM(r2); TH_NEXT(0); }
 #endif
-static const Stencil st_itof_fr_2_2 = {CL_NAT_INIT("\x48\x89\xd0\x48\xd1\xf8\xf2\x48\x0f\x2a\xd0", 11, 0, 0) CL_TH_FN(&th_itof_fr_2_2), 1107, 0, {0,0,0,0}};
+static const Stencil st_itof_fr_2_2 = {CL_NAT_INIT("\x48\x89\xd0\x48\xd1\xf8\xf2\x48\x0f\x2a\xd0", 11, 0, 0) CL_TH_FN(&th_itof_fr_2_2), 1108, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_itof_fr_2_3(TH_PARAMS) { f2 = (double)NUM(r3); TH_NEXT(0); }
 #endif
-static const Stencil st_itof_fr_2_3 = {CL_NAT_INIT("\x48\x89\xc8\x48\xd1\xf8\xf2\x48\x0f\x2a\xd0", 11, 0, 0) CL_TH_FN(&th_itof_fr_2_3), 1108, 0, {0,0,0,0}};
+static const Stencil st_itof_fr_2_3 = {CL_NAT_INIT("\x48\x89\xc8\x48\xd1\xf8\xf2\x48\x0f\x2a\xd0", 11, 0, 0) CL_TH_FN(&th_itof_fr_2_3), 1109, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_itof_fr_2_4(TH_PARAMS) { f2 = (double)NUM(r4); TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_itof_fr_2_4 = {CL_NAT_INIT("\x4c\x89\xc0\x48\xd1\xf8\xf2\x48\x0f\x2a\xd0", 11, 0, 0) CL_TH_FN(CL_TH_R4(th_itof_fr_2_4)), 1109, 0, {0,0,0,0}};
+static const Stencil st_itof_fr_2_4 = {CL_NAT_INIT("\x4c\x89\xc0\x48\xd1\xf8\xf2\x48\x0f\x2a\xd0", 11, 0, 0) CL_TH_FN(CL_TH_R4(th_itof_fr_2_4)), 1110, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmov_ff_2_0(TH_PARAMS) { f2 = f0; TH_NEXT(0); }
 #endif
-static const Stencil st_fmov_ff_2_0 = {CL_NAT_INIT("\x0f\x28\xd0", 3, 0, 0) CL_TH_FN(&th_fmov_ff_2_0), 1110, 0, {0,0,0,0}};
+static const Stencil st_fmov_ff_2_0 = {CL_NAT_INIT("\x0f\x28\xd0", 3, 0, 0) CL_TH_FN(&th_fmov_ff_2_0), 1111, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fadd_ff_2_0(TH_PARAMS) { f2 = f2 + f0; TH_NEXT(0); }
 #endif
-static const Stencil st_fadd_ff_2_0 = {CL_NAT_INIT("\xf2\x0f\x58\xd0", 4, 0, 0) CL_TH_FN(&th_fadd_ff_2_0), 1111, 0, {0,0,0,0}};
+static const Stencil st_fadd_ff_2_0 = {CL_NAT_INIT("\xf2\x0f\x58\xd0", 4, 0, 0) CL_TH_FN(&th_fadd_ff_2_0), 1112, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsub_ff_2_0(TH_PARAMS) { f2 = f2 - f0; TH_NEXT(0); }
 #endif
-static const Stencil st_fsub_ff_2_0 = {CL_NAT_INIT("\xf2\x0f\x5c\xd0", 4, 0, 0) CL_TH_FN(&th_fsub_ff_2_0), 1112, 0, {0,0,0,0}};
+static const Stencil st_fsub_ff_2_0 = {CL_NAT_INIT("\xf2\x0f\x5c\xd0", 4, 0, 0) CL_TH_FN(&th_fsub_ff_2_0), 1113, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmul_ff_2_0(TH_PARAMS) { f2 = f2 * f0; TH_NEXT(0); }
 #endif
-static const Stencil st_fmul_ff_2_0 = {CL_NAT_INIT("\xf2\x0f\x59\xd0", 4, 0, 0) CL_TH_FN(&th_fmul_ff_2_0), 1113, 0, {0,0,0,0}};
+static const Stencil st_fmul_ff_2_0 = {CL_NAT_INIT("\xf2\x0f\x59\xd0", 4, 0, 0) CL_TH_FN(&th_fmul_ff_2_0), 1114, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fdiv_ff_2_0(TH_PARAMS) { f2 = f2 / f0; TH_NEXT(0); }
 #endif
-static const Stencil st_fdiv_ff_2_0 = {CL_NAT_INIT("\xf2\x0f\x5e\xd0", 4, 0, 0) CL_TH_FN(&th_fdiv_ff_2_0), 1114, 0, {0,0,0,0}};
+static const Stencil st_fdiv_ff_2_0 = {CL_NAT_INIT("\xf2\x0f\x5e\xd0", 4, 0, 0) CL_TH_FN(&th_fdiv_ff_2_0), 1115, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsqrt_ff_2_0(TH_PARAMS) { f2 = cl_sqrt(f0); TH_NEXT(0); }
 #endif
-static const Stencil st_fsqrt_ff_2_0 = {CL_NAT_INIT("\xf2\x0f\x51\xd0", 4, 0, 0) CL_TH_FN(&th_fsqrt_ff_2_0), 1115, 0, {0,0,0,0}};
+static const Stencil st_fsqrt_ff_2_0 = {CL_NAT_INIT("\xf2\x0f\x51\xd0", 4, 0, 0) CL_TH_FN(&th_fsqrt_ff_2_0), 1116, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nflt_ff_2_0(TH_PARAMS) { if (UNLIKELY(!(f2 <  f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nflt_ff_2_0[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nflt_ff_2_0 = {CL_NAT_INIT("\x66\x0f\x2e\xc2\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nflt_ff_2_0) CL_TH_FN(&th_br_nflt_ff_2_0), 1116, 1, {'J',0,0,0}};
+static const Stencil st_br_nflt_ff_2_0 = {CL_NAT_INIT("\x66\x0f\x2e\xc2\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nflt_ff_2_0) CL_TH_FN(&th_br_nflt_ff_2_0), 1117, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfle_ff_2_0(TH_PARAMS) { if (UNLIKELY(!(f2 <= f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfle_ff_2_0[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfle_ff_2_0 = {CL_NAT_INIT("\x66\x0f\x2e\xc2\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfle_ff_2_0) CL_TH_FN(&th_br_nfle_ff_2_0), 1117, 1, {'J',0,0,0}};
+static const Stencil st_br_nfle_ff_2_0 = {CL_NAT_INIT("\x66\x0f\x2e\xc2\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfle_ff_2_0) CL_TH_FN(&th_br_nfle_ff_2_0), 1118, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfgt_ff_2_0(TH_PARAMS) { if (UNLIKELY(!(f2 >  f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfgt_ff_2_0[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfgt_ff_2_0 = {CL_NAT_INIT("\x66\x0f\x2e\xd0\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nfgt_ff_2_0) CL_TH_FN(&th_br_nfgt_ff_2_0), 1118, 1, {'J',0,0,0}};
+static const Stencil st_br_nfgt_ff_2_0 = {CL_NAT_INIT("\x66\x0f\x2e\xd0\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nfgt_ff_2_0) CL_TH_FN(&th_br_nfgt_ff_2_0), 1119, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfge_ff_2_0(TH_PARAMS) { if (UNLIKELY(!(f2 >= f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfge_ff_2_0[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfge_ff_2_0 = {CL_NAT_INIT("\x66\x0f\x2e\xd0\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfge_ff_2_0) CL_TH_FN(&th_br_nfge_ff_2_0), 1119, 1, {'J',0,0,0}};
+static const Stencil st_br_nfge_ff_2_0 = {CL_NAT_INIT("\x66\x0f\x2e\xd0\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfge_ff_2_0) CL_TH_FN(&th_br_nfge_ff_2_0), 1120, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfeq_ff_2_0(TH_PARAMS) { if (UNLIKELY(!(f2 == f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfeq_ff_2_0[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nfeq_ff_2_0 = {CL_NAT_INIT("\x66\x0f\x2e\xd0\x75\x07\x7a\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfeq_ff_2_0) CL_TH_FN(&th_br_nfeq_ff_2_0), 1120, 1, {'J',0,0,0}};
+static const Stencil st_br_nfeq_ff_2_0 = {CL_NAT_INIT("\x66\x0f\x2e\xd0\x75\x07\x7a\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfeq_ff_2_0) CL_TH_FN(&th_br_nfeq_ff_2_0), 1121, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfne_ff_2_0(TH_PARAMS) { if (UNLIKELY(!(f2 != f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfne_ff_2_0[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nfne_ff_2_0 = {CL_NAT_INIT("\x66\x0f\x2e\xd0\x75\x02\x7b\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfne_ff_2_0) CL_TH_FN(&th_br_nfne_ff_2_0), 1121, 1, {'J',0,0,0}};
+static const Stencil st_br_nfne_ff_2_0 = {CL_NAT_INIT("\x66\x0f\x2e\xd0\x75\x02\x7b\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfne_ff_2_0) CL_TH_FN(&th_br_nfne_ff_2_0), 1122, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmov_ff_2_1(TH_PARAMS) { f2 = f1; TH_NEXT(0); }
 #endif
-static const Stencil st_fmov_ff_2_1 = {CL_NAT_INIT("\x0f\x28\xd1", 3, 0, 0) CL_TH_FN(&th_fmov_ff_2_1), 1122, 0, {0,0,0,0}};
+static const Stencil st_fmov_ff_2_1 = {CL_NAT_INIT("\x0f\x28\xd1", 3, 0, 0) CL_TH_FN(&th_fmov_ff_2_1), 1123, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fadd_ff_2_1(TH_PARAMS) { f2 = f2 + f1; TH_NEXT(0); }
 #endif
-static const Stencil st_fadd_ff_2_1 = {CL_NAT_INIT("\xf2\x0f\x58\xd1", 4, 0, 0) CL_TH_FN(&th_fadd_ff_2_1), 1123, 0, {0,0,0,0}};
+static const Stencil st_fadd_ff_2_1 = {CL_NAT_INIT("\xf2\x0f\x58\xd1", 4, 0, 0) CL_TH_FN(&th_fadd_ff_2_1), 1124, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsub_ff_2_1(TH_PARAMS) { f2 = f2 - f1; TH_NEXT(0); }
 #endif
-static const Stencil st_fsub_ff_2_1 = {CL_NAT_INIT("\xf2\x0f\x5c\xd1", 4, 0, 0) CL_TH_FN(&th_fsub_ff_2_1), 1124, 0, {0,0,0,0}};
+static const Stencil st_fsub_ff_2_1 = {CL_NAT_INIT("\xf2\x0f\x5c\xd1", 4, 0, 0) CL_TH_FN(&th_fsub_ff_2_1), 1125, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmul_ff_2_1(TH_PARAMS) { f2 = f2 * f1; TH_NEXT(0); }
 #endif
-static const Stencil st_fmul_ff_2_1 = {CL_NAT_INIT("\xf2\x0f\x59\xd1", 4, 0, 0) CL_TH_FN(&th_fmul_ff_2_1), 1125, 0, {0,0,0,0}};
+static const Stencil st_fmul_ff_2_1 = {CL_NAT_INIT("\xf2\x0f\x59\xd1", 4, 0, 0) CL_TH_FN(&th_fmul_ff_2_1), 1126, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fdiv_ff_2_1(TH_PARAMS) { f2 = f2 / f1; TH_NEXT(0); }
 #endif
-static const Stencil st_fdiv_ff_2_1 = {CL_NAT_INIT("\xf2\x0f\x5e\xd1", 4, 0, 0) CL_TH_FN(&th_fdiv_ff_2_1), 1126, 0, {0,0,0,0}};
+static const Stencil st_fdiv_ff_2_1 = {CL_NAT_INIT("\xf2\x0f\x5e\xd1", 4, 0, 0) CL_TH_FN(&th_fdiv_ff_2_1), 1127, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsqrt_ff_2_1(TH_PARAMS) { f2 = cl_sqrt(f1); TH_NEXT(0); }
 #endif
-static const Stencil st_fsqrt_ff_2_1 = {CL_NAT_INIT("\xf2\x0f\x51\xd1", 4, 0, 0) CL_TH_FN(&th_fsqrt_ff_2_1), 1127, 0, {0,0,0,0}};
+static const Stencil st_fsqrt_ff_2_1 = {CL_NAT_INIT("\xf2\x0f\x51\xd1", 4, 0, 0) CL_TH_FN(&th_fsqrt_ff_2_1), 1128, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nflt_ff_2_1(TH_PARAMS) { if (UNLIKELY(!(f2 <  f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nflt_ff_2_1[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nflt_ff_2_1 = {CL_NAT_INIT("\x66\x0f\x2e\xca\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nflt_ff_2_1) CL_TH_FN(&th_br_nflt_ff_2_1), 1128, 1, {'J',0,0,0}};
+static const Stencil st_br_nflt_ff_2_1 = {CL_NAT_INIT("\x66\x0f\x2e\xca\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nflt_ff_2_1) CL_TH_FN(&th_br_nflt_ff_2_1), 1129, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfle_ff_2_1(TH_PARAMS) { if (UNLIKELY(!(f2 <= f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfle_ff_2_1[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfle_ff_2_1 = {CL_NAT_INIT("\x66\x0f\x2e\xca\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfle_ff_2_1) CL_TH_FN(&th_br_nfle_ff_2_1), 1129, 1, {'J',0,0,0}};
+static const Stencil st_br_nfle_ff_2_1 = {CL_NAT_INIT("\x66\x0f\x2e\xca\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfle_ff_2_1) CL_TH_FN(&th_br_nfle_ff_2_1), 1130, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfgt_ff_2_1(TH_PARAMS) { if (UNLIKELY(!(f2 >  f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfgt_ff_2_1[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfgt_ff_2_1 = {CL_NAT_INIT("\x66\x0f\x2e\xd1\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nfgt_ff_2_1) CL_TH_FN(&th_br_nfgt_ff_2_1), 1130, 1, {'J',0,0,0}};
+static const Stencil st_br_nfgt_ff_2_1 = {CL_NAT_INIT("\x66\x0f\x2e\xd1\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nfgt_ff_2_1) CL_TH_FN(&th_br_nfgt_ff_2_1), 1131, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfge_ff_2_1(TH_PARAMS) { if (UNLIKELY(!(f2 >= f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfge_ff_2_1[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfge_ff_2_1 = {CL_NAT_INIT("\x66\x0f\x2e\xd1\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfge_ff_2_1) CL_TH_FN(&th_br_nfge_ff_2_1), 1131, 1, {'J',0,0,0}};
+static const Stencil st_br_nfge_ff_2_1 = {CL_NAT_INIT("\x66\x0f\x2e\xd1\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfge_ff_2_1) CL_TH_FN(&th_br_nfge_ff_2_1), 1132, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfeq_ff_2_1(TH_PARAMS) { if (UNLIKELY(!(f2 == f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfeq_ff_2_1[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nfeq_ff_2_1 = {CL_NAT_INIT("\x66\x0f\x2e\xd1\x75\x07\x7a\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfeq_ff_2_1) CL_TH_FN(&th_br_nfeq_ff_2_1), 1132, 1, {'J',0,0,0}};
+static const Stencil st_br_nfeq_ff_2_1 = {CL_NAT_INIT("\x66\x0f\x2e\xd1\x75\x07\x7a\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfeq_ff_2_1) CL_TH_FN(&th_br_nfeq_ff_2_1), 1133, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfne_ff_2_1(TH_PARAMS) { if (UNLIKELY(!(f2 != f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfne_ff_2_1[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nfne_ff_2_1 = {CL_NAT_INIT("\x66\x0f\x2e\xd1\x75\x02\x7b\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfne_ff_2_1) CL_TH_FN(&th_br_nfne_ff_2_1), 1133, 1, {'J',0,0,0}};
+static const Stencil st_br_nfne_ff_2_1 = {CL_NAT_INIT("\x66\x0f\x2e\xd1\x75\x02\x7b\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfne_ff_2_1) CL_TH_FN(&th_br_nfne_ff_2_1), 1134, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmov_ff_2_2(TH_PARAMS) { f2 = f2; TH_NEXT(0); }
 #endif
-static const Stencil st_fmov_ff_2_2 = {CL_NAT_INIT("", 0, 0, 0) CL_TH_FN(&th_fmov_ff_2_2), 1134, 0, {0,0,0,0}};
+static const Stencil st_fmov_ff_2_2 = {CL_NAT_INIT("", 0, 0, 0) CL_TH_FN(&th_fmov_ff_2_2), 1135, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fadd_ff_2_2(TH_PARAMS) { f2 = f2 + f2; TH_NEXT(0); }
 #endif
-static const Stencil st_fadd_ff_2_2 = {CL_NAT_INIT("\xf2\x0f\x58\xd2", 4, 0, 0) CL_TH_FN(&th_fadd_ff_2_2), 1135, 0, {0,0,0,0}};
+static const Stencil st_fadd_ff_2_2 = {CL_NAT_INIT("\xf2\x0f\x58\xd2", 4, 0, 0) CL_TH_FN(&th_fadd_ff_2_2), 1136, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsub_ff_2_2(TH_PARAMS) { f2 = f2 - f2; TH_NEXT(0); }
 #endif
-static const Stencil st_fsub_ff_2_2 = {CL_NAT_INIT("\xf2\x0f\x5c\xd2", 4, 0, 0) CL_TH_FN(&th_fsub_ff_2_2), 1136, 0, {0,0,0,0}};
+static const Stencil st_fsub_ff_2_2 = {CL_NAT_INIT("\xf2\x0f\x5c\xd2", 4, 0, 0) CL_TH_FN(&th_fsub_ff_2_2), 1137, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmul_ff_2_2(TH_PARAMS) { f2 = f2 * f2; TH_NEXT(0); }
 #endif
-static const Stencil st_fmul_ff_2_2 = {CL_NAT_INIT("\xf2\x0f\x59\xd2", 4, 0, 0) CL_TH_FN(&th_fmul_ff_2_2), 1137, 0, {0,0,0,0}};
+static const Stencil st_fmul_ff_2_2 = {CL_NAT_INIT("\xf2\x0f\x59\xd2", 4, 0, 0) CL_TH_FN(&th_fmul_ff_2_2), 1138, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fdiv_ff_2_2(TH_PARAMS) { f2 = f2 / f2; TH_NEXT(0); }
 #endif
-static const Stencil st_fdiv_ff_2_2 = {CL_NAT_INIT("\xf2\x0f\x5e\xd2", 4, 0, 0) CL_TH_FN(&th_fdiv_ff_2_2), 1138, 0, {0,0,0,0}};
+static const Stencil st_fdiv_ff_2_2 = {CL_NAT_INIT("\xf2\x0f\x5e\xd2", 4, 0, 0) CL_TH_FN(&th_fdiv_ff_2_2), 1139, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsqrt_ff_2_2(TH_PARAMS) { f2 = cl_sqrt(f2); TH_NEXT(0); }
 #endif
-static const Stencil st_fsqrt_ff_2_2 = {CL_NAT_INIT("\xf2\x0f\x51\xd2", 4, 0, 0) CL_TH_FN(&th_fsqrt_ff_2_2), 1139, 0, {0,0,0,0}};
+static const Stencil st_fsqrt_ff_2_2 = {CL_NAT_INIT("\xf2\x0f\x51\xd2", 4, 0, 0) CL_TH_FN(&th_fsqrt_ff_2_2), 1140, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nflt_ff_2_2(TH_PARAMS) { if (UNLIKELY(!(f2 <  f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nflt_ff_2_2[] = {{1,'J',-4}};
 #endif
-static const Stencil st_br_nflt_ff_2_2 = {CL_NAT_INIT("\xe9\x00\x00\x00\x00", 5, 1, ho_st_br_nflt_ff_2_2) CL_TH_FN(&th_br_nflt_ff_2_2), 1140, 1, {'J',0,0,0}};
+static const Stencil st_br_nflt_ff_2_2 = {CL_NAT_INIT("\xe9\x00\x00\x00\x00", 5, 1, ho_st_br_nflt_ff_2_2) CL_TH_FN(&th_br_nflt_ff_2_2), 1141, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfle_ff_2_2(TH_PARAMS) { if (UNLIKELY(!(f2 <= f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfle_ff_2_2[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfle_ff_2_2 = {CL_NAT_INIT("\x66\x0f\x2e\xd2\x0f\x8a\x00\x00\x00\x00", 10, 1, ho_st_br_nfle_ff_2_2) CL_TH_FN(&th_br_nfle_ff_2_2), 1141, 1, {'J',0,0,0}};
+static const Stencil st_br_nfle_ff_2_2 = {CL_NAT_INIT("\x66\x0f\x2e\xd2\x0f\x8a\x00\x00\x00\x00", 10, 1, ho_st_br_nfle_ff_2_2) CL_TH_FN(&th_br_nfle_ff_2_2), 1142, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfgt_ff_2_2(TH_PARAMS) { if (UNLIKELY(!(f2 >  f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfgt_ff_2_2[] = {{1,'J',-4}};
 #endif
-static const Stencil st_br_nfgt_ff_2_2 = {CL_NAT_INIT("\xe9\x00\x00\x00\x00", 5, 1, ho_st_br_nfgt_ff_2_2) CL_TH_FN(&th_br_nfgt_ff_2_2), 1142, 1, {'J',0,0,0}};
+static const Stencil st_br_nfgt_ff_2_2 = {CL_NAT_INIT("\xe9\x00\x00\x00\x00", 5, 1, ho_st_br_nfgt_ff_2_2) CL_TH_FN(&th_br_nfgt_ff_2_2), 1143, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfge_ff_2_2(TH_PARAMS) { if (UNLIKELY(!(f2 >= f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfge_ff_2_2[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfge_ff_2_2 = {CL_NAT_INIT("\x66\x0f\x2e\xd2\x0f\x8a\x00\x00\x00\x00", 10, 1, ho_st_br_nfge_ff_2_2) CL_TH_FN(&th_br_nfge_ff_2_2), 1143, 1, {'J',0,0,0}};
+static const Stencil st_br_nfge_ff_2_2 = {CL_NAT_INIT("\x66\x0f\x2e\xd2\x0f\x8a\x00\x00\x00\x00", 10, 1, ho_st_br_nfge_ff_2_2) CL_TH_FN(&th_br_nfge_ff_2_2), 1144, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfeq_ff_2_2(TH_PARAMS) { if (UNLIKELY(!(f2 == f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfeq_ff_2_2[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfeq_ff_2_2 = {CL_NAT_INIT("\x66\x0f\x2e\xd2\x0f\x8a\x00\x00\x00\x00", 10, 1, ho_st_br_nfeq_ff_2_2) CL_TH_FN(&th_br_nfeq_ff_2_2), 1144, 1, {'J',0,0,0}};
+static const Stencil st_br_nfeq_ff_2_2 = {CL_NAT_INIT("\x66\x0f\x2e\xd2\x0f\x8a\x00\x00\x00\x00", 10, 1, ho_st_br_nfeq_ff_2_2) CL_TH_FN(&th_br_nfeq_ff_2_2), 1145, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfne_ff_2_2(TH_PARAMS) { if (UNLIKELY(!(f2 != f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfne_ff_2_2[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfne_ff_2_2 = {CL_NAT_INIT("\x66\x0f\x2e\xd2\x0f\x8b\x00\x00\x00\x00", 10, 1, ho_st_br_nfne_ff_2_2) CL_TH_FN(&th_br_nfne_ff_2_2), 1145, 1, {'J',0,0,0}};
+static const Stencil st_br_nfne_ff_2_2 = {CL_NAT_INIT("\x66\x0f\x2e\xd2\x0f\x8b\x00\x00\x00\x00", 10, 1, ho_st_br_nfne_ff_2_2) CL_TH_FN(&th_br_nfne_ff_2_2), 1146, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmov_ff_2_3(TH_PARAMS) { f2 = f3; TH_NEXT(0); }
 #endif
-static const Stencil st_fmov_ff_2_3 = {CL_NAT_INIT("\x0f\x28\xd3", 3, 0, 0) CL_TH_FN(&th_fmov_ff_2_3), 1146, 0, {0,0,0,0}};
+static const Stencil st_fmov_ff_2_3 = {CL_NAT_INIT("\x0f\x28\xd3", 3, 0, 0) CL_TH_FN(&th_fmov_ff_2_3), 1147, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fadd_ff_2_3(TH_PARAMS) { f2 = f2 + f3; TH_NEXT(0); }
 #endif
-static const Stencil st_fadd_ff_2_3 = {CL_NAT_INIT("\xf2\x0f\x58\xd3", 4, 0, 0) CL_TH_FN(&th_fadd_ff_2_3), 1147, 0, {0,0,0,0}};
+static const Stencil st_fadd_ff_2_3 = {CL_NAT_INIT("\xf2\x0f\x58\xd3", 4, 0, 0) CL_TH_FN(&th_fadd_ff_2_3), 1148, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsub_ff_2_3(TH_PARAMS) { f2 = f2 - f3; TH_NEXT(0); }
 #endif
-static const Stencil st_fsub_ff_2_3 = {CL_NAT_INIT("\xf2\x0f\x5c\xd3", 4, 0, 0) CL_TH_FN(&th_fsub_ff_2_3), 1148, 0, {0,0,0,0}};
+static const Stencil st_fsub_ff_2_3 = {CL_NAT_INIT("\xf2\x0f\x5c\xd3", 4, 0, 0) CL_TH_FN(&th_fsub_ff_2_3), 1149, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmul_ff_2_3(TH_PARAMS) { f2 = f2 * f3; TH_NEXT(0); }
 #endif
-static const Stencil st_fmul_ff_2_3 = {CL_NAT_INIT("\xf2\x0f\x59\xd3", 4, 0, 0) CL_TH_FN(&th_fmul_ff_2_3), 1149, 0, {0,0,0,0}};
+static const Stencil st_fmul_ff_2_3 = {CL_NAT_INIT("\xf2\x0f\x59\xd3", 4, 0, 0) CL_TH_FN(&th_fmul_ff_2_3), 1150, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fdiv_ff_2_3(TH_PARAMS) { f2 = f2 / f3; TH_NEXT(0); }
 #endif
-static const Stencil st_fdiv_ff_2_3 = {CL_NAT_INIT("\xf2\x0f\x5e\xd3", 4, 0, 0) CL_TH_FN(&th_fdiv_ff_2_3), 1150, 0, {0,0,0,0}};
+static const Stencil st_fdiv_ff_2_3 = {CL_NAT_INIT("\xf2\x0f\x5e\xd3", 4, 0, 0) CL_TH_FN(&th_fdiv_ff_2_3), 1151, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsqrt_ff_2_3(TH_PARAMS) { f2 = cl_sqrt(f3); TH_NEXT(0); }
 #endif
-static const Stencil st_fsqrt_ff_2_3 = {CL_NAT_INIT("\xf2\x0f\x51\xd3", 4, 0, 0) CL_TH_FN(&th_fsqrt_ff_2_3), 1151, 0, {0,0,0,0}};
+static const Stencil st_fsqrt_ff_2_3 = {CL_NAT_INIT("\xf2\x0f\x51\xd3", 4, 0, 0) CL_TH_FN(&th_fsqrt_ff_2_3), 1152, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nflt_ff_2_3(TH_PARAMS) { if (UNLIKELY(!(f2 <  f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nflt_ff_2_3[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nflt_ff_2_3 = {CL_NAT_INIT("\x66\x0f\x2e\xda\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nflt_ff_2_3) CL_TH_FN(&th_br_nflt_ff_2_3), 1152, 1, {'J',0,0,0}};
+static const Stencil st_br_nflt_ff_2_3 = {CL_NAT_INIT("\x66\x0f\x2e\xda\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nflt_ff_2_3) CL_TH_FN(&th_br_nflt_ff_2_3), 1153, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfle_ff_2_3(TH_PARAMS) { if (UNLIKELY(!(f2 <= f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfle_ff_2_3[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfle_ff_2_3 = {CL_NAT_INIT("\x66\x0f\x2e\xda\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfle_ff_2_3) CL_TH_FN(&th_br_nfle_ff_2_3), 1153, 1, {'J',0,0,0}};
+static const Stencil st_br_nfle_ff_2_3 = {CL_NAT_INIT("\x66\x0f\x2e\xda\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfle_ff_2_3) CL_TH_FN(&th_br_nfle_ff_2_3), 1154, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfgt_ff_2_3(TH_PARAMS) { if (UNLIKELY(!(f2 >  f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfgt_ff_2_3[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfgt_ff_2_3 = {CL_NAT_INIT("\x66\x0f\x2e\xd3\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nfgt_ff_2_3) CL_TH_FN(&th_br_nfgt_ff_2_3), 1154, 1, {'J',0,0,0}};
+static const Stencil st_br_nfgt_ff_2_3 = {CL_NAT_INIT("\x66\x0f\x2e\xd3\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nfgt_ff_2_3) CL_TH_FN(&th_br_nfgt_ff_2_3), 1155, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfge_ff_2_3(TH_PARAMS) { if (UNLIKELY(!(f2 >= f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfge_ff_2_3[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfge_ff_2_3 = {CL_NAT_INIT("\x66\x0f\x2e\xd3\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfge_ff_2_3) CL_TH_FN(&th_br_nfge_ff_2_3), 1155, 1, {'J',0,0,0}};
+static const Stencil st_br_nfge_ff_2_3 = {CL_NAT_INIT("\x66\x0f\x2e\xd3\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfge_ff_2_3) CL_TH_FN(&th_br_nfge_ff_2_3), 1156, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfeq_ff_2_3(TH_PARAMS) { if (UNLIKELY(!(f2 == f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfeq_ff_2_3[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nfeq_ff_2_3 = {CL_NAT_INIT("\x66\x0f\x2e\xd3\x75\x07\x7a\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfeq_ff_2_3) CL_TH_FN(&th_br_nfeq_ff_2_3), 1156, 1, {'J',0,0,0}};
+static const Stencil st_br_nfeq_ff_2_3 = {CL_NAT_INIT("\x66\x0f\x2e\xd3\x75\x07\x7a\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfeq_ff_2_3) CL_TH_FN(&th_br_nfeq_ff_2_3), 1157, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfne_ff_2_3(TH_PARAMS) { if (UNLIKELY(!(f2 != f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfne_ff_2_3[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nfne_ff_2_3 = {CL_NAT_INIT("\x66\x0f\x2e\xd3\x75\x02\x7b\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfne_ff_2_3) CL_TH_FN(&th_br_nfne_ff_2_3), 1157, 1, {'J',0,0,0}};
+static const Stencil st_br_nfne_ff_2_3 = {CL_NAT_INIT("\x66\x0f\x2e\xd3\x75\x02\x7b\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfne_ff_2_3) CL_TH_FN(&th_br_nfne_ff_2_3), 1158, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmov_ff_2_4(TH_PARAMS) { f2 = f4; TH_NEXT(0); }
 #endif
-static const Stencil st_fmov_ff_2_4 = {CL_NAT_INIT("\x0f\x28\xd4", 3, 0, 0) CL_TH_FN(&th_fmov_ff_2_4), 1158, 0, {0,0,0,0}};
+static const Stencil st_fmov_ff_2_4 = {CL_NAT_INIT("\x0f\x28\xd4", 3, 0, 0) CL_TH_FN(&th_fmov_ff_2_4), 1159, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fadd_ff_2_4(TH_PARAMS) { f2 = f2 + f4; TH_NEXT(0); }
 #endif
-static const Stencil st_fadd_ff_2_4 = {CL_NAT_INIT("\xf2\x0f\x58\xd4", 4, 0, 0) CL_TH_FN(&th_fadd_ff_2_4), 1159, 0, {0,0,0,0}};
+static const Stencil st_fadd_ff_2_4 = {CL_NAT_INIT("\xf2\x0f\x58\xd4", 4, 0, 0) CL_TH_FN(&th_fadd_ff_2_4), 1160, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsub_ff_2_4(TH_PARAMS) { f2 = f2 - f4; TH_NEXT(0); }
 #endif
-static const Stencil st_fsub_ff_2_4 = {CL_NAT_INIT("\xf2\x0f\x5c\xd4", 4, 0, 0) CL_TH_FN(&th_fsub_ff_2_4), 1160, 0, {0,0,0,0}};
+static const Stencil st_fsub_ff_2_4 = {CL_NAT_INIT("\xf2\x0f\x5c\xd4", 4, 0, 0) CL_TH_FN(&th_fsub_ff_2_4), 1161, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmul_ff_2_4(TH_PARAMS) { f2 = f2 * f4; TH_NEXT(0); }
 #endif
-static const Stencil st_fmul_ff_2_4 = {CL_NAT_INIT("\xf2\x0f\x59\xd4", 4, 0, 0) CL_TH_FN(&th_fmul_ff_2_4), 1161, 0, {0,0,0,0}};
+static const Stencil st_fmul_ff_2_4 = {CL_NAT_INIT("\xf2\x0f\x59\xd4", 4, 0, 0) CL_TH_FN(&th_fmul_ff_2_4), 1162, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fdiv_ff_2_4(TH_PARAMS) { f2 = f2 / f4; TH_NEXT(0); }
 #endif
-static const Stencil st_fdiv_ff_2_4 = {CL_NAT_INIT("\xf2\x0f\x5e\xd4", 4, 0, 0) CL_TH_FN(&th_fdiv_ff_2_4), 1162, 0, {0,0,0,0}};
+static const Stencil st_fdiv_ff_2_4 = {CL_NAT_INIT("\xf2\x0f\x5e\xd4", 4, 0, 0) CL_TH_FN(&th_fdiv_ff_2_4), 1163, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsqrt_ff_2_4(TH_PARAMS) { f2 = cl_sqrt(f4); TH_NEXT(0); }
 #endif
-static const Stencil st_fsqrt_ff_2_4 = {CL_NAT_INIT("\xf2\x0f\x51\xd4", 4, 0, 0) CL_TH_FN(&th_fsqrt_ff_2_4), 1163, 0, {0,0,0,0}};
+static const Stencil st_fsqrt_ff_2_4 = {CL_NAT_INIT("\xf2\x0f\x51\xd4", 4, 0, 0) CL_TH_FN(&th_fsqrt_ff_2_4), 1164, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nflt_ff_2_4(TH_PARAMS) { if (UNLIKELY(!(f2 <  f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nflt_ff_2_4[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nflt_ff_2_4 = {CL_NAT_INIT("\x66\x0f\x2e\xe2\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nflt_ff_2_4) CL_TH_FN(&th_br_nflt_ff_2_4), 1164, 1, {'J',0,0,0}};
+static const Stencil st_br_nflt_ff_2_4 = {CL_NAT_INIT("\x66\x0f\x2e\xe2\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nflt_ff_2_4) CL_TH_FN(&th_br_nflt_ff_2_4), 1165, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfle_ff_2_4(TH_PARAMS) { if (UNLIKELY(!(f2 <= f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfle_ff_2_4[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfle_ff_2_4 = {CL_NAT_INIT("\x66\x0f\x2e\xe2\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfle_ff_2_4) CL_TH_FN(&th_br_nfle_ff_2_4), 1165, 1, {'J',0,0,0}};
+static const Stencil st_br_nfle_ff_2_4 = {CL_NAT_INIT("\x66\x0f\x2e\xe2\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfle_ff_2_4) CL_TH_FN(&th_br_nfle_ff_2_4), 1166, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfgt_ff_2_4(TH_PARAMS) { if (UNLIKELY(!(f2 >  f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfgt_ff_2_4[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfgt_ff_2_4 = {CL_NAT_INIT("\x66\x0f\x2e\xd4\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nfgt_ff_2_4) CL_TH_FN(&th_br_nfgt_ff_2_4), 1166, 1, {'J',0,0,0}};
+static const Stencil st_br_nfgt_ff_2_4 = {CL_NAT_INIT("\x66\x0f\x2e\xd4\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nfgt_ff_2_4) CL_TH_FN(&th_br_nfgt_ff_2_4), 1167, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfge_ff_2_4(TH_PARAMS) { if (UNLIKELY(!(f2 >= f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfge_ff_2_4[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfge_ff_2_4 = {CL_NAT_INIT("\x66\x0f\x2e\xd4\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfge_ff_2_4) CL_TH_FN(&th_br_nfge_ff_2_4), 1167, 1, {'J',0,0,0}};
+static const Stencil st_br_nfge_ff_2_4 = {CL_NAT_INIT("\x66\x0f\x2e\xd4\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfge_ff_2_4) CL_TH_FN(&th_br_nfge_ff_2_4), 1168, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfeq_ff_2_4(TH_PARAMS) { if (UNLIKELY(!(f2 == f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfeq_ff_2_4[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nfeq_ff_2_4 = {CL_NAT_INIT("\x66\x0f\x2e\xd4\x75\x07\x7a\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfeq_ff_2_4) CL_TH_FN(&th_br_nfeq_ff_2_4), 1168, 1, {'J',0,0,0}};
+static const Stencil st_br_nfeq_ff_2_4 = {CL_NAT_INIT("\x66\x0f\x2e\xd4\x75\x07\x7a\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfeq_ff_2_4) CL_TH_FN(&th_br_nfeq_ff_2_4), 1169, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfne_ff_2_4(TH_PARAMS) { if (UNLIKELY(!(f2 != f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfne_ff_2_4[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nfne_ff_2_4 = {CL_NAT_INIT("\x66\x0f\x2e\xd4\x75\x02\x7b\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfne_ff_2_4) CL_TH_FN(&th_br_nfne_ff_2_4), 1169, 1, {'J',0,0,0}};
+static const Stencil st_br_nfne_ff_2_4 = {CL_NAT_INIT("\x66\x0f\x2e\xd4\x75\x02\x7b\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfne_ff_2_4) CL_TH_FN(&th_br_nfne_ff_2_4), 1170, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmov_ff_2_5(TH_PARAMS) { f2 = f5; TH_NEXT(0); }
 #endif
-static const Stencil st_fmov_ff_2_5 = {CL_NAT_INIT("\x0f\x28\xd5", 3, 0, 0) CL_TH_FN(&th_fmov_ff_2_5), 1170, 0, {0,0,0,0}};
+static const Stencil st_fmov_ff_2_5 = {CL_NAT_INIT("\x0f\x28\xd5", 3, 0, 0) CL_TH_FN(&th_fmov_ff_2_5), 1171, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fadd_ff_2_5(TH_PARAMS) { f2 = f2 + f5; TH_NEXT(0); }
 #endif
-static const Stencil st_fadd_ff_2_5 = {CL_NAT_INIT("\xf2\x0f\x58\xd5", 4, 0, 0) CL_TH_FN(&th_fadd_ff_2_5), 1171, 0, {0,0,0,0}};
+static const Stencil st_fadd_ff_2_5 = {CL_NAT_INIT("\xf2\x0f\x58\xd5", 4, 0, 0) CL_TH_FN(&th_fadd_ff_2_5), 1172, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsub_ff_2_5(TH_PARAMS) { f2 = f2 - f5; TH_NEXT(0); }
 #endif
-static const Stencil st_fsub_ff_2_5 = {CL_NAT_INIT("\xf2\x0f\x5c\xd5", 4, 0, 0) CL_TH_FN(&th_fsub_ff_2_5), 1172, 0, {0,0,0,0}};
+static const Stencil st_fsub_ff_2_5 = {CL_NAT_INIT("\xf2\x0f\x5c\xd5", 4, 0, 0) CL_TH_FN(&th_fsub_ff_2_5), 1173, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmul_ff_2_5(TH_PARAMS) { f2 = f2 * f5; TH_NEXT(0); }
 #endif
-static const Stencil st_fmul_ff_2_5 = {CL_NAT_INIT("\xf2\x0f\x59\xd5", 4, 0, 0) CL_TH_FN(&th_fmul_ff_2_5), 1173, 0, {0,0,0,0}};
+static const Stencil st_fmul_ff_2_5 = {CL_NAT_INIT("\xf2\x0f\x59\xd5", 4, 0, 0) CL_TH_FN(&th_fmul_ff_2_5), 1174, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fdiv_ff_2_5(TH_PARAMS) { f2 = f2 / f5; TH_NEXT(0); }
 #endif
-static const Stencil st_fdiv_ff_2_5 = {CL_NAT_INIT("\xf2\x0f\x5e\xd5", 4, 0, 0) CL_TH_FN(&th_fdiv_ff_2_5), 1174, 0, {0,0,0,0}};
+static const Stencil st_fdiv_ff_2_5 = {CL_NAT_INIT("\xf2\x0f\x5e\xd5", 4, 0, 0) CL_TH_FN(&th_fdiv_ff_2_5), 1175, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsqrt_ff_2_5(TH_PARAMS) { f2 = cl_sqrt(f5); TH_NEXT(0); }
 #endif
-static const Stencil st_fsqrt_ff_2_5 = {CL_NAT_INIT("\xf2\x0f\x51\xd5", 4, 0, 0) CL_TH_FN(&th_fsqrt_ff_2_5), 1175, 0, {0,0,0,0}};
+static const Stencil st_fsqrt_ff_2_5 = {CL_NAT_INIT("\xf2\x0f\x51\xd5", 4, 0, 0) CL_TH_FN(&th_fsqrt_ff_2_5), 1176, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nflt_ff_2_5(TH_PARAMS) { if (UNLIKELY(!(f2 <  f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nflt_ff_2_5[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nflt_ff_2_5 = {CL_NAT_INIT("\x66\x0f\x2e\xea\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nflt_ff_2_5) CL_TH_FN(&th_br_nflt_ff_2_5), 1176, 1, {'J',0,0,0}};
+static const Stencil st_br_nflt_ff_2_5 = {CL_NAT_INIT("\x66\x0f\x2e\xea\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nflt_ff_2_5) CL_TH_FN(&th_br_nflt_ff_2_5), 1177, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfle_ff_2_5(TH_PARAMS) { if (UNLIKELY(!(f2 <= f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfle_ff_2_5[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfle_ff_2_5 = {CL_NAT_INIT("\x66\x0f\x2e\xea\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfle_ff_2_5) CL_TH_FN(&th_br_nfle_ff_2_5), 1177, 1, {'J',0,0,0}};
+static const Stencil st_br_nfle_ff_2_5 = {CL_NAT_INIT("\x66\x0f\x2e\xea\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfle_ff_2_5) CL_TH_FN(&th_br_nfle_ff_2_5), 1178, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfgt_ff_2_5(TH_PARAMS) { if (UNLIKELY(!(f2 >  f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfgt_ff_2_5[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfgt_ff_2_5 = {CL_NAT_INIT("\x66\x0f\x2e\xd5\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nfgt_ff_2_5) CL_TH_FN(&th_br_nfgt_ff_2_5), 1178, 1, {'J',0,0,0}};
+static const Stencil st_br_nfgt_ff_2_5 = {CL_NAT_INIT("\x66\x0f\x2e\xd5\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nfgt_ff_2_5) CL_TH_FN(&th_br_nfgt_ff_2_5), 1179, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfge_ff_2_5(TH_PARAMS) { if (UNLIKELY(!(f2 >= f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfge_ff_2_5[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfge_ff_2_5 = {CL_NAT_INIT("\x66\x0f\x2e\xd5\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfge_ff_2_5) CL_TH_FN(&th_br_nfge_ff_2_5), 1179, 1, {'J',0,0,0}};
+static const Stencil st_br_nfge_ff_2_5 = {CL_NAT_INIT("\x66\x0f\x2e\xd5\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfge_ff_2_5) CL_TH_FN(&th_br_nfge_ff_2_5), 1180, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfeq_ff_2_5(TH_PARAMS) { if (UNLIKELY(!(f2 == f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfeq_ff_2_5[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nfeq_ff_2_5 = {CL_NAT_INIT("\x66\x0f\x2e\xd5\x75\x07\x7a\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfeq_ff_2_5) CL_TH_FN(&th_br_nfeq_ff_2_5), 1180, 1, {'J',0,0,0}};
+static const Stencil st_br_nfeq_ff_2_5 = {CL_NAT_INIT("\x66\x0f\x2e\xd5\x75\x07\x7a\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfeq_ff_2_5) CL_TH_FN(&th_br_nfeq_ff_2_5), 1181, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfne_ff_2_5(TH_PARAMS) { if (UNLIKELY(!(f2 != f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfne_ff_2_5[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nfne_ff_2_5 = {CL_NAT_INIT("\x66\x0f\x2e\xd5\x75\x02\x7b\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfne_ff_2_5) CL_TH_FN(&th_br_nfne_ff_2_5), 1181, 1, {'J',0,0,0}};
+static const Stencil st_br_nfne_ff_2_5 = {CL_NAT_INIT("\x66\x0f\x2e\xd5\x75\x02\x7b\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfne_ff_2_5) CL_TH_FN(&th_br_nfne_ff_2_5), 1182, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_get_fx_3(TH_PARAMS) { fx = f3; TH_NEXT(0); }
 #endif
-static const Stencil st_get_fx_3 = {CL_NAT_INIT("\x0f\x28\xf3", 3, 0, 0) CL_TH_FN(&th_get_fx_3), 1182, 0, {0,0,0,0}};
+static const Stencil st_get_fx_3 = {CL_NAT_INIT("\x0f\x28\xf3", 3, 0, 0) CL_TH_FN(&th_get_fx_3), 1183, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_put_fx_3(TH_PARAMS) { f3 = fx; TH_NEXT(0); }
 #endif
-static const Stencil st_put_fx_3 = {CL_NAT_INIT("\x0f\x28\xde", 3, 0, 0) CL_TH_FN(&th_put_fx_3), 1183, 0, {0,0,0,0}};
+static const Stencil st_put_fx_3 = {CL_NAT_INIT("\x0f\x28\xde", 3, 0, 0) CL_TH_FN(&th_put_fx_3), 1184, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_get_fy_3(TH_PARAMS) { fy = f3; TH_NEXT(0); }
 #endif
-static const Stencil st_get_fy_3 = {CL_NAT_INIT("\x0f\x28\xfb", 3, 0, 0) CL_TH_FN(&th_get_fy_3), 1184, 0, {0,0,0,0}};
+static const Stencil st_get_fy_3 = {CL_NAT_INIT("\x0f\x28\xfb", 3, 0, 0) CL_TH_FN(&th_get_fy_3), 1185, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fimm64_f_3(TH_PARAMS) { f3 = th_f64(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_fimm64_f_3[] = {{2,'L',0}};
 #endif
-static const Stencil st_fimm64_f_3 = {CL_NAT_INIT("\x48\xb8\x00\x00\x00\x00\x00\x00\x00\x00\x66\x48\x0f\x6e\xd8", 15, 1, ho_st_fimm64_f_3) CL_TH_FN(&th_fimm64_f_3), 1185, 1, {'L',0,0,0}};
+static const Stencil st_fimm64_f_3 = {CL_NAT_INIT("\x48\xb8\x00\x00\x00\x00\x00\x00\x00\x00\x66\x48\x0f\x6e\xd8", 15, 1, ho_st_fimm64_f_3) CL_TH_FN(&th_fimm64_f_3), 1186, 1, {'L',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fload_f_3(TH_PARAMS) { f3 = (*(double *)((char *)fp + (int64_t)ip[0])); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_fload_f_3[] = {{5,'X',0}};
 #endif
-static const Stencil st_fload_f_3 = {CL_NAT_INIT("\xf2\x41\x0f\x10\x9d\x00\x00\x00\x00", 9, 1, ho_st_fload_f_3) CL_TH_FN(&th_fload_f_3), 1186, 1, {'X',0,0,0}};
+static const Stencil st_fload_f_3 = {CL_NAT_INIT("\xf2\x41\x0f\x10\x9d\x00\x00\x00\x00", 9, 1, ho_st_fload_f_3) CL_TH_FN(&th_fload_f_3), 1187, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fstore_f_3(TH_PARAMS) { (*(double *)((char *)fp + (int64_t)ip[0])) = f3; TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_fstore_f_3[] = {{5,'X',0}};
 #endif
-static const Stencil st_fstore_f_3 = {CL_NAT_INIT("\xf2\x41\x0f\x11\x9d\x00\x00\x00\x00", 9, 1, ho_st_fstore_f_3) CL_TH_FN(&th_fstore_f_3), 1187, 1, {'X',0,0,0}};
+static const Stencil st_fstore_f_3 = {CL_NAT_INIT("\xf2\x41\x0f\x11\x9d\x00\x00\x00\x00", 9, 1, ho_st_fstore_f_3) CL_TH_FN(&th_fstore_f_3), 1188, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fadd_fx_3(TH_PARAMS) { f3 = f3 + fx; TH_NEXT(0); }
 #endif
-static const Stencil st_fadd_fx_3 = {CL_NAT_INIT("\xf2\x0f\x58\xde", 4, 0, 0) CL_TH_FN(&th_fadd_fx_3), 1188, 0, {0,0,0,0}};
+static const Stencil st_fadd_fx_3 = {CL_NAT_INIT("\xf2\x0f\x58\xde", 4, 0, 0) CL_TH_FN(&th_fadd_fx_3), 1189, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsub_fx_3(TH_PARAMS) { f3 = f3 - fx; TH_NEXT(0); }
 #endif
-static const Stencil st_fsub_fx_3 = {CL_NAT_INIT("\xf2\x0f\x5c\xde", 4, 0, 0) CL_TH_FN(&th_fsub_fx_3), 1189, 0, {0,0,0,0}};
+static const Stencil st_fsub_fx_3 = {CL_NAT_INIT("\xf2\x0f\x5c\xde", 4, 0, 0) CL_TH_FN(&th_fsub_fx_3), 1190, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmul_fx_3(TH_PARAMS) { f3 = f3 * fx; TH_NEXT(0); }
 #endif
-static const Stencil st_fmul_fx_3 = {CL_NAT_INIT("\xf2\x0f\x59\xde", 4, 0, 0) CL_TH_FN(&th_fmul_fx_3), 1190, 0, {0,0,0,0}};
+static const Stencil st_fmul_fx_3 = {CL_NAT_INIT("\xf2\x0f\x59\xde", 4, 0, 0) CL_TH_FN(&th_fmul_fx_3), 1191, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fdiv_fx_3(TH_PARAMS) { f3 = f3 / fx; TH_NEXT(0); }
 #endif
-static const Stencil st_fdiv_fx_3 = {CL_NAT_INIT("\xf2\x0f\x5e\xde", 4, 0, 0) CL_TH_FN(&th_fdiv_fx_3), 1191, 0, {0,0,0,0}};
+static const Stencil st_fdiv_fx_3 = {CL_NAT_INIT("\xf2\x0f\x5e\xde", 4, 0, 0) CL_TH_FN(&th_fdiv_fx_3), 1192, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmov_fm_3(TH_PARAMS) { f3 = th_f64(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_fmov_fm_3[] = {{4,'M',-4}};
 #endif
-static const Stencil st_fmov_fm_3 = {CL_NAT_INIT("\xf2\x0f\x10\x1d\x00\x00\x00\x00", 8, 1, ho_st_fmov_fm_3) CL_TH_FN(&th_fmov_fm_3), 1192, 1, {'M',0,0,0}};
+static const Stencil st_fmov_fm_3 = {CL_NAT_INIT("\xf2\x0f\x10\x1d\x00\x00\x00\x00", 8, 1, ho_st_fmov_fm_3) CL_TH_FN(&th_fmov_fm_3), 1193, 1, {'M',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fadd_fm_3(TH_PARAMS) { f3 = f3 + th_f64(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_fadd_fm_3[] = {{4,'M',-4}};
 #endif
-static const Stencil st_fadd_fm_3 = {CL_NAT_INIT("\xf2\x0f\x58\x1d\x00\x00\x00\x00", 8, 1, ho_st_fadd_fm_3) CL_TH_FN(&th_fadd_fm_3), 1193, 1, {'M',0,0,0}};
+static const Stencil st_fadd_fm_3 = {CL_NAT_INIT("\xf2\x0f\x58\x1d\x00\x00\x00\x00", 8, 1, ho_st_fadd_fm_3) CL_TH_FN(&th_fadd_fm_3), 1194, 1, {'M',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsub_fm_3(TH_PARAMS) { f3 = f3 - th_f64(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_fsub_fm_3[] = {{4,'M',-4}};
 #endif
-static const Stencil st_fsub_fm_3 = {CL_NAT_INIT("\xf2\x0f\x5c\x1d\x00\x00\x00\x00", 8, 1, ho_st_fsub_fm_3) CL_TH_FN(&th_fsub_fm_3), 1194, 1, {'M',0,0,0}};
+static const Stencil st_fsub_fm_3 = {CL_NAT_INIT("\xf2\x0f\x5c\x1d\x00\x00\x00\x00", 8, 1, ho_st_fsub_fm_3) CL_TH_FN(&th_fsub_fm_3), 1195, 1, {'M',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmul_fm_3(TH_PARAMS) { f3 = f3 * th_f64(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_fmul_fm_3[] = {{4,'M',-4}};
 #endif
-static const Stencil st_fmul_fm_3 = {CL_NAT_INIT("\xf2\x0f\x59\x1d\x00\x00\x00\x00", 8, 1, ho_st_fmul_fm_3) CL_TH_FN(&th_fmul_fm_3), 1195, 1, {'M',0,0,0}};
+static const Stencil st_fmul_fm_3 = {CL_NAT_INIT("\xf2\x0f\x59\x1d\x00\x00\x00\x00", 8, 1, ho_st_fmul_fm_3) CL_TH_FN(&th_fmul_fm_3), 1196, 1, {'M',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fdiv_fm_3(TH_PARAMS) { f3 = f3 / th_f64(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_fdiv_fm_3[] = {{4,'M',-4}};
 #endif
-static const Stencil st_fdiv_fm_3 = {CL_NAT_INIT("\xf2\x0f\x5e\x1d\x00\x00\x00\x00", 8, 1, ho_st_fdiv_fm_3) CL_TH_FN(&th_fdiv_fm_3), 1196, 1, {'M',0,0,0}};
+static const Stencil st_fdiv_fm_3 = {CL_NAT_INIT("\xf2\x0f\x5e\x1d\x00\x00\x00\x00", 8, 1, ho_st_fdiv_fm_3) CL_TH_FN(&th_fdiv_fm_3), 1197, 1, {'M',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_itof_fr_3_0(TH_PARAMS) { f3 = (double)NUM(r0); TH_NEXT(0); }
 #endif
-static const Stencil st_itof_fr_3_0 = {CL_NAT_INIT("\x48\x89\xf8\x48\xd1\xf8\xf2\x48\x0f\x2a\xd8", 11, 0, 0) CL_TH_FN(&th_itof_fr_3_0), 1197, 0, {0,0,0,0}};
+static const Stencil st_itof_fr_3_0 = {CL_NAT_INIT("\x48\x89\xf8\x48\xd1\xf8\xf2\x48\x0f\x2a\xd8", 11, 0, 0) CL_TH_FN(&th_itof_fr_3_0), 1198, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_itof_fr_3_1(TH_PARAMS) { f3 = (double)NUM(r1); TH_NEXT(0); }
 #endif
-static const Stencil st_itof_fr_3_1 = {CL_NAT_INIT("\x48\x89\xf0\x48\xd1\xf8\xf2\x48\x0f\x2a\xd8", 11, 0, 0) CL_TH_FN(&th_itof_fr_3_1), 1198, 0, {0,0,0,0}};
+static const Stencil st_itof_fr_3_1 = {CL_NAT_INIT("\x48\x89\xf0\x48\xd1\xf8\xf2\x48\x0f\x2a\xd8", 11, 0, 0) CL_TH_FN(&th_itof_fr_3_1), 1199, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_itof_fr_3_2(TH_PARAMS) { f3 = (double)NUM(r2); TH_NEXT(0); }
 #endif
-static const Stencil st_itof_fr_3_2 = {CL_NAT_INIT("\x48\x89\xd0\x48\xd1\xf8\xf2\x48\x0f\x2a\xd8", 11, 0, 0) CL_TH_FN(&th_itof_fr_3_2), 1199, 0, {0,0,0,0}};
+static const Stencil st_itof_fr_3_2 = {CL_NAT_INIT("\x48\x89\xd0\x48\xd1\xf8\xf2\x48\x0f\x2a\xd8", 11, 0, 0) CL_TH_FN(&th_itof_fr_3_2), 1200, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_itof_fr_3_3(TH_PARAMS) { f3 = (double)NUM(r3); TH_NEXT(0); }
 #endif
-static const Stencil st_itof_fr_3_3 = {CL_NAT_INIT("\x48\x89\xc8\x48\xd1\xf8\xf2\x48\x0f\x2a\xd8", 11, 0, 0) CL_TH_FN(&th_itof_fr_3_3), 1200, 0, {0,0,0,0}};
+static const Stencil st_itof_fr_3_3 = {CL_NAT_INIT("\x48\x89\xc8\x48\xd1\xf8\xf2\x48\x0f\x2a\xd8", 11, 0, 0) CL_TH_FN(&th_itof_fr_3_3), 1201, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_itof_fr_3_4(TH_PARAMS) { f3 = (double)NUM(r4); TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_itof_fr_3_4 = {CL_NAT_INIT("\x4c\x89\xc0\x48\xd1\xf8\xf2\x48\x0f\x2a\xd8", 11, 0, 0) CL_TH_FN(CL_TH_R4(th_itof_fr_3_4)), 1201, 0, {0,0,0,0}};
+static const Stencil st_itof_fr_3_4 = {CL_NAT_INIT("\x4c\x89\xc0\x48\xd1\xf8\xf2\x48\x0f\x2a\xd8", 11, 0, 0) CL_TH_FN(CL_TH_R4(th_itof_fr_3_4)), 1202, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmov_ff_3_0(TH_PARAMS) { f3 = f0; TH_NEXT(0); }
 #endif
-static const Stencil st_fmov_ff_3_0 = {CL_NAT_INIT("\x0f\x28\xd8", 3, 0, 0) CL_TH_FN(&th_fmov_ff_3_0), 1202, 0, {0,0,0,0}};
+static const Stencil st_fmov_ff_3_0 = {CL_NAT_INIT("\x0f\x28\xd8", 3, 0, 0) CL_TH_FN(&th_fmov_ff_3_0), 1203, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fadd_ff_3_0(TH_PARAMS) { f3 = f3 + f0; TH_NEXT(0); }
 #endif
-static const Stencil st_fadd_ff_3_0 = {CL_NAT_INIT("\xf2\x0f\x58\xd8", 4, 0, 0) CL_TH_FN(&th_fadd_ff_3_0), 1203, 0, {0,0,0,0}};
+static const Stencil st_fadd_ff_3_0 = {CL_NAT_INIT("\xf2\x0f\x58\xd8", 4, 0, 0) CL_TH_FN(&th_fadd_ff_3_0), 1204, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsub_ff_3_0(TH_PARAMS) { f3 = f3 - f0; TH_NEXT(0); }
 #endif
-static const Stencil st_fsub_ff_3_0 = {CL_NAT_INIT("\xf2\x0f\x5c\xd8", 4, 0, 0) CL_TH_FN(&th_fsub_ff_3_0), 1204, 0, {0,0,0,0}};
+static const Stencil st_fsub_ff_3_0 = {CL_NAT_INIT("\xf2\x0f\x5c\xd8", 4, 0, 0) CL_TH_FN(&th_fsub_ff_3_0), 1205, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmul_ff_3_0(TH_PARAMS) { f3 = f3 * f0; TH_NEXT(0); }
 #endif
-static const Stencil st_fmul_ff_3_0 = {CL_NAT_INIT("\xf2\x0f\x59\xd8", 4, 0, 0) CL_TH_FN(&th_fmul_ff_3_0), 1205, 0, {0,0,0,0}};
+static const Stencil st_fmul_ff_3_0 = {CL_NAT_INIT("\xf2\x0f\x59\xd8", 4, 0, 0) CL_TH_FN(&th_fmul_ff_3_0), 1206, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fdiv_ff_3_0(TH_PARAMS) { f3 = f3 / f0; TH_NEXT(0); }
 #endif
-static const Stencil st_fdiv_ff_3_0 = {CL_NAT_INIT("\xf2\x0f\x5e\xd8", 4, 0, 0) CL_TH_FN(&th_fdiv_ff_3_0), 1206, 0, {0,0,0,0}};
+static const Stencil st_fdiv_ff_3_0 = {CL_NAT_INIT("\xf2\x0f\x5e\xd8", 4, 0, 0) CL_TH_FN(&th_fdiv_ff_3_0), 1207, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsqrt_ff_3_0(TH_PARAMS) { f3 = cl_sqrt(f0); TH_NEXT(0); }
 #endif
-static const Stencil st_fsqrt_ff_3_0 = {CL_NAT_INIT("\xf2\x0f\x51\xd8", 4, 0, 0) CL_TH_FN(&th_fsqrt_ff_3_0), 1207, 0, {0,0,0,0}};
+static const Stencil st_fsqrt_ff_3_0 = {CL_NAT_INIT("\xf2\x0f\x51\xd8", 4, 0, 0) CL_TH_FN(&th_fsqrt_ff_3_0), 1208, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nflt_ff_3_0(TH_PARAMS) { if (UNLIKELY(!(f3 <  f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nflt_ff_3_0[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nflt_ff_3_0 = {CL_NAT_INIT("\x66\x0f\x2e\xc3\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nflt_ff_3_0) CL_TH_FN(&th_br_nflt_ff_3_0), 1208, 1, {'J',0,0,0}};
+static const Stencil st_br_nflt_ff_3_0 = {CL_NAT_INIT("\x66\x0f\x2e\xc3\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nflt_ff_3_0) CL_TH_FN(&th_br_nflt_ff_3_0), 1209, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfle_ff_3_0(TH_PARAMS) { if (UNLIKELY(!(f3 <= f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfle_ff_3_0[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfle_ff_3_0 = {CL_NAT_INIT("\x66\x0f\x2e\xc3\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfle_ff_3_0) CL_TH_FN(&th_br_nfle_ff_3_0), 1209, 1, {'J',0,0,0}};
+static const Stencil st_br_nfle_ff_3_0 = {CL_NAT_INIT("\x66\x0f\x2e\xc3\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfle_ff_3_0) CL_TH_FN(&th_br_nfle_ff_3_0), 1210, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfgt_ff_3_0(TH_PARAMS) { if (UNLIKELY(!(f3 >  f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfgt_ff_3_0[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfgt_ff_3_0 = {CL_NAT_INIT("\x66\x0f\x2e\xd8\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nfgt_ff_3_0) CL_TH_FN(&th_br_nfgt_ff_3_0), 1210, 1, {'J',0,0,0}};
+static const Stencil st_br_nfgt_ff_3_0 = {CL_NAT_INIT("\x66\x0f\x2e\xd8\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nfgt_ff_3_0) CL_TH_FN(&th_br_nfgt_ff_3_0), 1211, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfge_ff_3_0(TH_PARAMS) { if (UNLIKELY(!(f3 >= f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfge_ff_3_0[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfge_ff_3_0 = {CL_NAT_INIT("\x66\x0f\x2e\xd8\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfge_ff_3_0) CL_TH_FN(&th_br_nfge_ff_3_0), 1211, 1, {'J',0,0,0}};
+static const Stencil st_br_nfge_ff_3_0 = {CL_NAT_INIT("\x66\x0f\x2e\xd8\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfge_ff_3_0) CL_TH_FN(&th_br_nfge_ff_3_0), 1212, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfeq_ff_3_0(TH_PARAMS) { if (UNLIKELY(!(f3 == f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfeq_ff_3_0[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nfeq_ff_3_0 = {CL_NAT_INIT("\x66\x0f\x2e\xd8\x75\x07\x7a\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfeq_ff_3_0) CL_TH_FN(&th_br_nfeq_ff_3_0), 1212, 1, {'J',0,0,0}};
+static const Stencil st_br_nfeq_ff_3_0 = {CL_NAT_INIT("\x66\x0f\x2e\xd8\x75\x07\x7a\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfeq_ff_3_0) CL_TH_FN(&th_br_nfeq_ff_3_0), 1213, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfne_ff_3_0(TH_PARAMS) { if (UNLIKELY(!(f3 != f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfne_ff_3_0[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nfne_ff_3_0 = {CL_NAT_INIT("\x66\x0f\x2e\xd8\x75\x02\x7b\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfne_ff_3_0) CL_TH_FN(&th_br_nfne_ff_3_0), 1213, 1, {'J',0,0,0}};
+static const Stencil st_br_nfne_ff_3_0 = {CL_NAT_INIT("\x66\x0f\x2e\xd8\x75\x02\x7b\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfne_ff_3_0) CL_TH_FN(&th_br_nfne_ff_3_0), 1214, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmov_ff_3_1(TH_PARAMS) { f3 = f1; TH_NEXT(0); }
 #endif
-static const Stencil st_fmov_ff_3_1 = {CL_NAT_INIT("\x0f\x28\xd9", 3, 0, 0) CL_TH_FN(&th_fmov_ff_3_1), 1214, 0, {0,0,0,0}};
+static const Stencil st_fmov_ff_3_1 = {CL_NAT_INIT("\x0f\x28\xd9", 3, 0, 0) CL_TH_FN(&th_fmov_ff_3_1), 1215, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fadd_ff_3_1(TH_PARAMS) { f3 = f3 + f1; TH_NEXT(0); }
 #endif
-static const Stencil st_fadd_ff_3_1 = {CL_NAT_INIT("\xf2\x0f\x58\xd9", 4, 0, 0) CL_TH_FN(&th_fadd_ff_3_1), 1215, 0, {0,0,0,0}};
+static const Stencil st_fadd_ff_3_1 = {CL_NAT_INIT("\xf2\x0f\x58\xd9", 4, 0, 0) CL_TH_FN(&th_fadd_ff_3_1), 1216, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsub_ff_3_1(TH_PARAMS) { f3 = f3 - f1; TH_NEXT(0); }
 #endif
-static const Stencil st_fsub_ff_3_1 = {CL_NAT_INIT("\xf2\x0f\x5c\xd9", 4, 0, 0) CL_TH_FN(&th_fsub_ff_3_1), 1216, 0, {0,0,0,0}};
+static const Stencil st_fsub_ff_3_1 = {CL_NAT_INIT("\xf2\x0f\x5c\xd9", 4, 0, 0) CL_TH_FN(&th_fsub_ff_3_1), 1217, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmul_ff_3_1(TH_PARAMS) { f3 = f3 * f1; TH_NEXT(0); }
 #endif
-static const Stencil st_fmul_ff_3_1 = {CL_NAT_INIT("\xf2\x0f\x59\xd9", 4, 0, 0) CL_TH_FN(&th_fmul_ff_3_1), 1217, 0, {0,0,0,0}};
+static const Stencil st_fmul_ff_3_1 = {CL_NAT_INIT("\xf2\x0f\x59\xd9", 4, 0, 0) CL_TH_FN(&th_fmul_ff_3_1), 1218, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fdiv_ff_3_1(TH_PARAMS) { f3 = f3 / f1; TH_NEXT(0); }
 #endif
-static const Stencil st_fdiv_ff_3_1 = {CL_NAT_INIT("\xf2\x0f\x5e\xd9", 4, 0, 0) CL_TH_FN(&th_fdiv_ff_3_1), 1218, 0, {0,0,0,0}};
+static const Stencil st_fdiv_ff_3_1 = {CL_NAT_INIT("\xf2\x0f\x5e\xd9", 4, 0, 0) CL_TH_FN(&th_fdiv_ff_3_1), 1219, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsqrt_ff_3_1(TH_PARAMS) { f3 = cl_sqrt(f1); TH_NEXT(0); }
 #endif
-static const Stencil st_fsqrt_ff_3_1 = {CL_NAT_INIT("\xf2\x0f\x51\xd9", 4, 0, 0) CL_TH_FN(&th_fsqrt_ff_3_1), 1219, 0, {0,0,0,0}};
+static const Stencil st_fsqrt_ff_3_1 = {CL_NAT_INIT("\xf2\x0f\x51\xd9", 4, 0, 0) CL_TH_FN(&th_fsqrt_ff_3_1), 1220, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nflt_ff_3_1(TH_PARAMS) { if (UNLIKELY(!(f3 <  f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nflt_ff_3_1[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nflt_ff_3_1 = {CL_NAT_INIT("\x66\x0f\x2e\xcb\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nflt_ff_3_1) CL_TH_FN(&th_br_nflt_ff_3_1), 1220, 1, {'J',0,0,0}};
+static const Stencil st_br_nflt_ff_3_1 = {CL_NAT_INIT("\x66\x0f\x2e\xcb\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nflt_ff_3_1) CL_TH_FN(&th_br_nflt_ff_3_1), 1221, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfle_ff_3_1(TH_PARAMS) { if (UNLIKELY(!(f3 <= f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfle_ff_3_1[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfle_ff_3_1 = {CL_NAT_INIT("\x66\x0f\x2e\xcb\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfle_ff_3_1) CL_TH_FN(&th_br_nfle_ff_3_1), 1221, 1, {'J',0,0,0}};
+static const Stencil st_br_nfle_ff_3_1 = {CL_NAT_INIT("\x66\x0f\x2e\xcb\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfle_ff_3_1) CL_TH_FN(&th_br_nfle_ff_3_1), 1222, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfgt_ff_3_1(TH_PARAMS) { if (UNLIKELY(!(f3 >  f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfgt_ff_3_1[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfgt_ff_3_1 = {CL_NAT_INIT("\x66\x0f\x2e\xd9\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nfgt_ff_3_1) CL_TH_FN(&th_br_nfgt_ff_3_1), 1222, 1, {'J',0,0,0}};
+static const Stencil st_br_nfgt_ff_3_1 = {CL_NAT_INIT("\x66\x0f\x2e\xd9\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nfgt_ff_3_1) CL_TH_FN(&th_br_nfgt_ff_3_1), 1223, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfge_ff_3_1(TH_PARAMS) { if (UNLIKELY(!(f3 >= f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfge_ff_3_1[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfge_ff_3_1 = {CL_NAT_INIT("\x66\x0f\x2e\xd9\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfge_ff_3_1) CL_TH_FN(&th_br_nfge_ff_3_1), 1223, 1, {'J',0,0,0}};
+static const Stencil st_br_nfge_ff_3_1 = {CL_NAT_INIT("\x66\x0f\x2e\xd9\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfge_ff_3_1) CL_TH_FN(&th_br_nfge_ff_3_1), 1224, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfeq_ff_3_1(TH_PARAMS) { if (UNLIKELY(!(f3 == f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfeq_ff_3_1[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nfeq_ff_3_1 = {CL_NAT_INIT("\x66\x0f\x2e\xd9\x75\x07\x7a\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfeq_ff_3_1) CL_TH_FN(&th_br_nfeq_ff_3_1), 1224, 1, {'J',0,0,0}};
+static const Stencil st_br_nfeq_ff_3_1 = {CL_NAT_INIT("\x66\x0f\x2e\xd9\x75\x07\x7a\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfeq_ff_3_1) CL_TH_FN(&th_br_nfeq_ff_3_1), 1225, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfne_ff_3_1(TH_PARAMS) { if (UNLIKELY(!(f3 != f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfne_ff_3_1[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nfne_ff_3_1 = {CL_NAT_INIT("\x66\x0f\x2e\xd9\x75\x02\x7b\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfne_ff_3_1) CL_TH_FN(&th_br_nfne_ff_3_1), 1225, 1, {'J',0,0,0}};
+static const Stencil st_br_nfne_ff_3_1 = {CL_NAT_INIT("\x66\x0f\x2e\xd9\x75\x02\x7b\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfne_ff_3_1) CL_TH_FN(&th_br_nfne_ff_3_1), 1226, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmov_ff_3_2(TH_PARAMS) { f3 = f2; TH_NEXT(0); }
 #endif
-static const Stencil st_fmov_ff_3_2 = {CL_NAT_INIT("\x0f\x28\xda", 3, 0, 0) CL_TH_FN(&th_fmov_ff_3_2), 1226, 0, {0,0,0,0}};
+static const Stencil st_fmov_ff_3_2 = {CL_NAT_INIT("\x0f\x28\xda", 3, 0, 0) CL_TH_FN(&th_fmov_ff_3_2), 1227, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fadd_ff_3_2(TH_PARAMS) { f3 = f3 + f2; TH_NEXT(0); }
 #endif
-static const Stencil st_fadd_ff_3_2 = {CL_NAT_INIT("\xf2\x0f\x58\xda", 4, 0, 0) CL_TH_FN(&th_fadd_ff_3_2), 1227, 0, {0,0,0,0}};
+static const Stencil st_fadd_ff_3_2 = {CL_NAT_INIT("\xf2\x0f\x58\xda", 4, 0, 0) CL_TH_FN(&th_fadd_ff_3_2), 1228, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsub_ff_3_2(TH_PARAMS) { f3 = f3 - f2; TH_NEXT(0); }
 #endif
-static const Stencil st_fsub_ff_3_2 = {CL_NAT_INIT("\xf2\x0f\x5c\xda", 4, 0, 0) CL_TH_FN(&th_fsub_ff_3_2), 1228, 0, {0,0,0,0}};
+static const Stencil st_fsub_ff_3_2 = {CL_NAT_INIT("\xf2\x0f\x5c\xda", 4, 0, 0) CL_TH_FN(&th_fsub_ff_3_2), 1229, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmul_ff_3_2(TH_PARAMS) { f3 = f3 * f2; TH_NEXT(0); }
 #endif
-static const Stencil st_fmul_ff_3_2 = {CL_NAT_INIT("\xf2\x0f\x59\xda", 4, 0, 0) CL_TH_FN(&th_fmul_ff_3_2), 1229, 0, {0,0,0,0}};
+static const Stencil st_fmul_ff_3_2 = {CL_NAT_INIT("\xf2\x0f\x59\xda", 4, 0, 0) CL_TH_FN(&th_fmul_ff_3_2), 1230, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fdiv_ff_3_2(TH_PARAMS) { f3 = f3 / f2; TH_NEXT(0); }
 #endif
-static const Stencil st_fdiv_ff_3_2 = {CL_NAT_INIT("\xf2\x0f\x5e\xda", 4, 0, 0) CL_TH_FN(&th_fdiv_ff_3_2), 1230, 0, {0,0,0,0}};
+static const Stencil st_fdiv_ff_3_2 = {CL_NAT_INIT("\xf2\x0f\x5e\xda", 4, 0, 0) CL_TH_FN(&th_fdiv_ff_3_2), 1231, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsqrt_ff_3_2(TH_PARAMS) { f3 = cl_sqrt(f2); TH_NEXT(0); }
 #endif
-static const Stencil st_fsqrt_ff_3_2 = {CL_NAT_INIT("\xf2\x0f\x51\xda", 4, 0, 0) CL_TH_FN(&th_fsqrt_ff_3_2), 1231, 0, {0,0,0,0}};
+static const Stencil st_fsqrt_ff_3_2 = {CL_NAT_INIT("\xf2\x0f\x51\xda", 4, 0, 0) CL_TH_FN(&th_fsqrt_ff_3_2), 1232, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nflt_ff_3_2(TH_PARAMS) { if (UNLIKELY(!(f3 <  f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nflt_ff_3_2[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nflt_ff_3_2 = {CL_NAT_INIT("\x66\x0f\x2e\xd3\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nflt_ff_3_2) CL_TH_FN(&th_br_nflt_ff_3_2), 1232, 1, {'J',0,0,0}};
+static const Stencil st_br_nflt_ff_3_2 = {CL_NAT_INIT("\x66\x0f\x2e\xd3\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nflt_ff_3_2) CL_TH_FN(&th_br_nflt_ff_3_2), 1233, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfle_ff_3_2(TH_PARAMS) { if (UNLIKELY(!(f3 <= f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfle_ff_3_2[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfle_ff_3_2 = {CL_NAT_INIT("\x66\x0f\x2e\xd3\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfle_ff_3_2) CL_TH_FN(&th_br_nfle_ff_3_2), 1233, 1, {'J',0,0,0}};
+static const Stencil st_br_nfle_ff_3_2 = {CL_NAT_INIT("\x66\x0f\x2e\xd3\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfle_ff_3_2) CL_TH_FN(&th_br_nfle_ff_3_2), 1234, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfgt_ff_3_2(TH_PARAMS) { if (UNLIKELY(!(f3 >  f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfgt_ff_3_2[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfgt_ff_3_2 = {CL_NAT_INIT("\x66\x0f\x2e\xda\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nfgt_ff_3_2) CL_TH_FN(&th_br_nfgt_ff_3_2), 1234, 1, {'J',0,0,0}};
+static const Stencil st_br_nfgt_ff_3_2 = {CL_NAT_INIT("\x66\x0f\x2e\xda\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nfgt_ff_3_2) CL_TH_FN(&th_br_nfgt_ff_3_2), 1235, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfge_ff_3_2(TH_PARAMS) { if (UNLIKELY(!(f3 >= f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfge_ff_3_2[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfge_ff_3_2 = {CL_NAT_INIT("\x66\x0f\x2e\xda\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfge_ff_3_2) CL_TH_FN(&th_br_nfge_ff_3_2), 1235, 1, {'J',0,0,0}};
+static const Stencil st_br_nfge_ff_3_2 = {CL_NAT_INIT("\x66\x0f\x2e\xda\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfge_ff_3_2) CL_TH_FN(&th_br_nfge_ff_3_2), 1236, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfeq_ff_3_2(TH_PARAMS) { if (UNLIKELY(!(f3 == f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfeq_ff_3_2[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nfeq_ff_3_2 = {CL_NAT_INIT("\x66\x0f\x2e\xda\x75\x07\x7a\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfeq_ff_3_2) CL_TH_FN(&th_br_nfeq_ff_3_2), 1236, 1, {'J',0,0,0}};
+static const Stencil st_br_nfeq_ff_3_2 = {CL_NAT_INIT("\x66\x0f\x2e\xda\x75\x07\x7a\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfeq_ff_3_2) CL_TH_FN(&th_br_nfeq_ff_3_2), 1237, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfne_ff_3_2(TH_PARAMS) { if (UNLIKELY(!(f3 != f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfne_ff_3_2[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nfne_ff_3_2 = {CL_NAT_INIT("\x66\x0f\x2e\xda\x75\x02\x7b\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfne_ff_3_2) CL_TH_FN(&th_br_nfne_ff_3_2), 1237, 1, {'J',0,0,0}};
+static const Stencil st_br_nfne_ff_3_2 = {CL_NAT_INIT("\x66\x0f\x2e\xda\x75\x02\x7b\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfne_ff_3_2) CL_TH_FN(&th_br_nfne_ff_3_2), 1238, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmov_ff_3_3(TH_PARAMS) { f3 = f3; TH_NEXT(0); }
 #endif
-static const Stencil st_fmov_ff_3_3 = {CL_NAT_INIT("", 0, 0, 0) CL_TH_FN(&th_fmov_ff_3_3), 1238, 0, {0,0,0,0}};
+static const Stencil st_fmov_ff_3_3 = {CL_NAT_INIT("", 0, 0, 0) CL_TH_FN(&th_fmov_ff_3_3), 1239, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fadd_ff_3_3(TH_PARAMS) { f3 = f3 + f3; TH_NEXT(0); }
 #endif
-static const Stencil st_fadd_ff_3_3 = {CL_NAT_INIT("\xf2\x0f\x58\xdb", 4, 0, 0) CL_TH_FN(&th_fadd_ff_3_3), 1239, 0, {0,0,0,0}};
+static const Stencil st_fadd_ff_3_3 = {CL_NAT_INIT("\xf2\x0f\x58\xdb", 4, 0, 0) CL_TH_FN(&th_fadd_ff_3_3), 1240, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsub_ff_3_3(TH_PARAMS) { f3 = f3 - f3; TH_NEXT(0); }
 #endif
-static const Stencil st_fsub_ff_3_3 = {CL_NAT_INIT("\xf2\x0f\x5c\xdb", 4, 0, 0) CL_TH_FN(&th_fsub_ff_3_3), 1240, 0, {0,0,0,0}};
+static const Stencil st_fsub_ff_3_3 = {CL_NAT_INIT("\xf2\x0f\x5c\xdb", 4, 0, 0) CL_TH_FN(&th_fsub_ff_3_3), 1241, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmul_ff_3_3(TH_PARAMS) { f3 = f3 * f3; TH_NEXT(0); }
 #endif
-static const Stencil st_fmul_ff_3_3 = {CL_NAT_INIT("\xf2\x0f\x59\xdb", 4, 0, 0) CL_TH_FN(&th_fmul_ff_3_3), 1241, 0, {0,0,0,0}};
+static const Stencil st_fmul_ff_3_3 = {CL_NAT_INIT("\xf2\x0f\x59\xdb", 4, 0, 0) CL_TH_FN(&th_fmul_ff_3_3), 1242, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fdiv_ff_3_3(TH_PARAMS) { f3 = f3 / f3; TH_NEXT(0); }
 #endif
-static const Stencil st_fdiv_ff_3_3 = {CL_NAT_INIT("\xf2\x0f\x5e\xdb", 4, 0, 0) CL_TH_FN(&th_fdiv_ff_3_3), 1242, 0, {0,0,0,0}};
+static const Stencil st_fdiv_ff_3_3 = {CL_NAT_INIT("\xf2\x0f\x5e\xdb", 4, 0, 0) CL_TH_FN(&th_fdiv_ff_3_3), 1243, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsqrt_ff_3_3(TH_PARAMS) { f3 = cl_sqrt(f3); TH_NEXT(0); }
 #endif
-static const Stencil st_fsqrt_ff_3_3 = {CL_NAT_INIT("\xf2\x0f\x51\xdb", 4, 0, 0) CL_TH_FN(&th_fsqrt_ff_3_3), 1243, 0, {0,0,0,0}};
+static const Stencil st_fsqrt_ff_3_3 = {CL_NAT_INIT("\xf2\x0f\x51\xdb", 4, 0, 0) CL_TH_FN(&th_fsqrt_ff_3_3), 1244, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nflt_ff_3_3(TH_PARAMS) { if (UNLIKELY(!(f3 <  f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nflt_ff_3_3[] = {{1,'J',-4}};
 #endif
-static const Stencil st_br_nflt_ff_3_3 = {CL_NAT_INIT("\xe9\x00\x00\x00\x00", 5, 1, ho_st_br_nflt_ff_3_3) CL_TH_FN(&th_br_nflt_ff_3_3), 1244, 1, {'J',0,0,0}};
+static const Stencil st_br_nflt_ff_3_3 = {CL_NAT_INIT("\xe9\x00\x00\x00\x00", 5, 1, ho_st_br_nflt_ff_3_3) CL_TH_FN(&th_br_nflt_ff_3_3), 1245, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfle_ff_3_3(TH_PARAMS) { if (UNLIKELY(!(f3 <= f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfle_ff_3_3[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfle_ff_3_3 = {CL_NAT_INIT("\x66\x0f\x2e\xdb\x0f\x8a\x00\x00\x00\x00", 10, 1, ho_st_br_nfle_ff_3_3) CL_TH_FN(&th_br_nfle_ff_3_3), 1245, 1, {'J',0,0,0}};
+static const Stencil st_br_nfle_ff_3_3 = {CL_NAT_INIT("\x66\x0f\x2e\xdb\x0f\x8a\x00\x00\x00\x00", 10, 1, ho_st_br_nfle_ff_3_3) CL_TH_FN(&th_br_nfle_ff_3_3), 1246, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfgt_ff_3_3(TH_PARAMS) { if (UNLIKELY(!(f3 >  f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfgt_ff_3_3[] = {{1,'J',-4}};
 #endif
-static const Stencil st_br_nfgt_ff_3_3 = {CL_NAT_INIT("\xe9\x00\x00\x00\x00", 5, 1, ho_st_br_nfgt_ff_3_3) CL_TH_FN(&th_br_nfgt_ff_3_3), 1246, 1, {'J',0,0,0}};
+static const Stencil st_br_nfgt_ff_3_3 = {CL_NAT_INIT("\xe9\x00\x00\x00\x00", 5, 1, ho_st_br_nfgt_ff_3_3) CL_TH_FN(&th_br_nfgt_ff_3_3), 1247, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfge_ff_3_3(TH_PARAMS) { if (UNLIKELY(!(f3 >= f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfge_ff_3_3[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfge_ff_3_3 = {CL_NAT_INIT("\x66\x0f\x2e\xdb\x0f\x8a\x00\x00\x00\x00", 10, 1, ho_st_br_nfge_ff_3_3) CL_TH_FN(&th_br_nfge_ff_3_3), 1247, 1, {'J',0,0,0}};
+static const Stencil st_br_nfge_ff_3_3 = {CL_NAT_INIT("\x66\x0f\x2e\xdb\x0f\x8a\x00\x00\x00\x00", 10, 1, ho_st_br_nfge_ff_3_3) CL_TH_FN(&th_br_nfge_ff_3_3), 1248, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfeq_ff_3_3(TH_PARAMS) { if (UNLIKELY(!(f3 == f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfeq_ff_3_3[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfeq_ff_3_3 = {CL_NAT_INIT("\x66\x0f\x2e\xdb\x0f\x8a\x00\x00\x00\x00", 10, 1, ho_st_br_nfeq_ff_3_3) CL_TH_FN(&th_br_nfeq_ff_3_3), 1248, 1, {'J',0,0,0}};
+static const Stencil st_br_nfeq_ff_3_3 = {CL_NAT_INIT("\x66\x0f\x2e\xdb\x0f\x8a\x00\x00\x00\x00", 10, 1, ho_st_br_nfeq_ff_3_3) CL_TH_FN(&th_br_nfeq_ff_3_3), 1249, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfne_ff_3_3(TH_PARAMS) { if (UNLIKELY(!(f3 != f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfne_ff_3_3[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfne_ff_3_3 = {CL_NAT_INIT("\x66\x0f\x2e\xdb\x0f\x8b\x00\x00\x00\x00", 10, 1, ho_st_br_nfne_ff_3_3) CL_TH_FN(&th_br_nfne_ff_3_3), 1249, 1, {'J',0,0,0}};
+static const Stencil st_br_nfne_ff_3_3 = {CL_NAT_INIT("\x66\x0f\x2e\xdb\x0f\x8b\x00\x00\x00\x00", 10, 1, ho_st_br_nfne_ff_3_3) CL_TH_FN(&th_br_nfne_ff_3_3), 1250, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmov_ff_3_4(TH_PARAMS) { f3 = f4; TH_NEXT(0); }
 #endif
-static const Stencil st_fmov_ff_3_4 = {CL_NAT_INIT("\x0f\x28\xdc", 3, 0, 0) CL_TH_FN(&th_fmov_ff_3_4), 1250, 0, {0,0,0,0}};
+static const Stencil st_fmov_ff_3_4 = {CL_NAT_INIT("\x0f\x28\xdc", 3, 0, 0) CL_TH_FN(&th_fmov_ff_3_4), 1251, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fadd_ff_3_4(TH_PARAMS) { f3 = f3 + f4; TH_NEXT(0); }
 #endif
-static const Stencil st_fadd_ff_3_4 = {CL_NAT_INIT("\xf2\x0f\x58\xdc", 4, 0, 0) CL_TH_FN(&th_fadd_ff_3_4), 1251, 0, {0,0,0,0}};
+static const Stencil st_fadd_ff_3_4 = {CL_NAT_INIT("\xf2\x0f\x58\xdc", 4, 0, 0) CL_TH_FN(&th_fadd_ff_3_4), 1252, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsub_ff_3_4(TH_PARAMS) { f3 = f3 - f4; TH_NEXT(0); }
 #endif
-static const Stencil st_fsub_ff_3_4 = {CL_NAT_INIT("\xf2\x0f\x5c\xdc", 4, 0, 0) CL_TH_FN(&th_fsub_ff_3_4), 1252, 0, {0,0,0,0}};
+static const Stencil st_fsub_ff_3_4 = {CL_NAT_INIT("\xf2\x0f\x5c\xdc", 4, 0, 0) CL_TH_FN(&th_fsub_ff_3_4), 1253, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmul_ff_3_4(TH_PARAMS) { f3 = f3 * f4; TH_NEXT(0); }
 #endif
-static const Stencil st_fmul_ff_3_4 = {CL_NAT_INIT("\xf2\x0f\x59\xdc", 4, 0, 0) CL_TH_FN(&th_fmul_ff_3_4), 1253, 0, {0,0,0,0}};
+static const Stencil st_fmul_ff_3_4 = {CL_NAT_INIT("\xf2\x0f\x59\xdc", 4, 0, 0) CL_TH_FN(&th_fmul_ff_3_4), 1254, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fdiv_ff_3_4(TH_PARAMS) { f3 = f3 / f4; TH_NEXT(0); }
 #endif
-static const Stencil st_fdiv_ff_3_4 = {CL_NAT_INIT("\xf2\x0f\x5e\xdc", 4, 0, 0) CL_TH_FN(&th_fdiv_ff_3_4), 1254, 0, {0,0,0,0}};
+static const Stencil st_fdiv_ff_3_4 = {CL_NAT_INIT("\xf2\x0f\x5e\xdc", 4, 0, 0) CL_TH_FN(&th_fdiv_ff_3_4), 1255, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsqrt_ff_3_4(TH_PARAMS) { f3 = cl_sqrt(f4); TH_NEXT(0); }
 #endif
-static const Stencil st_fsqrt_ff_3_4 = {CL_NAT_INIT("\xf2\x0f\x51\xdc", 4, 0, 0) CL_TH_FN(&th_fsqrt_ff_3_4), 1255, 0, {0,0,0,0}};
+static const Stencil st_fsqrt_ff_3_4 = {CL_NAT_INIT("\xf2\x0f\x51\xdc", 4, 0, 0) CL_TH_FN(&th_fsqrt_ff_3_4), 1256, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nflt_ff_3_4(TH_PARAMS) { if (UNLIKELY(!(f3 <  f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nflt_ff_3_4[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nflt_ff_3_4 = {CL_NAT_INIT("\x66\x0f\x2e\xe3\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nflt_ff_3_4) CL_TH_FN(&th_br_nflt_ff_3_4), 1256, 1, {'J',0,0,0}};
+static const Stencil st_br_nflt_ff_3_4 = {CL_NAT_INIT("\x66\x0f\x2e\xe3\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nflt_ff_3_4) CL_TH_FN(&th_br_nflt_ff_3_4), 1257, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfle_ff_3_4(TH_PARAMS) { if (UNLIKELY(!(f3 <= f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfle_ff_3_4[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfle_ff_3_4 = {CL_NAT_INIT("\x66\x0f\x2e\xe3\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfle_ff_3_4) CL_TH_FN(&th_br_nfle_ff_3_4), 1257, 1, {'J',0,0,0}};
+static const Stencil st_br_nfle_ff_3_4 = {CL_NAT_INIT("\x66\x0f\x2e\xe3\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfle_ff_3_4) CL_TH_FN(&th_br_nfle_ff_3_4), 1258, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfgt_ff_3_4(TH_PARAMS) { if (UNLIKELY(!(f3 >  f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfgt_ff_3_4[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfgt_ff_3_4 = {CL_NAT_INIT("\x66\x0f\x2e\xdc\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nfgt_ff_3_4) CL_TH_FN(&th_br_nfgt_ff_3_4), 1258, 1, {'J',0,0,0}};
+static const Stencil st_br_nfgt_ff_3_4 = {CL_NAT_INIT("\x66\x0f\x2e\xdc\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nfgt_ff_3_4) CL_TH_FN(&th_br_nfgt_ff_3_4), 1259, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfge_ff_3_4(TH_PARAMS) { if (UNLIKELY(!(f3 >= f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfge_ff_3_4[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfge_ff_3_4 = {CL_NAT_INIT("\x66\x0f\x2e\xdc\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfge_ff_3_4) CL_TH_FN(&th_br_nfge_ff_3_4), 1259, 1, {'J',0,0,0}};
+static const Stencil st_br_nfge_ff_3_4 = {CL_NAT_INIT("\x66\x0f\x2e\xdc\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfge_ff_3_4) CL_TH_FN(&th_br_nfge_ff_3_4), 1260, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfeq_ff_3_4(TH_PARAMS) { if (UNLIKELY(!(f3 == f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfeq_ff_3_4[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nfeq_ff_3_4 = {CL_NAT_INIT("\x66\x0f\x2e\xdc\x75\x07\x7a\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfeq_ff_3_4) CL_TH_FN(&th_br_nfeq_ff_3_4), 1260, 1, {'J',0,0,0}};
+static const Stencil st_br_nfeq_ff_3_4 = {CL_NAT_INIT("\x66\x0f\x2e\xdc\x75\x07\x7a\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfeq_ff_3_4) CL_TH_FN(&th_br_nfeq_ff_3_4), 1261, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfne_ff_3_4(TH_PARAMS) { if (UNLIKELY(!(f3 != f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfne_ff_3_4[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nfne_ff_3_4 = {CL_NAT_INIT("\x66\x0f\x2e\xdc\x75\x02\x7b\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfne_ff_3_4) CL_TH_FN(&th_br_nfne_ff_3_4), 1261, 1, {'J',0,0,0}};
+static const Stencil st_br_nfne_ff_3_4 = {CL_NAT_INIT("\x66\x0f\x2e\xdc\x75\x02\x7b\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfne_ff_3_4) CL_TH_FN(&th_br_nfne_ff_3_4), 1262, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmov_ff_3_5(TH_PARAMS) { f3 = f5; TH_NEXT(0); }
 #endif
-static const Stencil st_fmov_ff_3_5 = {CL_NAT_INIT("\x0f\x28\xdd", 3, 0, 0) CL_TH_FN(&th_fmov_ff_3_5), 1262, 0, {0,0,0,0}};
+static const Stencil st_fmov_ff_3_5 = {CL_NAT_INIT("\x0f\x28\xdd", 3, 0, 0) CL_TH_FN(&th_fmov_ff_3_5), 1263, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fadd_ff_3_5(TH_PARAMS) { f3 = f3 + f5; TH_NEXT(0); }
 #endif
-static const Stencil st_fadd_ff_3_5 = {CL_NAT_INIT("\xf2\x0f\x58\xdd", 4, 0, 0) CL_TH_FN(&th_fadd_ff_3_5), 1263, 0, {0,0,0,0}};
+static const Stencil st_fadd_ff_3_5 = {CL_NAT_INIT("\xf2\x0f\x58\xdd", 4, 0, 0) CL_TH_FN(&th_fadd_ff_3_5), 1264, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsub_ff_3_5(TH_PARAMS) { f3 = f3 - f5; TH_NEXT(0); }
 #endif
-static const Stencil st_fsub_ff_3_5 = {CL_NAT_INIT("\xf2\x0f\x5c\xdd", 4, 0, 0) CL_TH_FN(&th_fsub_ff_3_5), 1264, 0, {0,0,0,0}};
+static const Stencil st_fsub_ff_3_5 = {CL_NAT_INIT("\xf2\x0f\x5c\xdd", 4, 0, 0) CL_TH_FN(&th_fsub_ff_3_5), 1265, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmul_ff_3_5(TH_PARAMS) { f3 = f3 * f5; TH_NEXT(0); }
 #endif
-static const Stencil st_fmul_ff_3_5 = {CL_NAT_INIT("\xf2\x0f\x59\xdd", 4, 0, 0) CL_TH_FN(&th_fmul_ff_3_5), 1265, 0, {0,0,0,0}};
+static const Stencil st_fmul_ff_3_5 = {CL_NAT_INIT("\xf2\x0f\x59\xdd", 4, 0, 0) CL_TH_FN(&th_fmul_ff_3_5), 1266, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fdiv_ff_3_5(TH_PARAMS) { f3 = f3 / f5; TH_NEXT(0); }
 #endif
-static const Stencil st_fdiv_ff_3_5 = {CL_NAT_INIT("\xf2\x0f\x5e\xdd", 4, 0, 0) CL_TH_FN(&th_fdiv_ff_3_5), 1266, 0, {0,0,0,0}};
+static const Stencil st_fdiv_ff_3_5 = {CL_NAT_INIT("\xf2\x0f\x5e\xdd", 4, 0, 0) CL_TH_FN(&th_fdiv_ff_3_5), 1267, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsqrt_ff_3_5(TH_PARAMS) { f3 = cl_sqrt(f5); TH_NEXT(0); }
 #endif
-static const Stencil st_fsqrt_ff_3_5 = {CL_NAT_INIT("\xf2\x0f\x51\xdd", 4, 0, 0) CL_TH_FN(&th_fsqrt_ff_3_5), 1267, 0, {0,0,0,0}};
+static const Stencil st_fsqrt_ff_3_5 = {CL_NAT_INIT("\xf2\x0f\x51\xdd", 4, 0, 0) CL_TH_FN(&th_fsqrt_ff_3_5), 1268, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nflt_ff_3_5(TH_PARAMS) { if (UNLIKELY(!(f3 <  f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nflt_ff_3_5[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nflt_ff_3_5 = {CL_NAT_INIT("\x66\x0f\x2e\xeb\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nflt_ff_3_5) CL_TH_FN(&th_br_nflt_ff_3_5), 1268, 1, {'J',0,0,0}};
+static const Stencil st_br_nflt_ff_3_5 = {CL_NAT_INIT("\x66\x0f\x2e\xeb\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nflt_ff_3_5) CL_TH_FN(&th_br_nflt_ff_3_5), 1269, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfle_ff_3_5(TH_PARAMS) { if (UNLIKELY(!(f3 <= f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfle_ff_3_5[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfle_ff_3_5 = {CL_NAT_INIT("\x66\x0f\x2e\xeb\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfle_ff_3_5) CL_TH_FN(&th_br_nfle_ff_3_5), 1269, 1, {'J',0,0,0}};
+static const Stencil st_br_nfle_ff_3_5 = {CL_NAT_INIT("\x66\x0f\x2e\xeb\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfle_ff_3_5) CL_TH_FN(&th_br_nfle_ff_3_5), 1270, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfgt_ff_3_5(TH_PARAMS) { if (UNLIKELY(!(f3 >  f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfgt_ff_3_5[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfgt_ff_3_5 = {CL_NAT_INIT("\x66\x0f\x2e\xdd\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nfgt_ff_3_5) CL_TH_FN(&th_br_nfgt_ff_3_5), 1270, 1, {'J',0,0,0}};
+static const Stencil st_br_nfgt_ff_3_5 = {CL_NAT_INIT("\x66\x0f\x2e\xdd\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nfgt_ff_3_5) CL_TH_FN(&th_br_nfgt_ff_3_5), 1271, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfge_ff_3_5(TH_PARAMS) { if (UNLIKELY(!(f3 >= f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfge_ff_3_5[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfge_ff_3_5 = {CL_NAT_INIT("\x66\x0f\x2e\xdd\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfge_ff_3_5) CL_TH_FN(&th_br_nfge_ff_3_5), 1271, 1, {'J',0,0,0}};
+static const Stencil st_br_nfge_ff_3_5 = {CL_NAT_INIT("\x66\x0f\x2e\xdd\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfge_ff_3_5) CL_TH_FN(&th_br_nfge_ff_3_5), 1272, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfeq_ff_3_5(TH_PARAMS) { if (UNLIKELY(!(f3 == f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfeq_ff_3_5[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nfeq_ff_3_5 = {CL_NAT_INIT("\x66\x0f\x2e\xdd\x75\x07\x7a\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfeq_ff_3_5) CL_TH_FN(&th_br_nfeq_ff_3_5), 1272, 1, {'J',0,0,0}};
+static const Stencil st_br_nfeq_ff_3_5 = {CL_NAT_INIT("\x66\x0f\x2e\xdd\x75\x07\x7a\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfeq_ff_3_5) CL_TH_FN(&th_br_nfeq_ff_3_5), 1273, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfne_ff_3_5(TH_PARAMS) { if (UNLIKELY(!(f3 != f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfne_ff_3_5[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nfne_ff_3_5 = {CL_NAT_INIT("\x66\x0f\x2e\xdd\x75\x02\x7b\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfne_ff_3_5) CL_TH_FN(&th_br_nfne_ff_3_5), 1273, 1, {'J',0,0,0}};
+static const Stencil st_br_nfne_ff_3_5 = {CL_NAT_INIT("\x66\x0f\x2e\xdd\x75\x02\x7b\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfne_ff_3_5) CL_TH_FN(&th_br_nfne_ff_3_5), 1274, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_get_fx_4(TH_PARAMS) { fx = f4; TH_NEXT(0); }
 #endif
-static const Stencil st_get_fx_4 = {CL_NAT_INIT("\x0f\x28\xf4", 3, 0, 0) CL_TH_FN(&th_get_fx_4), 1274, 0, {0,0,0,0}};
+static const Stencil st_get_fx_4 = {CL_NAT_INIT("\x0f\x28\xf4", 3, 0, 0) CL_TH_FN(&th_get_fx_4), 1275, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_put_fx_4(TH_PARAMS) { f4 = fx; TH_NEXT(0); }
 #endif
-static const Stencil st_put_fx_4 = {CL_NAT_INIT("\x0f\x28\xe6", 3, 0, 0) CL_TH_FN(&th_put_fx_4), 1275, 0, {0,0,0,0}};
+static const Stencil st_put_fx_4 = {CL_NAT_INIT("\x0f\x28\xe6", 3, 0, 0) CL_TH_FN(&th_put_fx_4), 1276, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_get_fy_4(TH_PARAMS) { fy = f4; TH_NEXT(0); }
 #endif
-static const Stencil st_get_fy_4 = {CL_NAT_INIT("\x0f\x28\xfc", 3, 0, 0) CL_TH_FN(&th_get_fy_4), 1276, 0, {0,0,0,0}};
+static const Stencil st_get_fy_4 = {CL_NAT_INIT("\x0f\x28\xfc", 3, 0, 0) CL_TH_FN(&th_get_fy_4), 1277, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fimm64_f_4(TH_PARAMS) { f4 = th_f64(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_fimm64_f_4[] = {{2,'L',0}};
 #endif
-static const Stencil st_fimm64_f_4 = {CL_NAT_INIT("\x48\xb8\x00\x00\x00\x00\x00\x00\x00\x00\x66\x48\x0f\x6e\xe0", 15, 1, ho_st_fimm64_f_4) CL_TH_FN(&th_fimm64_f_4), 1277, 1, {'L',0,0,0}};
+static const Stencil st_fimm64_f_4 = {CL_NAT_INIT("\x48\xb8\x00\x00\x00\x00\x00\x00\x00\x00\x66\x48\x0f\x6e\xe0", 15, 1, ho_st_fimm64_f_4) CL_TH_FN(&th_fimm64_f_4), 1278, 1, {'L',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fload_f_4(TH_PARAMS) { f4 = (*(double *)((char *)fp + (int64_t)ip[0])); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_fload_f_4[] = {{5,'X',0}};
 #endif
-static const Stencil st_fload_f_4 = {CL_NAT_INIT("\xf2\x41\x0f\x10\xa5\x00\x00\x00\x00", 9, 1, ho_st_fload_f_4) CL_TH_FN(&th_fload_f_4), 1278, 1, {'X',0,0,0}};
+static const Stencil st_fload_f_4 = {CL_NAT_INIT("\xf2\x41\x0f\x10\xa5\x00\x00\x00\x00", 9, 1, ho_st_fload_f_4) CL_TH_FN(&th_fload_f_4), 1279, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fstore_f_4(TH_PARAMS) { (*(double *)((char *)fp + (int64_t)ip[0])) = f4; TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_fstore_f_4[] = {{5,'X',0}};
 #endif
-static const Stencil st_fstore_f_4 = {CL_NAT_INIT("\xf2\x41\x0f\x11\xa5\x00\x00\x00\x00", 9, 1, ho_st_fstore_f_4) CL_TH_FN(&th_fstore_f_4), 1279, 1, {'X',0,0,0}};
+static const Stencil st_fstore_f_4 = {CL_NAT_INIT("\xf2\x41\x0f\x11\xa5\x00\x00\x00\x00", 9, 1, ho_st_fstore_f_4) CL_TH_FN(&th_fstore_f_4), 1280, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fadd_fx_4(TH_PARAMS) { f4 = f4 + fx; TH_NEXT(0); }
 #endif
-static const Stencil st_fadd_fx_4 = {CL_NAT_INIT("\xf2\x0f\x58\xe6", 4, 0, 0) CL_TH_FN(&th_fadd_fx_4), 1280, 0, {0,0,0,0}};
+static const Stencil st_fadd_fx_4 = {CL_NAT_INIT("\xf2\x0f\x58\xe6", 4, 0, 0) CL_TH_FN(&th_fadd_fx_4), 1281, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsub_fx_4(TH_PARAMS) { f4 = f4 - fx; TH_NEXT(0); }
 #endif
-static const Stencil st_fsub_fx_4 = {CL_NAT_INIT("\xf2\x0f\x5c\xe6", 4, 0, 0) CL_TH_FN(&th_fsub_fx_4), 1281, 0, {0,0,0,0}};
+static const Stencil st_fsub_fx_4 = {CL_NAT_INIT("\xf2\x0f\x5c\xe6", 4, 0, 0) CL_TH_FN(&th_fsub_fx_4), 1282, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmul_fx_4(TH_PARAMS) { f4 = f4 * fx; TH_NEXT(0); }
 #endif
-static const Stencil st_fmul_fx_4 = {CL_NAT_INIT("\xf2\x0f\x59\xe6", 4, 0, 0) CL_TH_FN(&th_fmul_fx_4), 1282, 0, {0,0,0,0}};
+static const Stencil st_fmul_fx_4 = {CL_NAT_INIT("\xf2\x0f\x59\xe6", 4, 0, 0) CL_TH_FN(&th_fmul_fx_4), 1283, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fdiv_fx_4(TH_PARAMS) { f4 = f4 / fx; TH_NEXT(0); }
 #endif
-static const Stencil st_fdiv_fx_4 = {CL_NAT_INIT("\xf2\x0f\x5e\xe6", 4, 0, 0) CL_TH_FN(&th_fdiv_fx_4), 1283, 0, {0,0,0,0}};
+static const Stencil st_fdiv_fx_4 = {CL_NAT_INIT("\xf2\x0f\x5e\xe6", 4, 0, 0) CL_TH_FN(&th_fdiv_fx_4), 1284, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmov_fm_4(TH_PARAMS) { f4 = th_f64(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_fmov_fm_4[] = {{4,'M',-4}};
 #endif
-static const Stencil st_fmov_fm_4 = {CL_NAT_INIT("\xf2\x0f\x10\x25\x00\x00\x00\x00", 8, 1, ho_st_fmov_fm_4) CL_TH_FN(&th_fmov_fm_4), 1284, 1, {'M',0,0,0}};
+static const Stencil st_fmov_fm_4 = {CL_NAT_INIT("\xf2\x0f\x10\x25\x00\x00\x00\x00", 8, 1, ho_st_fmov_fm_4) CL_TH_FN(&th_fmov_fm_4), 1285, 1, {'M',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fadd_fm_4(TH_PARAMS) { f4 = f4 + th_f64(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_fadd_fm_4[] = {{4,'M',-4}};
 #endif
-static const Stencil st_fadd_fm_4 = {CL_NAT_INIT("\xf2\x0f\x58\x25\x00\x00\x00\x00", 8, 1, ho_st_fadd_fm_4) CL_TH_FN(&th_fadd_fm_4), 1285, 1, {'M',0,0,0}};
+static const Stencil st_fadd_fm_4 = {CL_NAT_INIT("\xf2\x0f\x58\x25\x00\x00\x00\x00", 8, 1, ho_st_fadd_fm_4) CL_TH_FN(&th_fadd_fm_4), 1286, 1, {'M',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsub_fm_4(TH_PARAMS) { f4 = f4 - th_f64(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_fsub_fm_4[] = {{4,'M',-4}};
 #endif
-static const Stencil st_fsub_fm_4 = {CL_NAT_INIT("\xf2\x0f\x5c\x25\x00\x00\x00\x00", 8, 1, ho_st_fsub_fm_4) CL_TH_FN(&th_fsub_fm_4), 1286, 1, {'M',0,0,0}};
+static const Stencil st_fsub_fm_4 = {CL_NAT_INIT("\xf2\x0f\x5c\x25\x00\x00\x00\x00", 8, 1, ho_st_fsub_fm_4) CL_TH_FN(&th_fsub_fm_4), 1287, 1, {'M',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmul_fm_4(TH_PARAMS) { f4 = f4 * th_f64(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_fmul_fm_4[] = {{4,'M',-4}};
 #endif
-static const Stencil st_fmul_fm_4 = {CL_NAT_INIT("\xf2\x0f\x59\x25\x00\x00\x00\x00", 8, 1, ho_st_fmul_fm_4) CL_TH_FN(&th_fmul_fm_4), 1287, 1, {'M',0,0,0}};
+static const Stencil st_fmul_fm_4 = {CL_NAT_INIT("\xf2\x0f\x59\x25\x00\x00\x00\x00", 8, 1, ho_st_fmul_fm_4) CL_TH_FN(&th_fmul_fm_4), 1288, 1, {'M',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fdiv_fm_4(TH_PARAMS) { f4 = f4 / th_f64(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_fdiv_fm_4[] = {{4,'M',-4}};
 #endif
-static const Stencil st_fdiv_fm_4 = {CL_NAT_INIT("\xf2\x0f\x5e\x25\x00\x00\x00\x00", 8, 1, ho_st_fdiv_fm_4) CL_TH_FN(&th_fdiv_fm_4), 1288, 1, {'M',0,0,0}};
+static const Stencil st_fdiv_fm_4 = {CL_NAT_INIT("\xf2\x0f\x5e\x25\x00\x00\x00\x00", 8, 1, ho_st_fdiv_fm_4) CL_TH_FN(&th_fdiv_fm_4), 1289, 1, {'M',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_itof_fr_4_0(TH_PARAMS) { f4 = (double)NUM(r0); TH_NEXT(0); }
 #endif
-static const Stencil st_itof_fr_4_0 = {CL_NAT_INIT("\x48\x89\xf8\x48\xd1\xf8\xf2\x48\x0f\x2a\xe0", 11, 0, 0) CL_TH_FN(&th_itof_fr_4_0), 1289, 0, {0,0,0,0}};
+static const Stencil st_itof_fr_4_0 = {CL_NAT_INIT("\x48\x89\xf8\x48\xd1\xf8\xf2\x48\x0f\x2a\xe0", 11, 0, 0) CL_TH_FN(&th_itof_fr_4_0), 1290, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_itof_fr_4_1(TH_PARAMS) { f4 = (double)NUM(r1); TH_NEXT(0); }
 #endif
-static const Stencil st_itof_fr_4_1 = {CL_NAT_INIT("\x48\x89\xf0\x48\xd1\xf8\xf2\x48\x0f\x2a\xe0", 11, 0, 0) CL_TH_FN(&th_itof_fr_4_1), 1290, 0, {0,0,0,0}};
+static const Stencil st_itof_fr_4_1 = {CL_NAT_INIT("\x48\x89\xf0\x48\xd1\xf8\xf2\x48\x0f\x2a\xe0", 11, 0, 0) CL_TH_FN(&th_itof_fr_4_1), 1291, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_itof_fr_4_2(TH_PARAMS) { f4 = (double)NUM(r2); TH_NEXT(0); }
 #endif
-static const Stencil st_itof_fr_4_2 = {CL_NAT_INIT("\x48\x89\xd0\x48\xd1\xf8\xf2\x48\x0f\x2a\xe0", 11, 0, 0) CL_TH_FN(&th_itof_fr_4_2), 1291, 0, {0,0,0,0}};
+static const Stencil st_itof_fr_4_2 = {CL_NAT_INIT("\x48\x89\xd0\x48\xd1\xf8\xf2\x48\x0f\x2a\xe0", 11, 0, 0) CL_TH_FN(&th_itof_fr_4_2), 1292, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_itof_fr_4_3(TH_PARAMS) { f4 = (double)NUM(r3); TH_NEXT(0); }
 #endif
-static const Stencil st_itof_fr_4_3 = {CL_NAT_INIT("\x48\x89\xc8\x48\xd1\xf8\xf2\x48\x0f\x2a\xe0", 11, 0, 0) CL_TH_FN(&th_itof_fr_4_3), 1292, 0, {0,0,0,0}};
+static const Stencil st_itof_fr_4_3 = {CL_NAT_INIT("\x48\x89\xc8\x48\xd1\xf8\xf2\x48\x0f\x2a\xe0", 11, 0, 0) CL_TH_FN(&th_itof_fr_4_3), 1293, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_itof_fr_4_4(TH_PARAMS) { f4 = (double)NUM(r4); TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_itof_fr_4_4 = {CL_NAT_INIT("\x4c\x89\xc0\x48\xd1\xf8\xf2\x48\x0f\x2a\xe0", 11, 0, 0) CL_TH_FN(CL_TH_R4(th_itof_fr_4_4)), 1293, 0, {0,0,0,0}};
+static const Stencil st_itof_fr_4_4 = {CL_NAT_INIT("\x4c\x89\xc0\x48\xd1\xf8\xf2\x48\x0f\x2a\xe0", 11, 0, 0) CL_TH_FN(CL_TH_R4(th_itof_fr_4_4)), 1294, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmov_ff_4_0(TH_PARAMS) { f4 = f0; TH_NEXT(0); }
 #endif
-static const Stencil st_fmov_ff_4_0 = {CL_NAT_INIT("\x0f\x28\xe0", 3, 0, 0) CL_TH_FN(&th_fmov_ff_4_0), 1294, 0, {0,0,0,0}};
+static const Stencil st_fmov_ff_4_0 = {CL_NAT_INIT("\x0f\x28\xe0", 3, 0, 0) CL_TH_FN(&th_fmov_ff_4_0), 1295, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fadd_ff_4_0(TH_PARAMS) { f4 = f4 + f0; TH_NEXT(0); }
 #endif
-static const Stencil st_fadd_ff_4_0 = {CL_NAT_INIT("\xf2\x0f\x58\xe0", 4, 0, 0) CL_TH_FN(&th_fadd_ff_4_0), 1295, 0, {0,0,0,0}};
+static const Stencil st_fadd_ff_4_0 = {CL_NAT_INIT("\xf2\x0f\x58\xe0", 4, 0, 0) CL_TH_FN(&th_fadd_ff_4_0), 1296, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsub_ff_4_0(TH_PARAMS) { f4 = f4 - f0; TH_NEXT(0); }
 #endif
-static const Stencil st_fsub_ff_4_0 = {CL_NAT_INIT("\xf2\x0f\x5c\xe0", 4, 0, 0) CL_TH_FN(&th_fsub_ff_4_0), 1296, 0, {0,0,0,0}};
+static const Stencil st_fsub_ff_4_0 = {CL_NAT_INIT("\xf2\x0f\x5c\xe0", 4, 0, 0) CL_TH_FN(&th_fsub_ff_4_0), 1297, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmul_ff_4_0(TH_PARAMS) { f4 = f4 * f0; TH_NEXT(0); }
 #endif
-static const Stencil st_fmul_ff_4_0 = {CL_NAT_INIT("\xf2\x0f\x59\xe0", 4, 0, 0) CL_TH_FN(&th_fmul_ff_4_0), 1297, 0, {0,0,0,0}};
+static const Stencil st_fmul_ff_4_0 = {CL_NAT_INIT("\xf2\x0f\x59\xe0", 4, 0, 0) CL_TH_FN(&th_fmul_ff_4_0), 1298, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fdiv_ff_4_0(TH_PARAMS) { f4 = f4 / f0; TH_NEXT(0); }
 #endif
-static const Stencil st_fdiv_ff_4_0 = {CL_NAT_INIT("\xf2\x0f\x5e\xe0", 4, 0, 0) CL_TH_FN(&th_fdiv_ff_4_0), 1298, 0, {0,0,0,0}};
+static const Stencil st_fdiv_ff_4_0 = {CL_NAT_INIT("\xf2\x0f\x5e\xe0", 4, 0, 0) CL_TH_FN(&th_fdiv_ff_4_0), 1299, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsqrt_ff_4_0(TH_PARAMS) { f4 = cl_sqrt(f0); TH_NEXT(0); }
 #endif
-static const Stencil st_fsqrt_ff_4_0 = {CL_NAT_INIT("\xf2\x0f\x51\xe0", 4, 0, 0) CL_TH_FN(&th_fsqrt_ff_4_0), 1299, 0, {0,0,0,0}};
+static const Stencil st_fsqrt_ff_4_0 = {CL_NAT_INIT("\xf2\x0f\x51\xe0", 4, 0, 0) CL_TH_FN(&th_fsqrt_ff_4_0), 1300, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nflt_ff_4_0(TH_PARAMS) { if (UNLIKELY(!(f4 <  f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nflt_ff_4_0[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nflt_ff_4_0 = {CL_NAT_INIT("\x66\x0f\x2e\xc4\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nflt_ff_4_0) CL_TH_FN(&th_br_nflt_ff_4_0), 1300, 1, {'J',0,0,0}};
+static const Stencil st_br_nflt_ff_4_0 = {CL_NAT_INIT("\x66\x0f\x2e\xc4\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nflt_ff_4_0) CL_TH_FN(&th_br_nflt_ff_4_0), 1301, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfle_ff_4_0(TH_PARAMS) { if (UNLIKELY(!(f4 <= f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfle_ff_4_0[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfle_ff_4_0 = {CL_NAT_INIT("\x66\x0f\x2e\xc4\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfle_ff_4_0) CL_TH_FN(&th_br_nfle_ff_4_0), 1301, 1, {'J',0,0,0}};
+static const Stencil st_br_nfle_ff_4_0 = {CL_NAT_INIT("\x66\x0f\x2e\xc4\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfle_ff_4_0) CL_TH_FN(&th_br_nfle_ff_4_0), 1302, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfgt_ff_4_0(TH_PARAMS) { if (UNLIKELY(!(f4 >  f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfgt_ff_4_0[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfgt_ff_4_0 = {CL_NAT_INIT("\x66\x0f\x2e\xe0\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nfgt_ff_4_0) CL_TH_FN(&th_br_nfgt_ff_4_0), 1302, 1, {'J',0,0,0}};
+static const Stencil st_br_nfgt_ff_4_0 = {CL_NAT_INIT("\x66\x0f\x2e\xe0\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nfgt_ff_4_0) CL_TH_FN(&th_br_nfgt_ff_4_0), 1303, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfge_ff_4_0(TH_PARAMS) { if (UNLIKELY(!(f4 >= f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfge_ff_4_0[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfge_ff_4_0 = {CL_NAT_INIT("\x66\x0f\x2e\xe0\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfge_ff_4_0) CL_TH_FN(&th_br_nfge_ff_4_0), 1303, 1, {'J',0,0,0}};
+static const Stencil st_br_nfge_ff_4_0 = {CL_NAT_INIT("\x66\x0f\x2e\xe0\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfge_ff_4_0) CL_TH_FN(&th_br_nfge_ff_4_0), 1304, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfeq_ff_4_0(TH_PARAMS) { if (UNLIKELY(!(f4 == f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfeq_ff_4_0[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nfeq_ff_4_0 = {CL_NAT_INIT("\x66\x0f\x2e\xe0\x75\x07\x7a\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfeq_ff_4_0) CL_TH_FN(&th_br_nfeq_ff_4_0), 1304, 1, {'J',0,0,0}};
+static const Stencil st_br_nfeq_ff_4_0 = {CL_NAT_INIT("\x66\x0f\x2e\xe0\x75\x07\x7a\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfeq_ff_4_0) CL_TH_FN(&th_br_nfeq_ff_4_0), 1305, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfne_ff_4_0(TH_PARAMS) { if (UNLIKELY(!(f4 != f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfne_ff_4_0[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nfne_ff_4_0 = {CL_NAT_INIT("\x66\x0f\x2e\xe0\x75\x02\x7b\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfne_ff_4_0) CL_TH_FN(&th_br_nfne_ff_4_0), 1305, 1, {'J',0,0,0}};
+static const Stencil st_br_nfne_ff_4_0 = {CL_NAT_INIT("\x66\x0f\x2e\xe0\x75\x02\x7b\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfne_ff_4_0) CL_TH_FN(&th_br_nfne_ff_4_0), 1306, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmov_ff_4_1(TH_PARAMS) { f4 = f1; TH_NEXT(0); }
 #endif
-static const Stencil st_fmov_ff_4_1 = {CL_NAT_INIT("\x0f\x28\xe1", 3, 0, 0) CL_TH_FN(&th_fmov_ff_4_1), 1306, 0, {0,0,0,0}};
+static const Stencil st_fmov_ff_4_1 = {CL_NAT_INIT("\x0f\x28\xe1", 3, 0, 0) CL_TH_FN(&th_fmov_ff_4_1), 1307, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fadd_ff_4_1(TH_PARAMS) { f4 = f4 + f1; TH_NEXT(0); }
 #endif
-static const Stencil st_fadd_ff_4_1 = {CL_NAT_INIT("\xf2\x0f\x58\xe1", 4, 0, 0) CL_TH_FN(&th_fadd_ff_4_1), 1307, 0, {0,0,0,0}};
+static const Stencil st_fadd_ff_4_1 = {CL_NAT_INIT("\xf2\x0f\x58\xe1", 4, 0, 0) CL_TH_FN(&th_fadd_ff_4_1), 1308, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsub_ff_4_1(TH_PARAMS) { f4 = f4 - f1; TH_NEXT(0); }
 #endif
-static const Stencil st_fsub_ff_4_1 = {CL_NAT_INIT("\xf2\x0f\x5c\xe1", 4, 0, 0) CL_TH_FN(&th_fsub_ff_4_1), 1308, 0, {0,0,0,0}};
+static const Stencil st_fsub_ff_4_1 = {CL_NAT_INIT("\xf2\x0f\x5c\xe1", 4, 0, 0) CL_TH_FN(&th_fsub_ff_4_1), 1309, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmul_ff_4_1(TH_PARAMS) { f4 = f4 * f1; TH_NEXT(0); }
 #endif
-static const Stencil st_fmul_ff_4_1 = {CL_NAT_INIT("\xf2\x0f\x59\xe1", 4, 0, 0) CL_TH_FN(&th_fmul_ff_4_1), 1309, 0, {0,0,0,0}};
+static const Stencil st_fmul_ff_4_1 = {CL_NAT_INIT("\xf2\x0f\x59\xe1", 4, 0, 0) CL_TH_FN(&th_fmul_ff_4_1), 1310, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fdiv_ff_4_1(TH_PARAMS) { f4 = f4 / f1; TH_NEXT(0); }
 #endif
-static const Stencil st_fdiv_ff_4_1 = {CL_NAT_INIT("\xf2\x0f\x5e\xe1", 4, 0, 0) CL_TH_FN(&th_fdiv_ff_4_1), 1310, 0, {0,0,0,0}};
+static const Stencil st_fdiv_ff_4_1 = {CL_NAT_INIT("\xf2\x0f\x5e\xe1", 4, 0, 0) CL_TH_FN(&th_fdiv_ff_4_1), 1311, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsqrt_ff_4_1(TH_PARAMS) { f4 = cl_sqrt(f1); TH_NEXT(0); }
 #endif
-static const Stencil st_fsqrt_ff_4_1 = {CL_NAT_INIT("\xf2\x0f\x51\xe1", 4, 0, 0) CL_TH_FN(&th_fsqrt_ff_4_1), 1311, 0, {0,0,0,0}};
+static const Stencil st_fsqrt_ff_4_1 = {CL_NAT_INIT("\xf2\x0f\x51\xe1", 4, 0, 0) CL_TH_FN(&th_fsqrt_ff_4_1), 1312, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nflt_ff_4_1(TH_PARAMS) { if (UNLIKELY(!(f4 <  f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nflt_ff_4_1[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nflt_ff_4_1 = {CL_NAT_INIT("\x66\x0f\x2e\xcc\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nflt_ff_4_1) CL_TH_FN(&th_br_nflt_ff_4_1), 1312, 1, {'J',0,0,0}};
+static const Stencil st_br_nflt_ff_4_1 = {CL_NAT_INIT("\x66\x0f\x2e\xcc\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nflt_ff_4_1) CL_TH_FN(&th_br_nflt_ff_4_1), 1313, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfle_ff_4_1(TH_PARAMS) { if (UNLIKELY(!(f4 <= f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfle_ff_4_1[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfle_ff_4_1 = {CL_NAT_INIT("\x66\x0f\x2e\xcc\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfle_ff_4_1) CL_TH_FN(&th_br_nfle_ff_4_1), 1313, 1, {'J',0,0,0}};
+static const Stencil st_br_nfle_ff_4_1 = {CL_NAT_INIT("\x66\x0f\x2e\xcc\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfle_ff_4_1) CL_TH_FN(&th_br_nfle_ff_4_1), 1314, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfgt_ff_4_1(TH_PARAMS) { if (UNLIKELY(!(f4 >  f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfgt_ff_4_1[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfgt_ff_4_1 = {CL_NAT_INIT("\x66\x0f\x2e\xe1\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nfgt_ff_4_1) CL_TH_FN(&th_br_nfgt_ff_4_1), 1314, 1, {'J',0,0,0}};
+static const Stencil st_br_nfgt_ff_4_1 = {CL_NAT_INIT("\x66\x0f\x2e\xe1\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nfgt_ff_4_1) CL_TH_FN(&th_br_nfgt_ff_4_1), 1315, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfge_ff_4_1(TH_PARAMS) { if (UNLIKELY(!(f4 >= f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfge_ff_4_1[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfge_ff_4_1 = {CL_NAT_INIT("\x66\x0f\x2e\xe1\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfge_ff_4_1) CL_TH_FN(&th_br_nfge_ff_4_1), 1315, 1, {'J',0,0,0}};
+static const Stencil st_br_nfge_ff_4_1 = {CL_NAT_INIT("\x66\x0f\x2e\xe1\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfge_ff_4_1) CL_TH_FN(&th_br_nfge_ff_4_1), 1316, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfeq_ff_4_1(TH_PARAMS) { if (UNLIKELY(!(f4 == f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfeq_ff_4_1[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nfeq_ff_4_1 = {CL_NAT_INIT("\x66\x0f\x2e\xe1\x75\x07\x7a\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfeq_ff_4_1) CL_TH_FN(&th_br_nfeq_ff_4_1), 1316, 1, {'J',0,0,0}};
+static const Stencil st_br_nfeq_ff_4_1 = {CL_NAT_INIT("\x66\x0f\x2e\xe1\x75\x07\x7a\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfeq_ff_4_1) CL_TH_FN(&th_br_nfeq_ff_4_1), 1317, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfne_ff_4_1(TH_PARAMS) { if (UNLIKELY(!(f4 != f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfne_ff_4_1[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nfne_ff_4_1 = {CL_NAT_INIT("\x66\x0f\x2e\xe1\x75\x02\x7b\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfne_ff_4_1) CL_TH_FN(&th_br_nfne_ff_4_1), 1317, 1, {'J',0,0,0}};
+static const Stencil st_br_nfne_ff_4_1 = {CL_NAT_INIT("\x66\x0f\x2e\xe1\x75\x02\x7b\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfne_ff_4_1) CL_TH_FN(&th_br_nfne_ff_4_1), 1318, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmov_ff_4_2(TH_PARAMS) { f4 = f2; TH_NEXT(0); }
 #endif
-static const Stencil st_fmov_ff_4_2 = {CL_NAT_INIT("\x0f\x28\xe2", 3, 0, 0) CL_TH_FN(&th_fmov_ff_4_2), 1318, 0, {0,0,0,0}};
+static const Stencil st_fmov_ff_4_2 = {CL_NAT_INIT("\x0f\x28\xe2", 3, 0, 0) CL_TH_FN(&th_fmov_ff_4_2), 1319, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fadd_ff_4_2(TH_PARAMS) { f4 = f4 + f2; TH_NEXT(0); }
 #endif
-static const Stencil st_fadd_ff_4_2 = {CL_NAT_INIT("\xf2\x0f\x58\xe2", 4, 0, 0) CL_TH_FN(&th_fadd_ff_4_2), 1319, 0, {0,0,0,0}};
+static const Stencil st_fadd_ff_4_2 = {CL_NAT_INIT("\xf2\x0f\x58\xe2", 4, 0, 0) CL_TH_FN(&th_fadd_ff_4_2), 1320, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsub_ff_4_2(TH_PARAMS) { f4 = f4 - f2; TH_NEXT(0); }
 #endif
-static const Stencil st_fsub_ff_4_2 = {CL_NAT_INIT("\xf2\x0f\x5c\xe2", 4, 0, 0) CL_TH_FN(&th_fsub_ff_4_2), 1320, 0, {0,0,0,0}};
+static const Stencil st_fsub_ff_4_2 = {CL_NAT_INIT("\xf2\x0f\x5c\xe2", 4, 0, 0) CL_TH_FN(&th_fsub_ff_4_2), 1321, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmul_ff_4_2(TH_PARAMS) { f4 = f4 * f2; TH_NEXT(0); }
 #endif
-static const Stencil st_fmul_ff_4_2 = {CL_NAT_INIT("\xf2\x0f\x59\xe2", 4, 0, 0) CL_TH_FN(&th_fmul_ff_4_2), 1321, 0, {0,0,0,0}};
+static const Stencil st_fmul_ff_4_2 = {CL_NAT_INIT("\xf2\x0f\x59\xe2", 4, 0, 0) CL_TH_FN(&th_fmul_ff_4_2), 1322, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fdiv_ff_4_2(TH_PARAMS) { f4 = f4 / f2; TH_NEXT(0); }
 #endif
-static const Stencil st_fdiv_ff_4_2 = {CL_NAT_INIT("\xf2\x0f\x5e\xe2", 4, 0, 0) CL_TH_FN(&th_fdiv_ff_4_2), 1322, 0, {0,0,0,0}};
+static const Stencil st_fdiv_ff_4_2 = {CL_NAT_INIT("\xf2\x0f\x5e\xe2", 4, 0, 0) CL_TH_FN(&th_fdiv_ff_4_2), 1323, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsqrt_ff_4_2(TH_PARAMS) { f4 = cl_sqrt(f2); TH_NEXT(0); }
 #endif
-static const Stencil st_fsqrt_ff_4_2 = {CL_NAT_INIT("\xf2\x0f\x51\xe2", 4, 0, 0) CL_TH_FN(&th_fsqrt_ff_4_2), 1323, 0, {0,0,0,0}};
+static const Stencil st_fsqrt_ff_4_2 = {CL_NAT_INIT("\xf2\x0f\x51\xe2", 4, 0, 0) CL_TH_FN(&th_fsqrt_ff_4_2), 1324, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nflt_ff_4_2(TH_PARAMS) { if (UNLIKELY(!(f4 <  f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nflt_ff_4_2[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nflt_ff_4_2 = {CL_NAT_INIT("\x66\x0f\x2e\xd4\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nflt_ff_4_2) CL_TH_FN(&th_br_nflt_ff_4_2), 1324, 1, {'J',0,0,0}};
+static const Stencil st_br_nflt_ff_4_2 = {CL_NAT_INIT("\x66\x0f\x2e\xd4\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nflt_ff_4_2) CL_TH_FN(&th_br_nflt_ff_4_2), 1325, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfle_ff_4_2(TH_PARAMS) { if (UNLIKELY(!(f4 <= f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfle_ff_4_2[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfle_ff_4_2 = {CL_NAT_INIT("\x66\x0f\x2e\xd4\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfle_ff_4_2) CL_TH_FN(&th_br_nfle_ff_4_2), 1325, 1, {'J',0,0,0}};
+static const Stencil st_br_nfle_ff_4_2 = {CL_NAT_INIT("\x66\x0f\x2e\xd4\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfle_ff_4_2) CL_TH_FN(&th_br_nfle_ff_4_2), 1326, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfgt_ff_4_2(TH_PARAMS) { if (UNLIKELY(!(f4 >  f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfgt_ff_4_2[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfgt_ff_4_2 = {CL_NAT_INIT("\x66\x0f\x2e\xe2\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nfgt_ff_4_2) CL_TH_FN(&th_br_nfgt_ff_4_2), 1326, 1, {'J',0,0,0}};
+static const Stencil st_br_nfgt_ff_4_2 = {CL_NAT_INIT("\x66\x0f\x2e\xe2\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nfgt_ff_4_2) CL_TH_FN(&th_br_nfgt_ff_4_2), 1327, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfge_ff_4_2(TH_PARAMS) { if (UNLIKELY(!(f4 >= f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfge_ff_4_2[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfge_ff_4_2 = {CL_NAT_INIT("\x66\x0f\x2e\xe2\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfge_ff_4_2) CL_TH_FN(&th_br_nfge_ff_4_2), 1327, 1, {'J',0,0,0}};
+static const Stencil st_br_nfge_ff_4_2 = {CL_NAT_INIT("\x66\x0f\x2e\xe2\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfge_ff_4_2) CL_TH_FN(&th_br_nfge_ff_4_2), 1328, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfeq_ff_4_2(TH_PARAMS) { if (UNLIKELY(!(f4 == f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfeq_ff_4_2[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nfeq_ff_4_2 = {CL_NAT_INIT("\x66\x0f\x2e\xe2\x75\x07\x7a\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfeq_ff_4_2) CL_TH_FN(&th_br_nfeq_ff_4_2), 1328, 1, {'J',0,0,0}};
+static const Stencil st_br_nfeq_ff_4_2 = {CL_NAT_INIT("\x66\x0f\x2e\xe2\x75\x07\x7a\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfeq_ff_4_2) CL_TH_FN(&th_br_nfeq_ff_4_2), 1329, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfne_ff_4_2(TH_PARAMS) { if (UNLIKELY(!(f4 != f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfne_ff_4_2[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nfne_ff_4_2 = {CL_NAT_INIT("\x66\x0f\x2e\xe2\x75\x02\x7b\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfne_ff_4_2) CL_TH_FN(&th_br_nfne_ff_4_2), 1329, 1, {'J',0,0,0}};
+static const Stencil st_br_nfne_ff_4_2 = {CL_NAT_INIT("\x66\x0f\x2e\xe2\x75\x02\x7b\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfne_ff_4_2) CL_TH_FN(&th_br_nfne_ff_4_2), 1330, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmov_ff_4_3(TH_PARAMS) { f4 = f3; TH_NEXT(0); }
 #endif
-static const Stencil st_fmov_ff_4_3 = {CL_NAT_INIT("\x0f\x28\xe3", 3, 0, 0) CL_TH_FN(&th_fmov_ff_4_3), 1330, 0, {0,0,0,0}};
+static const Stencil st_fmov_ff_4_3 = {CL_NAT_INIT("\x0f\x28\xe3", 3, 0, 0) CL_TH_FN(&th_fmov_ff_4_3), 1331, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fadd_ff_4_3(TH_PARAMS) { f4 = f4 + f3; TH_NEXT(0); }
 #endif
-static const Stencil st_fadd_ff_4_3 = {CL_NAT_INIT("\xf2\x0f\x58\xe3", 4, 0, 0) CL_TH_FN(&th_fadd_ff_4_3), 1331, 0, {0,0,0,0}};
+static const Stencil st_fadd_ff_4_3 = {CL_NAT_INIT("\xf2\x0f\x58\xe3", 4, 0, 0) CL_TH_FN(&th_fadd_ff_4_3), 1332, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsub_ff_4_3(TH_PARAMS) { f4 = f4 - f3; TH_NEXT(0); }
 #endif
-static const Stencil st_fsub_ff_4_3 = {CL_NAT_INIT("\xf2\x0f\x5c\xe3", 4, 0, 0) CL_TH_FN(&th_fsub_ff_4_3), 1332, 0, {0,0,0,0}};
+static const Stencil st_fsub_ff_4_3 = {CL_NAT_INIT("\xf2\x0f\x5c\xe3", 4, 0, 0) CL_TH_FN(&th_fsub_ff_4_3), 1333, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmul_ff_4_3(TH_PARAMS) { f4 = f4 * f3; TH_NEXT(0); }
 #endif
-static const Stencil st_fmul_ff_4_3 = {CL_NAT_INIT("\xf2\x0f\x59\xe3", 4, 0, 0) CL_TH_FN(&th_fmul_ff_4_3), 1333, 0, {0,0,0,0}};
+static const Stencil st_fmul_ff_4_3 = {CL_NAT_INIT("\xf2\x0f\x59\xe3", 4, 0, 0) CL_TH_FN(&th_fmul_ff_4_3), 1334, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fdiv_ff_4_3(TH_PARAMS) { f4 = f4 / f3; TH_NEXT(0); }
 #endif
-static const Stencil st_fdiv_ff_4_3 = {CL_NAT_INIT("\xf2\x0f\x5e\xe3", 4, 0, 0) CL_TH_FN(&th_fdiv_ff_4_3), 1334, 0, {0,0,0,0}};
+static const Stencil st_fdiv_ff_4_3 = {CL_NAT_INIT("\xf2\x0f\x5e\xe3", 4, 0, 0) CL_TH_FN(&th_fdiv_ff_4_3), 1335, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsqrt_ff_4_3(TH_PARAMS) { f4 = cl_sqrt(f3); TH_NEXT(0); }
 #endif
-static const Stencil st_fsqrt_ff_4_3 = {CL_NAT_INIT("\xf2\x0f\x51\xe3", 4, 0, 0) CL_TH_FN(&th_fsqrt_ff_4_3), 1335, 0, {0,0,0,0}};
+static const Stencil st_fsqrt_ff_4_3 = {CL_NAT_INIT("\xf2\x0f\x51\xe3", 4, 0, 0) CL_TH_FN(&th_fsqrt_ff_4_3), 1336, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nflt_ff_4_3(TH_PARAMS) { if (UNLIKELY(!(f4 <  f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nflt_ff_4_3[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nflt_ff_4_3 = {CL_NAT_INIT("\x66\x0f\x2e\xdc\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nflt_ff_4_3) CL_TH_FN(&th_br_nflt_ff_4_3), 1336, 1, {'J',0,0,0}};
+static const Stencil st_br_nflt_ff_4_3 = {CL_NAT_INIT("\x66\x0f\x2e\xdc\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nflt_ff_4_3) CL_TH_FN(&th_br_nflt_ff_4_3), 1337, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfle_ff_4_3(TH_PARAMS) { if (UNLIKELY(!(f4 <= f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfle_ff_4_3[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfle_ff_4_3 = {CL_NAT_INIT("\x66\x0f\x2e\xdc\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfle_ff_4_3) CL_TH_FN(&th_br_nfle_ff_4_3), 1337, 1, {'J',0,0,0}};
+static const Stencil st_br_nfle_ff_4_3 = {CL_NAT_INIT("\x66\x0f\x2e\xdc\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfle_ff_4_3) CL_TH_FN(&th_br_nfle_ff_4_3), 1338, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfgt_ff_4_3(TH_PARAMS) { if (UNLIKELY(!(f4 >  f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfgt_ff_4_3[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfgt_ff_4_3 = {CL_NAT_INIT("\x66\x0f\x2e\xe3\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nfgt_ff_4_3) CL_TH_FN(&th_br_nfgt_ff_4_3), 1338, 1, {'J',0,0,0}};
+static const Stencil st_br_nfgt_ff_4_3 = {CL_NAT_INIT("\x66\x0f\x2e\xe3\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nfgt_ff_4_3) CL_TH_FN(&th_br_nfgt_ff_4_3), 1339, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfge_ff_4_3(TH_PARAMS) { if (UNLIKELY(!(f4 >= f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfge_ff_4_3[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfge_ff_4_3 = {CL_NAT_INIT("\x66\x0f\x2e\xe3\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfge_ff_4_3) CL_TH_FN(&th_br_nfge_ff_4_3), 1339, 1, {'J',0,0,0}};
+static const Stencil st_br_nfge_ff_4_3 = {CL_NAT_INIT("\x66\x0f\x2e\xe3\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfge_ff_4_3) CL_TH_FN(&th_br_nfge_ff_4_3), 1340, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfeq_ff_4_3(TH_PARAMS) { if (UNLIKELY(!(f4 == f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfeq_ff_4_3[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nfeq_ff_4_3 = {CL_NAT_INIT("\x66\x0f\x2e\xe3\x75\x07\x7a\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfeq_ff_4_3) CL_TH_FN(&th_br_nfeq_ff_4_3), 1340, 1, {'J',0,0,0}};
+static const Stencil st_br_nfeq_ff_4_3 = {CL_NAT_INIT("\x66\x0f\x2e\xe3\x75\x07\x7a\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfeq_ff_4_3) CL_TH_FN(&th_br_nfeq_ff_4_3), 1341, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfne_ff_4_3(TH_PARAMS) { if (UNLIKELY(!(f4 != f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfne_ff_4_3[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nfne_ff_4_3 = {CL_NAT_INIT("\x66\x0f\x2e\xe3\x75\x02\x7b\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfne_ff_4_3) CL_TH_FN(&th_br_nfne_ff_4_3), 1341, 1, {'J',0,0,0}};
+static const Stencil st_br_nfne_ff_4_3 = {CL_NAT_INIT("\x66\x0f\x2e\xe3\x75\x02\x7b\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfne_ff_4_3) CL_TH_FN(&th_br_nfne_ff_4_3), 1342, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmov_ff_4_4(TH_PARAMS) { f4 = f4; TH_NEXT(0); }
 #endif
-static const Stencil st_fmov_ff_4_4 = {CL_NAT_INIT("", 0, 0, 0) CL_TH_FN(&th_fmov_ff_4_4), 1342, 0, {0,0,0,0}};
+static const Stencil st_fmov_ff_4_4 = {CL_NAT_INIT("", 0, 0, 0) CL_TH_FN(&th_fmov_ff_4_4), 1343, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fadd_ff_4_4(TH_PARAMS) { f4 = f4 + f4; TH_NEXT(0); }
 #endif
-static const Stencil st_fadd_ff_4_4 = {CL_NAT_INIT("\xf2\x0f\x58\xe4", 4, 0, 0) CL_TH_FN(&th_fadd_ff_4_4), 1343, 0, {0,0,0,0}};
+static const Stencil st_fadd_ff_4_4 = {CL_NAT_INIT("\xf2\x0f\x58\xe4", 4, 0, 0) CL_TH_FN(&th_fadd_ff_4_4), 1344, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsub_ff_4_4(TH_PARAMS) { f4 = f4 - f4; TH_NEXT(0); }
 #endif
-static const Stencil st_fsub_ff_4_4 = {CL_NAT_INIT("\xf2\x0f\x5c\xe4", 4, 0, 0) CL_TH_FN(&th_fsub_ff_4_4), 1344, 0, {0,0,0,0}};
+static const Stencil st_fsub_ff_4_4 = {CL_NAT_INIT("\xf2\x0f\x5c\xe4", 4, 0, 0) CL_TH_FN(&th_fsub_ff_4_4), 1345, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmul_ff_4_4(TH_PARAMS) { f4 = f4 * f4; TH_NEXT(0); }
 #endif
-static const Stencil st_fmul_ff_4_4 = {CL_NAT_INIT("\xf2\x0f\x59\xe4", 4, 0, 0) CL_TH_FN(&th_fmul_ff_4_4), 1345, 0, {0,0,0,0}};
+static const Stencil st_fmul_ff_4_4 = {CL_NAT_INIT("\xf2\x0f\x59\xe4", 4, 0, 0) CL_TH_FN(&th_fmul_ff_4_4), 1346, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fdiv_ff_4_4(TH_PARAMS) { f4 = f4 / f4; TH_NEXT(0); }
 #endif
-static const Stencil st_fdiv_ff_4_4 = {CL_NAT_INIT("\xf2\x0f\x5e\xe4", 4, 0, 0) CL_TH_FN(&th_fdiv_ff_4_4), 1346, 0, {0,0,0,0}};
+static const Stencil st_fdiv_ff_4_4 = {CL_NAT_INIT("\xf2\x0f\x5e\xe4", 4, 0, 0) CL_TH_FN(&th_fdiv_ff_4_4), 1347, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsqrt_ff_4_4(TH_PARAMS) { f4 = cl_sqrt(f4); TH_NEXT(0); }
 #endif
-static const Stencil st_fsqrt_ff_4_4 = {CL_NAT_INIT("\xf2\x0f\x51\xe4", 4, 0, 0) CL_TH_FN(&th_fsqrt_ff_4_4), 1347, 0, {0,0,0,0}};
+static const Stencil st_fsqrt_ff_4_4 = {CL_NAT_INIT("\xf2\x0f\x51\xe4", 4, 0, 0) CL_TH_FN(&th_fsqrt_ff_4_4), 1348, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nflt_ff_4_4(TH_PARAMS) { if (UNLIKELY(!(f4 <  f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nflt_ff_4_4[] = {{1,'J',-4}};
 #endif
-static const Stencil st_br_nflt_ff_4_4 = {CL_NAT_INIT("\xe9\x00\x00\x00\x00", 5, 1, ho_st_br_nflt_ff_4_4) CL_TH_FN(&th_br_nflt_ff_4_4), 1348, 1, {'J',0,0,0}};
+static const Stencil st_br_nflt_ff_4_4 = {CL_NAT_INIT("\xe9\x00\x00\x00\x00", 5, 1, ho_st_br_nflt_ff_4_4) CL_TH_FN(&th_br_nflt_ff_4_4), 1349, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfle_ff_4_4(TH_PARAMS) { if (UNLIKELY(!(f4 <= f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfle_ff_4_4[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfle_ff_4_4 = {CL_NAT_INIT("\x66\x0f\x2e\xe4\x0f\x8a\x00\x00\x00\x00", 10, 1, ho_st_br_nfle_ff_4_4) CL_TH_FN(&th_br_nfle_ff_4_4), 1349, 1, {'J',0,0,0}};
+static const Stencil st_br_nfle_ff_4_4 = {CL_NAT_INIT("\x66\x0f\x2e\xe4\x0f\x8a\x00\x00\x00\x00", 10, 1, ho_st_br_nfle_ff_4_4) CL_TH_FN(&th_br_nfle_ff_4_4), 1350, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfgt_ff_4_4(TH_PARAMS) { if (UNLIKELY(!(f4 >  f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfgt_ff_4_4[] = {{1,'J',-4}};
 #endif
-static const Stencil st_br_nfgt_ff_4_4 = {CL_NAT_INIT("\xe9\x00\x00\x00\x00", 5, 1, ho_st_br_nfgt_ff_4_4) CL_TH_FN(&th_br_nfgt_ff_4_4), 1350, 1, {'J',0,0,0}};
+static const Stencil st_br_nfgt_ff_4_4 = {CL_NAT_INIT("\xe9\x00\x00\x00\x00", 5, 1, ho_st_br_nfgt_ff_4_4) CL_TH_FN(&th_br_nfgt_ff_4_4), 1351, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfge_ff_4_4(TH_PARAMS) { if (UNLIKELY(!(f4 >= f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfge_ff_4_4[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfge_ff_4_4 = {CL_NAT_INIT("\x66\x0f\x2e\xe4\x0f\x8a\x00\x00\x00\x00", 10, 1, ho_st_br_nfge_ff_4_4) CL_TH_FN(&th_br_nfge_ff_4_4), 1351, 1, {'J',0,0,0}};
+static const Stencil st_br_nfge_ff_4_4 = {CL_NAT_INIT("\x66\x0f\x2e\xe4\x0f\x8a\x00\x00\x00\x00", 10, 1, ho_st_br_nfge_ff_4_4) CL_TH_FN(&th_br_nfge_ff_4_4), 1352, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfeq_ff_4_4(TH_PARAMS) { if (UNLIKELY(!(f4 == f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfeq_ff_4_4[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfeq_ff_4_4 = {CL_NAT_INIT("\x66\x0f\x2e\xe4\x0f\x8a\x00\x00\x00\x00", 10, 1, ho_st_br_nfeq_ff_4_4) CL_TH_FN(&th_br_nfeq_ff_4_4), 1352, 1, {'J',0,0,0}};
+static const Stencil st_br_nfeq_ff_4_4 = {CL_NAT_INIT("\x66\x0f\x2e\xe4\x0f\x8a\x00\x00\x00\x00", 10, 1, ho_st_br_nfeq_ff_4_4) CL_TH_FN(&th_br_nfeq_ff_4_4), 1353, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfne_ff_4_4(TH_PARAMS) { if (UNLIKELY(!(f4 != f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfne_ff_4_4[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfne_ff_4_4 = {CL_NAT_INIT("\x66\x0f\x2e\xe4\x0f\x8b\x00\x00\x00\x00", 10, 1, ho_st_br_nfne_ff_4_4) CL_TH_FN(&th_br_nfne_ff_4_4), 1353, 1, {'J',0,0,0}};
+static const Stencil st_br_nfne_ff_4_4 = {CL_NAT_INIT("\x66\x0f\x2e\xe4\x0f\x8b\x00\x00\x00\x00", 10, 1, ho_st_br_nfne_ff_4_4) CL_TH_FN(&th_br_nfne_ff_4_4), 1354, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmov_ff_4_5(TH_PARAMS) { f4 = f5; TH_NEXT(0); }
 #endif
-static const Stencil st_fmov_ff_4_5 = {CL_NAT_INIT("\x0f\x28\xe5", 3, 0, 0) CL_TH_FN(&th_fmov_ff_4_5), 1354, 0, {0,0,0,0}};
+static const Stencil st_fmov_ff_4_5 = {CL_NAT_INIT("\x0f\x28\xe5", 3, 0, 0) CL_TH_FN(&th_fmov_ff_4_5), 1355, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fadd_ff_4_5(TH_PARAMS) { f4 = f4 + f5; TH_NEXT(0); }
 #endif
-static const Stencil st_fadd_ff_4_5 = {CL_NAT_INIT("\xf2\x0f\x58\xe5", 4, 0, 0) CL_TH_FN(&th_fadd_ff_4_5), 1355, 0, {0,0,0,0}};
+static const Stencil st_fadd_ff_4_5 = {CL_NAT_INIT("\xf2\x0f\x58\xe5", 4, 0, 0) CL_TH_FN(&th_fadd_ff_4_5), 1356, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsub_ff_4_5(TH_PARAMS) { f4 = f4 - f5; TH_NEXT(0); }
 #endif
-static const Stencil st_fsub_ff_4_5 = {CL_NAT_INIT("\xf2\x0f\x5c\xe5", 4, 0, 0) CL_TH_FN(&th_fsub_ff_4_5), 1356, 0, {0,0,0,0}};
+static const Stencil st_fsub_ff_4_5 = {CL_NAT_INIT("\xf2\x0f\x5c\xe5", 4, 0, 0) CL_TH_FN(&th_fsub_ff_4_5), 1357, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmul_ff_4_5(TH_PARAMS) { f4 = f4 * f5; TH_NEXT(0); }
 #endif
-static const Stencil st_fmul_ff_4_5 = {CL_NAT_INIT("\xf2\x0f\x59\xe5", 4, 0, 0) CL_TH_FN(&th_fmul_ff_4_5), 1357, 0, {0,0,0,0}};
+static const Stencil st_fmul_ff_4_5 = {CL_NAT_INIT("\xf2\x0f\x59\xe5", 4, 0, 0) CL_TH_FN(&th_fmul_ff_4_5), 1358, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fdiv_ff_4_5(TH_PARAMS) { f4 = f4 / f5; TH_NEXT(0); }
 #endif
-static const Stencil st_fdiv_ff_4_5 = {CL_NAT_INIT("\xf2\x0f\x5e\xe5", 4, 0, 0) CL_TH_FN(&th_fdiv_ff_4_5), 1358, 0, {0,0,0,0}};
+static const Stencil st_fdiv_ff_4_5 = {CL_NAT_INIT("\xf2\x0f\x5e\xe5", 4, 0, 0) CL_TH_FN(&th_fdiv_ff_4_5), 1359, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsqrt_ff_4_5(TH_PARAMS) { f4 = cl_sqrt(f5); TH_NEXT(0); }
 #endif
-static const Stencil st_fsqrt_ff_4_5 = {CL_NAT_INIT("\xf2\x0f\x51\xe5", 4, 0, 0) CL_TH_FN(&th_fsqrt_ff_4_5), 1359, 0, {0,0,0,0}};
+static const Stencil st_fsqrt_ff_4_5 = {CL_NAT_INIT("\xf2\x0f\x51\xe5", 4, 0, 0) CL_TH_FN(&th_fsqrt_ff_4_5), 1360, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nflt_ff_4_5(TH_PARAMS) { if (UNLIKELY(!(f4 <  f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nflt_ff_4_5[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nflt_ff_4_5 = {CL_NAT_INIT("\x66\x0f\x2e\xec\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nflt_ff_4_5) CL_TH_FN(&th_br_nflt_ff_4_5), 1360, 1, {'J',0,0,0}};
+static const Stencil st_br_nflt_ff_4_5 = {CL_NAT_INIT("\x66\x0f\x2e\xec\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nflt_ff_4_5) CL_TH_FN(&th_br_nflt_ff_4_5), 1361, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfle_ff_4_5(TH_PARAMS) { if (UNLIKELY(!(f4 <= f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfle_ff_4_5[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfle_ff_4_5 = {CL_NAT_INIT("\x66\x0f\x2e\xec\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfle_ff_4_5) CL_TH_FN(&th_br_nfle_ff_4_5), 1361, 1, {'J',0,0,0}};
+static const Stencil st_br_nfle_ff_4_5 = {CL_NAT_INIT("\x66\x0f\x2e\xec\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfle_ff_4_5) CL_TH_FN(&th_br_nfle_ff_4_5), 1362, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfgt_ff_4_5(TH_PARAMS) { if (UNLIKELY(!(f4 >  f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfgt_ff_4_5[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfgt_ff_4_5 = {CL_NAT_INIT("\x66\x0f\x2e\xe5\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nfgt_ff_4_5) CL_TH_FN(&th_br_nfgt_ff_4_5), 1362, 1, {'J',0,0,0}};
+static const Stencil st_br_nfgt_ff_4_5 = {CL_NAT_INIT("\x66\x0f\x2e\xe5\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nfgt_ff_4_5) CL_TH_FN(&th_br_nfgt_ff_4_5), 1363, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfge_ff_4_5(TH_PARAMS) { if (UNLIKELY(!(f4 >= f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfge_ff_4_5[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfge_ff_4_5 = {CL_NAT_INIT("\x66\x0f\x2e\xe5\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfge_ff_4_5) CL_TH_FN(&th_br_nfge_ff_4_5), 1363, 1, {'J',0,0,0}};
+static const Stencil st_br_nfge_ff_4_5 = {CL_NAT_INIT("\x66\x0f\x2e\xe5\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfge_ff_4_5) CL_TH_FN(&th_br_nfge_ff_4_5), 1364, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfeq_ff_4_5(TH_PARAMS) { if (UNLIKELY(!(f4 == f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfeq_ff_4_5[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nfeq_ff_4_5 = {CL_NAT_INIT("\x66\x0f\x2e\xe5\x75\x07\x7a\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfeq_ff_4_5) CL_TH_FN(&th_br_nfeq_ff_4_5), 1364, 1, {'J',0,0,0}};
+static const Stencil st_br_nfeq_ff_4_5 = {CL_NAT_INIT("\x66\x0f\x2e\xe5\x75\x07\x7a\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfeq_ff_4_5) CL_TH_FN(&th_br_nfeq_ff_4_5), 1365, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfne_ff_4_5(TH_PARAMS) { if (UNLIKELY(!(f4 != f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfne_ff_4_5[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nfne_ff_4_5 = {CL_NAT_INIT("\x66\x0f\x2e\xe5\x75\x02\x7b\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfne_ff_4_5) CL_TH_FN(&th_br_nfne_ff_4_5), 1365, 1, {'J',0,0,0}};
+static const Stencil st_br_nfne_ff_4_5 = {CL_NAT_INIT("\x66\x0f\x2e\xe5\x75\x02\x7b\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfne_ff_4_5) CL_TH_FN(&th_br_nfne_ff_4_5), 1366, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_get_fx_5(TH_PARAMS) { fx = f5; TH_NEXT(0); }
 #endif
-static const Stencil st_get_fx_5 = {CL_NAT_INIT("\x0f\x28\xf5", 3, 0, 0) CL_TH_FN(&th_get_fx_5), 1366, 0, {0,0,0,0}};
+static const Stencil st_get_fx_5 = {CL_NAT_INIT("\x0f\x28\xf5", 3, 0, 0) CL_TH_FN(&th_get_fx_5), 1367, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_put_fx_5(TH_PARAMS) { f5 = fx; TH_NEXT(0); }
 #endif
-static const Stencil st_put_fx_5 = {CL_NAT_INIT("\x0f\x28\xee", 3, 0, 0) CL_TH_FN(&th_put_fx_5), 1367, 0, {0,0,0,0}};
+static const Stencil st_put_fx_5 = {CL_NAT_INIT("\x0f\x28\xee", 3, 0, 0) CL_TH_FN(&th_put_fx_5), 1368, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_get_fy_5(TH_PARAMS) { fy = f5; TH_NEXT(0); }
 #endif
-static const Stencil st_get_fy_5 = {CL_NAT_INIT("\x0f\x28\xfd", 3, 0, 0) CL_TH_FN(&th_get_fy_5), 1368, 0, {0,0,0,0}};
+static const Stencil st_get_fy_5 = {CL_NAT_INIT("\x0f\x28\xfd", 3, 0, 0) CL_TH_FN(&th_get_fy_5), 1369, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fimm64_f_5(TH_PARAMS) { f5 = th_f64(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_fimm64_f_5[] = {{2,'L',0}};
 #endif
-static const Stencil st_fimm64_f_5 = {CL_NAT_INIT("\x48\xb8\x00\x00\x00\x00\x00\x00\x00\x00\x66\x48\x0f\x6e\xe8", 15, 1, ho_st_fimm64_f_5) CL_TH_FN(&th_fimm64_f_5), 1369, 1, {'L',0,0,0}};
+static const Stencil st_fimm64_f_5 = {CL_NAT_INIT("\x48\xb8\x00\x00\x00\x00\x00\x00\x00\x00\x66\x48\x0f\x6e\xe8", 15, 1, ho_st_fimm64_f_5) CL_TH_FN(&th_fimm64_f_5), 1370, 1, {'L',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fload_f_5(TH_PARAMS) { f5 = (*(double *)((char *)fp + (int64_t)ip[0])); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_fload_f_5[] = {{5,'X',0}};
 #endif
-static const Stencil st_fload_f_5 = {CL_NAT_INIT("\xf2\x41\x0f\x10\xad\x00\x00\x00\x00", 9, 1, ho_st_fload_f_5) CL_TH_FN(&th_fload_f_5), 1370, 1, {'X',0,0,0}};
+static const Stencil st_fload_f_5 = {CL_NAT_INIT("\xf2\x41\x0f\x10\xad\x00\x00\x00\x00", 9, 1, ho_st_fload_f_5) CL_TH_FN(&th_fload_f_5), 1371, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fstore_f_5(TH_PARAMS) { (*(double *)((char *)fp + (int64_t)ip[0])) = f5; TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_fstore_f_5[] = {{5,'X',0}};
 #endif
-static const Stencil st_fstore_f_5 = {CL_NAT_INIT("\xf2\x41\x0f\x11\xad\x00\x00\x00\x00", 9, 1, ho_st_fstore_f_5) CL_TH_FN(&th_fstore_f_5), 1371, 1, {'X',0,0,0}};
+static const Stencil st_fstore_f_5 = {CL_NAT_INIT("\xf2\x41\x0f\x11\xad\x00\x00\x00\x00", 9, 1, ho_st_fstore_f_5) CL_TH_FN(&th_fstore_f_5), 1372, 1, {'X',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fadd_fx_5(TH_PARAMS) { f5 = f5 + fx; TH_NEXT(0); }
 #endif
-static const Stencil st_fadd_fx_5 = {CL_NAT_INIT("\xf2\x0f\x58\xee", 4, 0, 0) CL_TH_FN(&th_fadd_fx_5), 1372, 0, {0,0,0,0}};
+static const Stencil st_fadd_fx_5 = {CL_NAT_INIT("\xf2\x0f\x58\xee", 4, 0, 0) CL_TH_FN(&th_fadd_fx_5), 1373, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsub_fx_5(TH_PARAMS) { f5 = f5 - fx; TH_NEXT(0); }
 #endif
-static const Stencil st_fsub_fx_5 = {CL_NAT_INIT("\xf2\x0f\x5c\xee", 4, 0, 0) CL_TH_FN(&th_fsub_fx_5), 1373, 0, {0,0,0,0}};
+static const Stencil st_fsub_fx_5 = {CL_NAT_INIT("\xf2\x0f\x5c\xee", 4, 0, 0) CL_TH_FN(&th_fsub_fx_5), 1374, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmul_fx_5(TH_PARAMS) { f5 = f5 * fx; TH_NEXT(0); }
 #endif
-static const Stencil st_fmul_fx_5 = {CL_NAT_INIT("\xf2\x0f\x59\xee", 4, 0, 0) CL_TH_FN(&th_fmul_fx_5), 1374, 0, {0,0,0,0}};
+static const Stencil st_fmul_fx_5 = {CL_NAT_INIT("\xf2\x0f\x59\xee", 4, 0, 0) CL_TH_FN(&th_fmul_fx_5), 1375, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fdiv_fx_5(TH_PARAMS) { f5 = f5 / fx; TH_NEXT(0); }
 #endif
-static const Stencil st_fdiv_fx_5 = {CL_NAT_INIT("\xf2\x0f\x5e\xee", 4, 0, 0) CL_TH_FN(&th_fdiv_fx_5), 1375, 0, {0,0,0,0}};
+static const Stencil st_fdiv_fx_5 = {CL_NAT_INIT("\xf2\x0f\x5e\xee", 4, 0, 0) CL_TH_FN(&th_fdiv_fx_5), 1376, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmov_fm_5(TH_PARAMS) { f5 = th_f64(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_fmov_fm_5[] = {{4,'M',-4}};
 #endif
-static const Stencil st_fmov_fm_5 = {CL_NAT_INIT("\xf2\x0f\x10\x2d\x00\x00\x00\x00", 8, 1, ho_st_fmov_fm_5) CL_TH_FN(&th_fmov_fm_5), 1376, 1, {'M',0,0,0}};
+static const Stencil st_fmov_fm_5 = {CL_NAT_INIT("\xf2\x0f\x10\x2d\x00\x00\x00\x00", 8, 1, ho_st_fmov_fm_5) CL_TH_FN(&th_fmov_fm_5), 1377, 1, {'M',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fadd_fm_5(TH_PARAMS) { f5 = f5 + th_f64(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_fadd_fm_5[] = {{4,'M',-4}};
 #endif
-static const Stencil st_fadd_fm_5 = {CL_NAT_INIT("\xf2\x0f\x58\x2d\x00\x00\x00\x00", 8, 1, ho_st_fadd_fm_5) CL_TH_FN(&th_fadd_fm_5), 1377, 1, {'M',0,0,0}};
+static const Stencil st_fadd_fm_5 = {CL_NAT_INIT("\xf2\x0f\x58\x2d\x00\x00\x00\x00", 8, 1, ho_st_fadd_fm_5) CL_TH_FN(&th_fadd_fm_5), 1378, 1, {'M',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsub_fm_5(TH_PARAMS) { f5 = f5 - th_f64(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_fsub_fm_5[] = {{4,'M',-4}};
 #endif
-static const Stencil st_fsub_fm_5 = {CL_NAT_INIT("\xf2\x0f\x5c\x2d\x00\x00\x00\x00", 8, 1, ho_st_fsub_fm_5) CL_TH_FN(&th_fsub_fm_5), 1378, 1, {'M',0,0,0}};
+static const Stencil st_fsub_fm_5 = {CL_NAT_INIT("\xf2\x0f\x5c\x2d\x00\x00\x00\x00", 8, 1, ho_st_fsub_fm_5) CL_TH_FN(&th_fsub_fm_5), 1379, 1, {'M',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmul_fm_5(TH_PARAMS) { f5 = f5 * th_f64(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_fmul_fm_5[] = {{4,'M',-4}};
 #endif
-static const Stencil st_fmul_fm_5 = {CL_NAT_INIT("\xf2\x0f\x59\x2d\x00\x00\x00\x00", 8, 1, ho_st_fmul_fm_5) CL_TH_FN(&th_fmul_fm_5), 1379, 1, {'M',0,0,0}};
+static const Stencil st_fmul_fm_5 = {CL_NAT_INIT("\xf2\x0f\x59\x2d\x00\x00\x00\x00", 8, 1, ho_st_fmul_fm_5) CL_TH_FN(&th_fmul_fm_5), 1380, 1, {'M',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fdiv_fm_5(TH_PARAMS) { f5 = f5 / th_f64(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_fdiv_fm_5[] = {{4,'M',-4}};
 #endif
-static const Stencil st_fdiv_fm_5 = {CL_NAT_INIT("\xf2\x0f\x5e\x2d\x00\x00\x00\x00", 8, 1, ho_st_fdiv_fm_5) CL_TH_FN(&th_fdiv_fm_5), 1380, 1, {'M',0,0,0}};
+static const Stencil st_fdiv_fm_5 = {CL_NAT_INIT("\xf2\x0f\x5e\x2d\x00\x00\x00\x00", 8, 1, ho_st_fdiv_fm_5) CL_TH_FN(&th_fdiv_fm_5), 1381, 1, {'M',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_itof_fr_5_0(TH_PARAMS) { f5 = (double)NUM(r0); TH_NEXT(0); }
 #endif
-static const Stencil st_itof_fr_5_0 = {CL_NAT_INIT("\x48\x89\xf8\x48\xd1\xf8\xf2\x48\x0f\x2a\xe8", 11, 0, 0) CL_TH_FN(&th_itof_fr_5_0), 1381, 0, {0,0,0,0}};
+static const Stencil st_itof_fr_5_0 = {CL_NAT_INIT("\x48\x89\xf8\x48\xd1\xf8\xf2\x48\x0f\x2a\xe8", 11, 0, 0) CL_TH_FN(&th_itof_fr_5_0), 1382, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_itof_fr_5_1(TH_PARAMS) { f5 = (double)NUM(r1); TH_NEXT(0); }
 #endif
-static const Stencil st_itof_fr_5_1 = {CL_NAT_INIT("\x48\x89\xf0\x48\xd1\xf8\xf2\x48\x0f\x2a\xe8", 11, 0, 0) CL_TH_FN(&th_itof_fr_5_1), 1382, 0, {0,0,0,0}};
+static const Stencil st_itof_fr_5_1 = {CL_NAT_INIT("\x48\x89\xf0\x48\xd1\xf8\xf2\x48\x0f\x2a\xe8", 11, 0, 0) CL_TH_FN(&th_itof_fr_5_1), 1383, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_itof_fr_5_2(TH_PARAMS) { f5 = (double)NUM(r2); TH_NEXT(0); }
 #endif
-static const Stencil st_itof_fr_5_2 = {CL_NAT_INIT("\x48\x89\xd0\x48\xd1\xf8\xf2\x48\x0f\x2a\xe8", 11, 0, 0) CL_TH_FN(&th_itof_fr_5_2), 1383, 0, {0,0,0,0}};
+static const Stencil st_itof_fr_5_2 = {CL_NAT_INIT("\x48\x89\xd0\x48\xd1\xf8\xf2\x48\x0f\x2a\xe8", 11, 0, 0) CL_TH_FN(&th_itof_fr_5_2), 1384, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_itof_fr_5_3(TH_PARAMS) { f5 = (double)NUM(r3); TH_NEXT(0); }
 #endif
-static const Stencil st_itof_fr_5_3 = {CL_NAT_INIT("\x48\x89\xc8\x48\xd1\xf8\xf2\x48\x0f\x2a\xe8", 11, 0, 0) CL_TH_FN(&th_itof_fr_5_3), 1384, 0, {0,0,0,0}};
+static const Stencil st_itof_fr_5_3 = {CL_NAT_INIT("\x48\x89\xc8\x48\xd1\xf8\xf2\x48\x0f\x2a\xe8", 11, 0, 0) CL_TH_FN(&th_itof_fr_5_3), 1385, 0, {0,0,0,0}};
 #ifndef __wasm__
 #if CL_TH_NREGS > 4
 static __attribute__((unused)) CL_CC uint64_t th_itof_fr_5_4(TH_PARAMS) { f5 = (double)NUM(r4); TH_NEXT(0); }
 #endif
 #endif
-static const Stencil st_itof_fr_5_4 = {CL_NAT_INIT("\x4c\x89\xc0\x48\xd1\xf8\xf2\x48\x0f\x2a\xe8", 11, 0, 0) CL_TH_FN(CL_TH_R4(th_itof_fr_5_4)), 1385, 0, {0,0,0,0}};
+static const Stencil st_itof_fr_5_4 = {CL_NAT_INIT("\x4c\x89\xc0\x48\xd1\xf8\xf2\x48\x0f\x2a\xe8", 11, 0, 0) CL_TH_FN(CL_TH_R4(th_itof_fr_5_4)), 1386, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmov_ff_5_0(TH_PARAMS) { f5 = f0; TH_NEXT(0); }
 #endif
-static const Stencil st_fmov_ff_5_0 = {CL_NAT_INIT("\x0f\x28\xe8", 3, 0, 0) CL_TH_FN(&th_fmov_ff_5_0), 1386, 0, {0,0,0,0}};
+static const Stencil st_fmov_ff_5_0 = {CL_NAT_INIT("\x0f\x28\xe8", 3, 0, 0) CL_TH_FN(&th_fmov_ff_5_0), 1387, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fadd_ff_5_0(TH_PARAMS) { f5 = f5 + f0; TH_NEXT(0); }
 #endif
-static const Stencil st_fadd_ff_5_0 = {CL_NAT_INIT("\xf2\x0f\x58\xe8", 4, 0, 0) CL_TH_FN(&th_fadd_ff_5_0), 1387, 0, {0,0,0,0}};
+static const Stencil st_fadd_ff_5_0 = {CL_NAT_INIT("\xf2\x0f\x58\xe8", 4, 0, 0) CL_TH_FN(&th_fadd_ff_5_0), 1388, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsub_ff_5_0(TH_PARAMS) { f5 = f5 - f0; TH_NEXT(0); }
 #endif
-static const Stencil st_fsub_ff_5_0 = {CL_NAT_INIT("\xf2\x0f\x5c\xe8", 4, 0, 0) CL_TH_FN(&th_fsub_ff_5_0), 1388, 0, {0,0,0,0}};
+static const Stencil st_fsub_ff_5_0 = {CL_NAT_INIT("\xf2\x0f\x5c\xe8", 4, 0, 0) CL_TH_FN(&th_fsub_ff_5_0), 1389, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmul_ff_5_0(TH_PARAMS) { f5 = f5 * f0; TH_NEXT(0); }
 #endif
-static const Stencil st_fmul_ff_5_0 = {CL_NAT_INIT("\xf2\x0f\x59\xe8", 4, 0, 0) CL_TH_FN(&th_fmul_ff_5_0), 1389, 0, {0,0,0,0}};
+static const Stencil st_fmul_ff_5_0 = {CL_NAT_INIT("\xf2\x0f\x59\xe8", 4, 0, 0) CL_TH_FN(&th_fmul_ff_5_0), 1390, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fdiv_ff_5_0(TH_PARAMS) { f5 = f5 / f0; TH_NEXT(0); }
 #endif
-static const Stencil st_fdiv_ff_5_0 = {CL_NAT_INIT("\xf2\x0f\x5e\xe8", 4, 0, 0) CL_TH_FN(&th_fdiv_ff_5_0), 1390, 0, {0,0,0,0}};
+static const Stencil st_fdiv_ff_5_0 = {CL_NAT_INIT("\xf2\x0f\x5e\xe8", 4, 0, 0) CL_TH_FN(&th_fdiv_ff_5_0), 1391, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsqrt_ff_5_0(TH_PARAMS) { f5 = cl_sqrt(f0); TH_NEXT(0); }
 #endif
-static const Stencil st_fsqrt_ff_5_0 = {CL_NAT_INIT("\xf2\x0f\x51\xe8", 4, 0, 0) CL_TH_FN(&th_fsqrt_ff_5_0), 1391, 0, {0,0,0,0}};
+static const Stencil st_fsqrt_ff_5_0 = {CL_NAT_INIT("\xf2\x0f\x51\xe8", 4, 0, 0) CL_TH_FN(&th_fsqrt_ff_5_0), 1392, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nflt_ff_5_0(TH_PARAMS) { if (UNLIKELY(!(f5 <  f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nflt_ff_5_0[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nflt_ff_5_0 = {CL_NAT_INIT("\x66\x0f\x2e\xc5\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nflt_ff_5_0) CL_TH_FN(&th_br_nflt_ff_5_0), 1392, 1, {'J',0,0,0}};
+static const Stencil st_br_nflt_ff_5_0 = {CL_NAT_INIT("\x66\x0f\x2e\xc5\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nflt_ff_5_0) CL_TH_FN(&th_br_nflt_ff_5_0), 1393, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfle_ff_5_0(TH_PARAMS) { if (UNLIKELY(!(f5 <= f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfle_ff_5_0[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfle_ff_5_0 = {CL_NAT_INIT("\x66\x0f\x2e\xc5\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfle_ff_5_0) CL_TH_FN(&th_br_nfle_ff_5_0), 1393, 1, {'J',0,0,0}};
+static const Stencil st_br_nfle_ff_5_0 = {CL_NAT_INIT("\x66\x0f\x2e\xc5\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfle_ff_5_0) CL_TH_FN(&th_br_nfle_ff_5_0), 1394, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfgt_ff_5_0(TH_PARAMS) { if (UNLIKELY(!(f5 >  f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfgt_ff_5_0[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfgt_ff_5_0 = {CL_NAT_INIT("\x66\x0f\x2e\xe8\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nfgt_ff_5_0) CL_TH_FN(&th_br_nfgt_ff_5_0), 1394, 1, {'J',0,0,0}};
+static const Stencil st_br_nfgt_ff_5_0 = {CL_NAT_INIT("\x66\x0f\x2e\xe8\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nfgt_ff_5_0) CL_TH_FN(&th_br_nfgt_ff_5_0), 1395, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfge_ff_5_0(TH_PARAMS) { if (UNLIKELY(!(f5 >= f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfge_ff_5_0[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfge_ff_5_0 = {CL_NAT_INIT("\x66\x0f\x2e\xe8\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfge_ff_5_0) CL_TH_FN(&th_br_nfge_ff_5_0), 1395, 1, {'J',0,0,0}};
+static const Stencil st_br_nfge_ff_5_0 = {CL_NAT_INIT("\x66\x0f\x2e\xe8\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfge_ff_5_0) CL_TH_FN(&th_br_nfge_ff_5_0), 1396, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfeq_ff_5_0(TH_PARAMS) { if (UNLIKELY(!(f5 == f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfeq_ff_5_0[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nfeq_ff_5_0 = {CL_NAT_INIT("\x66\x0f\x2e\xe8\x75\x07\x7a\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfeq_ff_5_0) CL_TH_FN(&th_br_nfeq_ff_5_0), 1396, 1, {'J',0,0,0}};
+static const Stencil st_br_nfeq_ff_5_0 = {CL_NAT_INIT("\x66\x0f\x2e\xe8\x75\x07\x7a\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfeq_ff_5_0) CL_TH_FN(&th_br_nfeq_ff_5_0), 1397, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfne_ff_5_0(TH_PARAMS) { if (UNLIKELY(!(f5 != f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfne_ff_5_0[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nfne_ff_5_0 = {CL_NAT_INIT("\x66\x0f\x2e\xe8\x75\x02\x7b\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfne_ff_5_0) CL_TH_FN(&th_br_nfne_ff_5_0), 1397, 1, {'J',0,0,0}};
+static const Stencil st_br_nfne_ff_5_0 = {CL_NAT_INIT("\x66\x0f\x2e\xe8\x75\x02\x7b\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfne_ff_5_0) CL_TH_FN(&th_br_nfne_ff_5_0), 1398, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmov_ff_5_1(TH_PARAMS) { f5 = f1; TH_NEXT(0); }
 #endif
-static const Stencil st_fmov_ff_5_1 = {CL_NAT_INIT("\x0f\x28\xe9", 3, 0, 0) CL_TH_FN(&th_fmov_ff_5_1), 1398, 0, {0,0,0,0}};
+static const Stencil st_fmov_ff_5_1 = {CL_NAT_INIT("\x0f\x28\xe9", 3, 0, 0) CL_TH_FN(&th_fmov_ff_5_1), 1399, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fadd_ff_5_1(TH_PARAMS) { f5 = f5 + f1; TH_NEXT(0); }
 #endif
-static const Stencil st_fadd_ff_5_1 = {CL_NAT_INIT("\xf2\x0f\x58\xe9", 4, 0, 0) CL_TH_FN(&th_fadd_ff_5_1), 1399, 0, {0,0,0,0}};
+static const Stencil st_fadd_ff_5_1 = {CL_NAT_INIT("\xf2\x0f\x58\xe9", 4, 0, 0) CL_TH_FN(&th_fadd_ff_5_1), 1400, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsub_ff_5_1(TH_PARAMS) { f5 = f5 - f1; TH_NEXT(0); }
 #endif
-static const Stencil st_fsub_ff_5_1 = {CL_NAT_INIT("\xf2\x0f\x5c\xe9", 4, 0, 0) CL_TH_FN(&th_fsub_ff_5_1), 1400, 0, {0,0,0,0}};
+static const Stencil st_fsub_ff_5_1 = {CL_NAT_INIT("\xf2\x0f\x5c\xe9", 4, 0, 0) CL_TH_FN(&th_fsub_ff_5_1), 1401, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmul_ff_5_1(TH_PARAMS) { f5 = f5 * f1; TH_NEXT(0); }
 #endif
-static const Stencil st_fmul_ff_5_1 = {CL_NAT_INIT("\xf2\x0f\x59\xe9", 4, 0, 0) CL_TH_FN(&th_fmul_ff_5_1), 1401, 0, {0,0,0,0}};
+static const Stencil st_fmul_ff_5_1 = {CL_NAT_INIT("\xf2\x0f\x59\xe9", 4, 0, 0) CL_TH_FN(&th_fmul_ff_5_1), 1402, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fdiv_ff_5_1(TH_PARAMS) { f5 = f5 / f1; TH_NEXT(0); }
 #endif
-static const Stencil st_fdiv_ff_5_1 = {CL_NAT_INIT("\xf2\x0f\x5e\xe9", 4, 0, 0) CL_TH_FN(&th_fdiv_ff_5_1), 1402, 0, {0,0,0,0}};
+static const Stencil st_fdiv_ff_5_1 = {CL_NAT_INIT("\xf2\x0f\x5e\xe9", 4, 0, 0) CL_TH_FN(&th_fdiv_ff_5_1), 1403, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsqrt_ff_5_1(TH_PARAMS) { f5 = cl_sqrt(f1); TH_NEXT(0); }
 #endif
-static const Stencil st_fsqrt_ff_5_1 = {CL_NAT_INIT("\xf2\x0f\x51\xe9", 4, 0, 0) CL_TH_FN(&th_fsqrt_ff_5_1), 1403, 0, {0,0,0,0}};
+static const Stencil st_fsqrt_ff_5_1 = {CL_NAT_INIT("\xf2\x0f\x51\xe9", 4, 0, 0) CL_TH_FN(&th_fsqrt_ff_5_1), 1404, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nflt_ff_5_1(TH_PARAMS) { if (UNLIKELY(!(f5 <  f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nflt_ff_5_1[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nflt_ff_5_1 = {CL_NAT_INIT("\x66\x0f\x2e\xcd\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nflt_ff_5_1) CL_TH_FN(&th_br_nflt_ff_5_1), 1404, 1, {'J',0,0,0}};
+static const Stencil st_br_nflt_ff_5_1 = {CL_NAT_INIT("\x66\x0f\x2e\xcd\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nflt_ff_5_1) CL_TH_FN(&th_br_nflt_ff_5_1), 1405, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfle_ff_5_1(TH_PARAMS) { if (UNLIKELY(!(f5 <= f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfle_ff_5_1[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfle_ff_5_1 = {CL_NAT_INIT("\x66\x0f\x2e\xcd\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfle_ff_5_1) CL_TH_FN(&th_br_nfle_ff_5_1), 1405, 1, {'J',0,0,0}};
+static const Stencil st_br_nfle_ff_5_1 = {CL_NAT_INIT("\x66\x0f\x2e\xcd\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfle_ff_5_1) CL_TH_FN(&th_br_nfle_ff_5_1), 1406, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfgt_ff_5_1(TH_PARAMS) { if (UNLIKELY(!(f5 >  f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfgt_ff_5_1[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfgt_ff_5_1 = {CL_NAT_INIT("\x66\x0f\x2e\xe9\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nfgt_ff_5_1) CL_TH_FN(&th_br_nfgt_ff_5_1), 1406, 1, {'J',0,0,0}};
+static const Stencil st_br_nfgt_ff_5_1 = {CL_NAT_INIT("\x66\x0f\x2e\xe9\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nfgt_ff_5_1) CL_TH_FN(&th_br_nfgt_ff_5_1), 1407, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfge_ff_5_1(TH_PARAMS) { if (UNLIKELY(!(f5 >= f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfge_ff_5_1[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfge_ff_5_1 = {CL_NAT_INIT("\x66\x0f\x2e\xe9\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfge_ff_5_1) CL_TH_FN(&th_br_nfge_ff_5_1), 1407, 1, {'J',0,0,0}};
+static const Stencil st_br_nfge_ff_5_1 = {CL_NAT_INIT("\x66\x0f\x2e\xe9\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfge_ff_5_1) CL_TH_FN(&th_br_nfge_ff_5_1), 1408, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfeq_ff_5_1(TH_PARAMS) { if (UNLIKELY(!(f5 == f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfeq_ff_5_1[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nfeq_ff_5_1 = {CL_NAT_INIT("\x66\x0f\x2e\xe9\x75\x07\x7a\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfeq_ff_5_1) CL_TH_FN(&th_br_nfeq_ff_5_1), 1408, 1, {'J',0,0,0}};
+static const Stencil st_br_nfeq_ff_5_1 = {CL_NAT_INIT("\x66\x0f\x2e\xe9\x75\x07\x7a\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfeq_ff_5_1) CL_TH_FN(&th_br_nfeq_ff_5_1), 1409, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfne_ff_5_1(TH_PARAMS) { if (UNLIKELY(!(f5 != f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfne_ff_5_1[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nfne_ff_5_1 = {CL_NAT_INIT("\x66\x0f\x2e\xe9\x75\x02\x7b\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfne_ff_5_1) CL_TH_FN(&th_br_nfne_ff_5_1), 1409, 1, {'J',0,0,0}};
+static const Stencil st_br_nfne_ff_5_1 = {CL_NAT_INIT("\x66\x0f\x2e\xe9\x75\x02\x7b\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfne_ff_5_1) CL_TH_FN(&th_br_nfne_ff_5_1), 1410, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmov_ff_5_2(TH_PARAMS) { f5 = f2; TH_NEXT(0); }
 #endif
-static const Stencil st_fmov_ff_5_2 = {CL_NAT_INIT("\x0f\x28\xea", 3, 0, 0) CL_TH_FN(&th_fmov_ff_5_2), 1410, 0, {0,0,0,0}};
+static const Stencil st_fmov_ff_5_2 = {CL_NAT_INIT("\x0f\x28\xea", 3, 0, 0) CL_TH_FN(&th_fmov_ff_5_2), 1411, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fadd_ff_5_2(TH_PARAMS) { f5 = f5 + f2; TH_NEXT(0); }
 #endif
-static const Stencil st_fadd_ff_5_2 = {CL_NAT_INIT("\xf2\x0f\x58\xea", 4, 0, 0) CL_TH_FN(&th_fadd_ff_5_2), 1411, 0, {0,0,0,0}};
+static const Stencil st_fadd_ff_5_2 = {CL_NAT_INIT("\xf2\x0f\x58\xea", 4, 0, 0) CL_TH_FN(&th_fadd_ff_5_2), 1412, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsub_ff_5_2(TH_PARAMS) { f5 = f5 - f2; TH_NEXT(0); }
 #endif
-static const Stencil st_fsub_ff_5_2 = {CL_NAT_INIT("\xf2\x0f\x5c\xea", 4, 0, 0) CL_TH_FN(&th_fsub_ff_5_2), 1412, 0, {0,0,0,0}};
+static const Stencil st_fsub_ff_5_2 = {CL_NAT_INIT("\xf2\x0f\x5c\xea", 4, 0, 0) CL_TH_FN(&th_fsub_ff_5_2), 1413, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmul_ff_5_2(TH_PARAMS) { f5 = f5 * f2; TH_NEXT(0); }
 #endif
-static const Stencil st_fmul_ff_5_2 = {CL_NAT_INIT("\xf2\x0f\x59\xea", 4, 0, 0) CL_TH_FN(&th_fmul_ff_5_2), 1413, 0, {0,0,0,0}};
+static const Stencil st_fmul_ff_5_2 = {CL_NAT_INIT("\xf2\x0f\x59\xea", 4, 0, 0) CL_TH_FN(&th_fmul_ff_5_2), 1414, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fdiv_ff_5_2(TH_PARAMS) { f5 = f5 / f2; TH_NEXT(0); }
 #endif
-static const Stencil st_fdiv_ff_5_2 = {CL_NAT_INIT("\xf2\x0f\x5e\xea", 4, 0, 0) CL_TH_FN(&th_fdiv_ff_5_2), 1414, 0, {0,0,0,0}};
+static const Stencil st_fdiv_ff_5_2 = {CL_NAT_INIT("\xf2\x0f\x5e\xea", 4, 0, 0) CL_TH_FN(&th_fdiv_ff_5_2), 1415, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsqrt_ff_5_2(TH_PARAMS) { f5 = cl_sqrt(f2); TH_NEXT(0); }
 #endif
-static const Stencil st_fsqrt_ff_5_2 = {CL_NAT_INIT("\xf2\x0f\x51\xea", 4, 0, 0) CL_TH_FN(&th_fsqrt_ff_5_2), 1415, 0, {0,0,0,0}};
+static const Stencil st_fsqrt_ff_5_2 = {CL_NAT_INIT("\xf2\x0f\x51\xea", 4, 0, 0) CL_TH_FN(&th_fsqrt_ff_5_2), 1416, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nflt_ff_5_2(TH_PARAMS) { if (UNLIKELY(!(f5 <  f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nflt_ff_5_2[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nflt_ff_5_2 = {CL_NAT_INIT("\x66\x0f\x2e\xd5\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nflt_ff_5_2) CL_TH_FN(&th_br_nflt_ff_5_2), 1416, 1, {'J',0,0,0}};
+static const Stencil st_br_nflt_ff_5_2 = {CL_NAT_INIT("\x66\x0f\x2e\xd5\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nflt_ff_5_2) CL_TH_FN(&th_br_nflt_ff_5_2), 1417, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfle_ff_5_2(TH_PARAMS) { if (UNLIKELY(!(f5 <= f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfle_ff_5_2[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfle_ff_5_2 = {CL_NAT_INIT("\x66\x0f\x2e\xd5\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfle_ff_5_2) CL_TH_FN(&th_br_nfle_ff_5_2), 1417, 1, {'J',0,0,0}};
+static const Stencil st_br_nfle_ff_5_2 = {CL_NAT_INIT("\x66\x0f\x2e\xd5\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfle_ff_5_2) CL_TH_FN(&th_br_nfle_ff_5_2), 1418, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfgt_ff_5_2(TH_PARAMS) { if (UNLIKELY(!(f5 >  f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfgt_ff_5_2[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfgt_ff_5_2 = {CL_NAT_INIT("\x66\x0f\x2e\xea\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nfgt_ff_5_2) CL_TH_FN(&th_br_nfgt_ff_5_2), 1418, 1, {'J',0,0,0}};
+static const Stencil st_br_nfgt_ff_5_2 = {CL_NAT_INIT("\x66\x0f\x2e\xea\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nfgt_ff_5_2) CL_TH_FN(&th_br_nfgt_ff_5_2), 1419, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfge_ff_5_2(TH_PARAMS) { if (UNLIKELY(!(f5 >= f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfge_ff_5_2[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfge_ff_5_2 = {CL_NAT_INIT("\x66\x0f\x2e\xea\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfge_ff_5_2) CL_TH_FN(&th_br_nfge_ff_5_2), 1419, 1, {'J',0,0,0}};
+static const Stencil st_br_nfge_ff_5_2 = {CL_NAT_INIT("\x66\x0f\x2e\xea\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfge_ff_5_2) CL_TH_FN(&th_br_nfge_ff_5_2), 1420, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfeq_ff_5_2(TH_PARAMS) { if (UNLIKELY(!(f5 == f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfeq_ff_5_2[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nfeq_ff_5_2 = {CL_NAT_INIT("\x66\x0f\x2e\xea\x75\x07\x7a\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfeq_ff_5_2) CL_TH_FN(&th_br_nfeq_ff_5_2), 1420, 1, {'J',0,0,0}};
+static const Stencil st_br_nfeq_ff_5_2 = {CL_NAT_INIT("\x66\x0f\x2e\xea\x75\x07\x7a\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfeq_ff_5_2) CL_TH_FN(&th_br_nfeq_ff_5_2), 1421, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfne_ff_5_2(TH_PARAMS) { if (UNLIKELY(!(f5 != f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfne_ff_5_2[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nfne_ff_5_2 = {CL_NAT_INIT("\x66\x0f\x2e\xea\x75\x02\x7b\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfne_ff_5_2) CL_TH_FN(&th_br_nfne_ff_5_2), 1421, 1, {'J',0,0,0}};
+static const Stencil st_br_nfne_ff_5_2 = {CL_NAT_INIT("\x66\x0f\x2e\xea\x75\x02\x7b\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfne_ff_5_2) CL_TH_FN(&th_br_nfne_ff_5_2), 1422, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmov_ff_5_3(TH_PARAMS) { f5 = f3; TH_NEXT(0); }
 #endif
-static const Stencil st_fmov_ff_5_3 = {CL_NAT_INIT("\x0f\x28\xeb", 3, 0, 0) CL_TH_FN(&th_fmov_ff_5_3), 1422, 0, {0,0,0,0}};
+static const Stencil st_fmov_ff_5_3 = {CL_NAT_INIT("\x0f\x28\xeb", 3, 0, 0) CL_TH_FN(&th_fmov_ff_5_3), 1423, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fadd_ff_5_3(TH_PARAMS) { f5 = f5 + f3; TH_NEXT(0); }
 #endif
-static const Stencil st_fadd_ff_5_3 = {CL_NAT_INIT("\xf2\x0f\x58\xeb", 4, 0, 0) CL_TH_FN(&th_fadd_ff_5_3), 1423, 0, {0,0,0,0}};
+static const Stencil st_fadd_ff_5_3 = {CL_NAT_INIT("\xf2\x0f\x58\xeb", 4, 0, 0) CL_TH_FN(&th_fadd_ff_5_3), 1424, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsub_ff_5_3(TH_PARAMS) { f5 = f5 - f3; TH_NEXT(0); }
 #endif
-static const Stencil st_fsub_ff_5_3 = {CL_NAT_INIT("\xf2\x0f\x5c\xeb", 4, 0, 0) CL_TH_FN(&th_fsub_ff_5_3), 1424, 0, {0,0,0,0}};
+static const Stencil st_fsub_ff_5_3 = {CL_NAT_INIT("\xf2\x0f\x5c\xeb", 4, 0, 0) CL_TH_FN(&th_fsub_ff_5_3), 1425, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmul_ff_5_3(TH_PARAMS) { f5 = f5 * f3; TH_NEXT(0); }
 #endif
-static const Stencil st_fmul_ff_5_3 = {CL_NAT_INIT("\xf2\x0f\x59\xeb", 4, 0, 0) CL_TH_FN(&th_fmul_ff_5_3), 1425, 0, {0,0,0,0}};
+static const Stencil st_fmul_ff_5_3 = {CL_NAT_INIT("\xf2\x0f\x59\xeb", 4, 0, 0) CL_TH_FN(&th_fmul_ff_5_3), 1426, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fdiv_ff_5_3(TH_PARAMS) { f5 = f5 / f3; TH_NEXT(0); }
 #endif
-static const Stencil st_fdiv_ff_5_3 = {CL_NAT_INIT("\xf2\x0f\x5e\xeb", 4, 0, 0) CL_TH_FN(&th_fdiv_ff_5_3), 1426, 0, {0,0,0,0}};
+static const Stencil st_fdiv_ff_5_3 = {CL_NAT_INIT("\xf2\x0f\x5e\xeb", 4, 0, 0) CL_TH_FN(&th_fdiv_ff_5_3), 1427, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsqrt_ff_5_3(TH_PARAMS) { f5 = cl_sqrt(f3); TH_NEXT(0); }
 #endif
-static const Stencil st_fsqrt_ff_5_3 = {CL_NAT_INIT("\xf2\x0f\x51\xeb", 4, 0, 0) CL_TH_FN(&th_fsqrt_ff_5_3), 1427, 0, {0,0,0,0}};
+static const Stencil st_fsqrt_ff_5_3 = {CL_NAT_INIT("\xf2\x0f\x51\xeb", 4, 0, 0) CL_TH_FN(&th_fsqrt_ff_5_3), 1428, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nflt_ff_5_3(TH_PARAMS) { if (UNLIKELY(!(f5 <  f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nflt_ff_5_3[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nflt_ff_5_3 = {CL_NAT_INIT("\x66\x0f\x2e\xdd\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nflt_ff_5_3) CL_TH_FN(&th_br_nflt_ff_5_3), 1428, 1, {'J',0,0,0}};
+static const Stencil st_br_nflt_ff_5_3 = {CL_NAT_INIT("\x66\x0f\x2e\xdd\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nflt_ff_5_3) CL_TH_FN(&th_br_nflt_ff_5_3), 1429, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfle_ff_5_3(TH_PARAMS) { if (UNLIKELY(!(f5 <= f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfle_ff_5_3[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfle_ff_5_3 = {CL_NAT_INIT("\x66\x0f\x2e\xdd\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfle_ff_5_3) CL_TH_FN(&th_br_nfle_ff_5_3), 1429, 1, {'J',0,0,0}};
+static const Stencil st_br_nfle_ff_5_3 = {CL_NAT_INIT("\x66\x0f\x2e\xdd\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfle_ff_5_3) CL_TH_FN(&th_br_nfle_ff_5_3), 1430, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfgt_ff_5_3(TH_PARAMS) { if (UNLIKELY(!(f5 >  f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfgt_ff_5_3[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfgt_ff_5_3 = {CL_NAT_INIT("\x66\x0f\x2e\xeb\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nfgt_ff_5_3) CL_TH_FN(&th_br_nfgt_ff_5_3), 1430, 1, {'J',0,0,0}};
+static const Stencil st_br_nfgt_ff_5_3 = {CL_NAT_INIT("\x66\x0f\x2e\xeb\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nfgt_ff_5_3) CL_TH_FN(&th_br_nfgt_ff_5_3), 1431, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfge_ff_5_3(TH_PARAMS) { if (UNLIKELY(!(f5 >= f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfge_ff_5_3[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfge_ff_5_3 = {CL_NAT_INIT("\x66\x0f\x2e\xeb\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfge_ff_5_3) CL_TH_FN(&th_br_nfge_ff_5_3), 1431, 1, {'J',0,0,0}};
+static const Stencil st_br_nfge_ff_5_3 = {CL_NAT_INIT("\x66\x0f\x2e\xeb\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfge_ff_5_3) CL_TH_FN(&th_br_nfge_ff_5_3), 1432, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfeq_ff_5_3(TH_PARAMS) { if (UNLIKELY(!(f5 == f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfeq_ff_5_3[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nfeq_ff_5_3 = {CL_NAT_INIT("\x66\x0f\x2e\xeb\x75\x07\x7a\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfeq_ff_5_3) CL_TH_FN(&th_br_nfeq_ff_5_3), 1432, 1, {'J',0,0,0}};
+static const Stencil st_br_nfeq_ff_5_3 = {CL_NAT_INIT("\x66\x0f\x2e\xeb\x75\x07\x7a\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfeq_ff_5_3) CL_TH_FN(&th_br_nfeq_ff_5_3), 1433, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfne_ff_5_3(TH_PARAMS) { if (UNLIKELY(!(f5 != f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfne_ff_5_3[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nfne_ff_5_3 = {CL_NAT_INIT("\x66\x0f\x2e\xeb\x75\x02\x7b\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfne_ff_5_3) CL_TH_FN(&th_br_nfne_ff_5_3), 1433, 1, {'J',0,0,0}};
+static const Stencil st_br_nfne_ff_5_3 = {CL_NAT_INIT("\x66\x0f\x2e\xeb\x75\x02\x7b\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfne_ff_5_3) CL_TH_FN(&th_br_nfne_ff_5_3), 1434, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmov_ff_5_4(TH_PARAMS) { f5 = f4; TH_NEXT(0); }
 #endif
-static const Stencil st_fmov_ff_5_4 = {CL_NAT_INIT("\x0f\x28\xec", 3, 0, 0) CL_TH_FN(&th_fmov_ff_5_4), 1434, 0, {0,0,0,0}};
+static const Stencil st_fmov_ff_5_4 = {CL_NAT_INIT("\x0f\x28\xec", 3, 0, 0) CL_TH_FN(&th_fmov_ff_5_4), 1435, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fadd_ff_5_4(TH_PARAMS) { f5 = f5 + f4; TH_NEXT(0); }
 #endif
-static const Stencil st_fadd_ff_5_4 = {CL_NAT_INIT("\xf2\x0f\x58\xec", 4, 0, 0) CL_TH_FN(&th_fadd_ff_5_4), 1435, 0, {0,0,0,0}};
+static const Stencil st_fadd_ff_5_4 = {CL_NAT_INIT("\xf2\x0f\x58\xec", 4, 0, 0) CL_TH_FN(&th_fadd_ff_5_4), 1436, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsub_ff_5_4(TH_PARAMS) { f5 = f5 - f4; TH_NEXT(0); }
 #endif
-static const Stencil st_fsub_ff_5_4 = {CL_NAT_INIT("\xf2\x0f\x5c\xec", 4, 0, 0) CL_TH_FN(&th_fsub_ff_5_4), 1436, 0, {0,0,0,0}};
+static const Stencil st_fsub_ff_5_4 = {CL_NAT_INIT("\xf2\x0f\x5c\xec", 4, 0, 0) CL_TH_FN(&th_fsub_ff_5_4), 1437, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmul_ff_5_4(TH_PARAMS) { f5 = f5 * f4; TH_NEXT(0); }
 #endif
-static const Stencil st_fmul_ff_5_4 = {CL_NAT_INIT("\xf2\x0f\x59\xec", 4, 0, 0) CL_TH_FN(&th_fmul_ff_5_4), 1437, 0, {0,0,0,0}};
+static const Stencil st_fmul_ff_5_4 = {CL_NAT_INIT("\xf2\x0f\x59\xec", 4, 0, 0) CL_TH_FN(&th_fmul_ff_5_4), 1438, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fdiv_ff_5_4(TH_PARAMS) { f5 = f5 / f4; TH_NEXT(0); }
 #endif
-static const Stencil st_fdiv_ff_5_4 = {CL_NAT_INIT("\xf2\x0f\x5e\xec", 4, 0, 0) CL_TH_FN(&th_fdiv_ff_5_4), 1438, 0, {0,0,0,0}};
+static const Stencil st_fdiv_ff_5_4 = {CL_NAT_INIT("\xf2\x0f\x5e\xec", 4, 0, 0) CL_TH_FN(&th_fdiv_ff_5_4), 1439, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsqrt_ff_5_4(TH_PARAMS) { f5 = cl_sqrt(f4); TH_NEXT(0); }
 #endif
-static const Stencil st_fsqrt_ff_5_4 = {CL_NAT_INIT("\xf2\x0f\x51\xec", 4, 0, 0) CL_TH_FN(&th_fsqrt_ff_5_4), 1439, 0, {0,0,0,0}};
+static const Stencil st_fsqrt_ff_5_4 = {CL_NAT_INIT("\xf2\x0f\x51\xec", 4, 0, 0) CL_TH_FN(&th_fsqrt_ff_5_4), 1440, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nflt_ff_5_4(TH_PARAMS) { if (UNLIKELY(!(f5 <  f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nflt_ff_5_4[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nflt_ff_5_4 = {CL_NAT_INIT("\x66\x0f\x2e\xe5\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nflt_ff_5_4) CL_TH_FN(&th_br_nflt_ff_5_4), 1440, 1, {'J',0,0,0}};
+static const Stencil st_br_nflt_ff_5_4 = {CL_NAT_INIT("\x66\x0f\x2e\xe5\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nflt_ff_5_4) CL_TH_FN(&th_br_nflt_ff_5_4), 1441, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfle_ff_5_4(TH_PARAMS) { if (UNLIKELY(!(f5 <= f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfle_ff_5_4[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfle_ff_5_4 = {CL_NAT_INIT("\x66\x0f\x2e\xe5\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfle_ff_5_4) CL_TH_FN(&th_br_nfle_ff_5_4), 1441, 1, {'J',0,0,0}};
+static const Stencil st_br_nfle_ff_5_4 = {CL_NAT_INIT("\x66\x0f\x2e\xe5\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfle_ff_5_4) CL_TH_FN(&th_br_nfle_ff_5_4), 1442, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfgt_ff_5_4(TH_PARAMS) { if (UNLIKELY(!(f5 >  f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfgt_ff_5_4[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfgt_ff_5_4 = {CL_NAT_INIT("\x66\x0f\x2e\xec\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nfgt_ff_5_4) CL_TH_FN(&th_br_nfgt_ff_5_4), 1442, 1, {'J',0,0,0}};
+static const Stencil st_br_nfgt_ff_5_4 = {CL_NAT_INIT("\x66\x0f\x2e\xec\x0f\x86\x00\x00\x00\x00", 10, 1, ho_st_br_nfgt_ff_5_4) CL_TH_FN(&th_br_nfgt_ff_5_4), 1443, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfge_ff_5_4(TH_PARAMS) { if (UNLIKELY(!(f5 >= f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfge_ff_5_4[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfge_ff_5_4 = {CL_NAT_INIT("\x66\x0f\x2e\xec\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfge_ff_5_4) CL_TH_FN(&th_br_nfge_ff_5_4), 1443, 1, {'J',0,0,0}};
+static const Stencil st_br_nfge_ff_5_4 = {CL_NAT_INIT("\x66\x0f\x2e\xec\x0f\x82\x00\x00\x00\x00", 10, 1, ho_st_br_nfge_ff_5_4) CL_TH_FN(&th_br_nfge_ff_5_4), 1444, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfeq_ff_5_4(TH_PARAMS) { if (UNLIKELY(!(f5 == f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfeq_ff_5_4[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nfeq_ff_5_4 = {CL_NAT_INIT("\x66\x0f\x2e\xec\x75\x07\x7a\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfeq_ff_5_4) CL_TH_FN(&th_br_nfeq_ff_5_4), 1444, 1, {'J',0,0,0}};
+static const Stencil st_br_nfeq_ff_5_4 = {CL_NAT_INIT("\x66\x0f\x2e\xec\x75\x07\x7a\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfeq_ff_5_4) CL_TH_FN(&th_br_nfeq_ff_5_4), 1445, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfne_ff_5_4(TH_PARAMS) { if (UNLIKELY(!(f5 != f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfne_ff_5_4[] = {{9,'N',-4},{14,'J',-4}};
 #endif
-static const Stencil st_br_nfne_ff_5_4 = {CL_NAT_INIT("\x66\x0f\x2e\xec\x75\x02\x7b\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfne_ff_5_4) CL_TH_FN(&th_br_nfne_ff_5_4), 1445, 1, {'J',0,0,0}};
+static const Stencil st_br_nfne_ff_5_4 = {CL_NAT_INIT("\x66\x0f\x2e\xec\x75\x02\x7b\x05\xe9\x00\x00\x00\x00\xe9\x00\x00\x00\x00", 18, 2, ho_st_br_nfne_ff_5_4) CL_TH_FN(&th_br_nfne_ff_5_4), 1446, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmov_ff_5_5(TH_PARAMS) { f5 = f5; TH_NEXT(0); }
 #endif
-static const Stencil st_fmov_ff_5_5 = {CL_NAT_INIT("", 0, 0, 0) CL_TH_FN(&th_fmov_ff_5_5), 1446, 0, {0,0,0,0}};
+static const Stencil st_fmov_ff_5_5 = {CL_NAT_INIT("", 0, 0, 0) CL_TH_FN(&th_fmov_ff_5_5), 1447, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fadd_ff_5_5(TH_PARAMS) { f5 = f5 + f5; TH_NEXT(0); }
 #endif
-static const Stencil st_fadd_ff_5_5 = {CL_NAT_INIT("\xf2\x0f\x58\xed", 4, 0, 0) CL_TH_FN(&th_fadd_ff_5_5), 1447, 0, {0,0,0,0}};
+static const Stencil st_fadd_ff_5_5 = {CL_NAT_INIT("\xf2\x0f\x58\xed", 4, 0, 0) CL_TH_FN(&th_fadd_ff_5_5), 1448, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsub_ff_5_5(TH_PARAMS) { f5 = f5 - f5; TH_NEXT(0); }
 #endif
-static const Stencil st_fsub_ff_5_5 = {CL_NAT_INIT("\xf2\x0f\x5c\xed", 4, 0, 0) CL_TH_FN(&th_fsub_ff_5_5), 1448, 0, {0,0,0,0}};
+static const Stencil st_fsub_ff_5_5 = {CL_NAT_INIT("\xf2\x0f\x5c\xed", 4, 0, 0) CL_TH_FN(&th_fsub_ff_5_5), 1449, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fmul_ff_5_5(TH_PARAMS) { f5 = f5 * f5; TH_NEXT(0); }
 #endif
-static const Stencil st_fmul_ff_5_5 = {CL_NAT_INIT("\xf2\x0f\x59\xed", 4, 0, 0) CL_TH_FN(&th_fmul_ff_5_5), 1449, 0, {0,0,0,0}};
+static const Stencil st_fmul_ff_5_5 = {CL_NAT_INIT("\xf2\x0f\x59\xed", 4, 0, 0) CL_TH_FN(&th_fmul_ff_5_5), 1450, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fdiv_ff_5_5(TH_PARAMS) { f5 = f5 / f5; TH_NEXT(0); }
 #endif
-static const Stencil st_fdiv_ff_5_5 = {CL_NAT_INIT("\xf2\x0f\x5e\xed", 4, 0, 0) CL_TH_FN(&th_fdiv_ff_5_5), 1450, 0, {0,0,0,0}};
+static const Stencil st_fdiv_ff_5_5 = {CL_NAT_INIT("\xf2\x0f\x5e\xed", 4, 0, 0) CL_TH_FN(&th_fdiv_ff_5_5), 1451, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_fsqrt_ff_5_5(TH_PARAMS) { f5 = cl_sqrt(f5); TH_NEXT(0); }
 #endif
-static const Stencil st_fsqrt_ff_5_5 = {CL_NAT_INIT("\xf2\x0f\x51\xed", 4, 0, 0) CL_TH_FN(&th_fsqrt_ff_5_5), 1451, 0, {0,0,0,0}};
+static const Stencil st_fsqrt_ff_5_5 = {CL_NAT_INIT("\xf2\x0f\x51\xed", 4, 0, 0) CL_TH_FN(&th_fsqrt_ff_5_5), 1452, 0, {0,0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nflt_ff_5_5(TH_PARAMS) { if (UNLIKELY(!(f5 <  f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nflt_ff_5_5[] = {{1,'J',-4}};
 #endif
-static const Stencil st_br_nflt_ff_5_5 = {CL_NAT_INIT("\xe9\x00\x00\x00\x00", 5, 1, ho_st_br_nflt_ff_5_5) CL_TH_FN(&th_br_nflt_ff_5_5), 1452, 1, {'J',0,0,0}};
+static const Stencil st_br_nflt_ff_5_5 = {CL_NAT_INIT("\xe9\x00\x00\x00\x00", 5, 1, ho_st_br_nflt_ff_5_5) CL_TH_FN(&th_br_nflt_ff_5_5), 1453, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfle_ff_5_5(TH_PARAMS) { if (UNLIKELY(!(f5 <= f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfle_ff_5_5[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfle_ff_5_5 = {CL_NAT_INIT("\x66\x0f\x2e\xed\x0f\x8a\x00\x00\x00\x00", 10, 1, ho_st_br_nfle_ff_5_5) CL_TH_FN(&th_br_nfle_ff_5_5), 1453, 1, {'J',0,0,0}};
+static const Stencil st_br_nfle_ff_5_5 = {CL_NAT_INIT("\x66\x0f\x2e\xed\x0f\x8a\x00\x00\x00\x00", 10, 1, ho_st_br_nfle_ff_5_5) CL_TH_FN(&th_br_nfle_ff_5_5), 1454, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfgt_ff_5_5(TH_PARAMS) { if (UNLIKELY(!(f5 >  f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfgt_ff_5_5[] = {{1,'J',-4}};
 #endif
-static const Stencil st_br_nfgt_ff_5_5 = {CL_NAT_INIT("\xe9\x00\x00\x00\x00", 5, 1, ho_st_br_nfgt_ff_5_5) CL_TH_FN(&th_br_nfgt_ff_5_5), 1454, 1, {'J',0,0,0}};
+static const Stencil st_br_nfgt_ff_5_5 = {CL_NAT_INIT("\xe9\x00\x00\x00\x00", 5, 1, ho_st_br_nfgt_ff_5_5) CL_TH_FN(&th_br_nfgt_ff_5_5), 1455, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfge_ff_5_5(TH_PARAMS) { if (UNLIKELY(!(f5 >= f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfge_ff_5_5[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfge_ff_5_5 = {CL_NAT_INIT("\x66\x0f\x2e\xed\x0f\x8a\x00\x00\x00\x00", 10, 1, ho_st_br_nfge_ff_5_5) CL_TH_FN(&th_br_nfge_ff_5_5), 1455, 1, {'J',0,0,0}};
+static const Stencil st_br_nfge_ff_5_5 = {CL_NAT_INIT("\x66\x0f\x2e\xed\x0f\x8a\x00\x00\x00\x00", 10, 1, ho_st_br_nfge_ff_5_5) CL_TH_FN(&th_br_nfge_ff_5_5), 1456, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfeq_ff_5_5(TH_PARAMS) { if (UNLIKELY(!(f5 == f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfeq_ff_5_5[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfeq_ff_5_5 = {CL_NAT_INIT("\x66\x0f\x2e\xed\x0f\x8a\x00\x00\x00\x00", 10, 1, ho_st_br_nfeq_ff_5_5) CL_TH_FN(&th_br_nfeq_ff_5_5), 1456, 1, {'J',0,0,0}};
+static const Stencil st_br_nfeq_ff_5_5 = {CL_NAT_INIT("\x66\x0f\x2e\xed\x0f\x8a\x00\x00\x00\x00", 10, 1, ho_st_br_nfeq_ff_5_5) CL_TH_FN(&th_br_nfeq_ff_5_5), 1457, 1, {'J',0,0,0}};
 #ifndef __wasm__
 static __attribute__((unused)) CL_CC uint64_t th_br_nfne_ff_5_5(TH_PARAMS) { if (UNLIKELY(!(f5 != f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
 #endif
 #if CL_HAS_NATIVE_JIT
 static const Hole ho_st_br_nfne_ff_5_5[] = {{6,'J',-4}};
 #endif
-static const Stencil st_br_nfne_ff_5_5 = {CL_NAT_INIT("\x66\x0f\x2e\xed\x0f\x8b\x00\x00\x00\x00", 10, 1, ho_st_br_nfne_ff_5_5) CL_TH_FN(&th_br_nfne_ff_5_5), 1457, 1, {'J',0,0,0}};
+static const Stencil st_br_nfne_ff_5_5 = {CL_NAT_INIT("\x66\x0f\x2e\xed\x0f\x8b\x00\x00\x00\x00", 10, 1, ho_st_br_nfne_ff_5_5) CL_TH_FN(&th_br_nfne_ff_5_5), 1458, 1, {'J',0,0,0}};
 #ifdef __wasm__
 static __attribute__((noinline)) uint64_t wasm_run_tape(const uint64_t *ip, Vm *S) {
   V *fp = S->fp, *a = S->a, *b = S->b;
@@ -9011,8 +9025,16 @@ static __attribute__((noinline)) uint64_t wasm_run_tape(const uint64_t *ip, Vm *
       case 81: { x = P(x)[1]; TH_NEXT(0); }
       case 82: { x = P(x)[2]; TH_NEXT(0); }
       case 83: { x = INT((int64_t)LEN(x)); TH_NEXT(0); }
-      case 84: { x = ((x >> 34) << 1) | 1ULL; TH_NEXT(0); }
-      case 85: {   V *p = S->arena + ((x >> 4) & 0x3fffffffULL);
+      case 84: {   V *p = P(x);
+  int64_t i = NUM(y);
+  size_t n = LEN(x);
+  x = (i >= 1 && (uint64_t)i <= n)
+    ? INT((int64_t)(unsigned char)((const char *)(p + 1))[i - 1])
+    : NIL;
+  TH_NEXT(0);
+ }
+      case 85: { x = ((x >> 34) << 1) | 1ULL; TH_NEXT(0); }
+      case 86: {   V *p = S->arena + ((x >> 4) & 0x3fffffffULL);
   int64_t i = NUM(y);
   int sub = VEC_SUB_HDR(p[0]);
   if (LIKELY(sub == VEC_ANY)) {
@@ -9029,7 +9051,7 @@ static __attribute__((noinline)) uint64_t wasm_run_tape(const uint64_t *ip, Vm *
   }
   TH_NEXT(0);
  }
-      case 86: {   int64_t i = NUM(y);
+      case 87: {   int64_t i = NUM(y);
   if (UNLIKELY(i < 1 || (uint64_t)i > VEC_LEN(x))) TH_GOTO(ip[0]);
   V *p = S->arena + ((x >> 4) & 0x3fffffffULL);
   int sub = VEC_SUB_HDR(p[0]);
@@ -9043,7 +9065,7 @@ static __attribute__((noinline)) uint64_t wasm_run_tape(const uint64_t *ip, Vm *
   }
   TH_GOTO(ip[0]);
  }
-      case 87: {   size_t n = VEC_LEN(x);
+      case 88: {   size_t n = VEC_LEN(x);
   V *p = S->arena + ((x >> 4) & 0x3fffffffULL);
   if (LIKELY(n > 0 && p[0] == HDR_EX(VEC, VEC_F64, n))) {
     if (p + 1 + n == a) {
@@ -9060,7 +9082,7 @@ static __attribute__((noinline)) uint64_t wasm_run_tape(const uint64_t *ip, Vm *
   fp = S->fp; a = S->a; b = S->b;
   TH_NEXT(0);
  }
-      case 88: {   size_t n = VEC_LEN(x);
+      case 89: {   size_t n = VEC_LEN(x);
   V *p = S->arena + ((x >> 4) & 0x3fffffffULL);
   if (LIKELY(n > 0 && p + 1 + n == b && p[0] == HDR_EX(VEC, VEC_F64, n))) {
     p[0] = HDR_EX(VEC, VEC_F64, n + 1); __builtin_memcpy(b, &fx, 8); b++; x += (1ULL << 34);
@@ -9071,10 +9093,10 @@ static __attribute__((noinline)) uint64_t wasm_run_tape(const uint64_t *ip, Vm *
   }
   TH_NEXT(0);
  }
-      case 89: { x = *(V *)((char *)P(x) + ((int64_t)ip[0])); TH_NEXT(1); }
-      case 90: { V *p = a; a += 3; p[0] = HDR(PAIR, 0); p[1] = x; p[2] = y; x = (V)(uintptr_t)p; TH_NEXT(0); }
-      case 91: { V *p = b; b += 3; p[0] = HDR(PAIR, 0); p[1] = x; p[2] = y; x = (V)(uintptr_t)p; TH_NEXT(0); }
-      case 92: {   size_t n = VEC_LEN(x);
+      case 90: { x = *(V *)((char *)P(x) + ((int64_t)ip[0])); TH_NEXT(1); }
+      case 91: { V *p = a; a += 3; p[0] = HDR(PAIR, 0); p[1] = x; p[2] = y; x = (V)(uintptr_t)p; TH_NEXT(0); }
+      case 92: { V *p = b; b += 3; p[0] = HDR(PAIR, 0); p[1] = x; p[2] = y; x = (V)(uintptr_t)p; TH_NEXT(0); }
+      case 93: {   size_t n = VEC_LEN(x);
   V *p = S->arena + ((x >> 4) & 0x3fffffffULL);
   if (LIKELY(n > 0 && p[0] == HDR(VEC, n))) {
     if (p + 1 + n == a) {
@@ -9091,7 +9113,7 @@ static __attribute__((noinline)) uint64_t wasm_run_tape(const uint64_t *ip, Vm *
   fp = S->fp; a = S->a; b = S->b;
   TH_NEXT(0);
  }
-      case 93: {   size_t n = VEC_LEN(x);
+      case 94: {   size_t n = VEC_LEN(x);
   V *p = S->arena + ((x >> 4) & 0x3fffffffULL);
   if (LIKELY(n > 0 && p + 1 + n == b && p[0] == HDR(VEC, n))) {
     p[0] = HDR(VEC, n + 1);
@@ -9104,23 +9126,23 @@ static __attribute__((noinline)) uint64_t wasm_run_tape(const uint64_t *ip, Vm *
   }
   TH_NEXT(0);
  }
-      case 94: {   if (in_scratch(x, S->arena, P(fp[BASE]), a)) {
+      case 95: {   if (in_scratch(x, S->arena, P(fp[BASE]), a)) {
     S->fp = fp; S->a = a; S->b = b; S->stage[0] = x;
     x = cl_jit_rt(S, RT_PROMOTE_AB, ((int64_t)ip[0]));
     fp = S->fp; a = S->a; b = S->b;
   }
   TH_NEXT(1);
  }
-      case 95: { if (UNLIKELY(!TRUTHY(x))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 96: { if (x != FALSE) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 97: { if (x != EMPTY) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 98: { if (UNLIKELY(!IS_INT(x))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 99: { if (UNLIKELY(!IS(x, FLT))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 100: { if (UNLIKELY(!IS(x, PAIR))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 101: { if (UNLIKELY(!is_list(x))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 102: { if (UNLIKELY(!IS(x, STR))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 103: { if (UNLIKELY(x != NIL && !IS(x, STR))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 104: {   if (x == NIL || IS(x, PTR)) TH_NEXT(1);
+      case 96: { if (UNLIKELY(!TRUTHY(x))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 97: { if (x != FALSE) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 98: { if (x != EMPTY) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 99: { if (UNLIKELY(!IS_INT(x))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 100: { if (UNLIKELY(!IS(x, FLT))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 101: { if (UNLIKELY(!IS(x, PAIR))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 102: { if (UNLIKELY(!is_list(x))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 103: { if (UNLIKELY(!IS(x, STR))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 104: { if (UNLIKELY(x != NIL && !IS(x, STR))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 105: {   if (x == NIL || IS(x, PTR)) TH_NEXT(1);
   if (IS_VEC(x)) {
     size_t n = VEC_LEN(x);
     int sub = n ? VEC_SUB_HDR((S->arena + ((x >> 4) & 0x3fffffffULL))[0]) : (int)((x >> 4) & 15);
@@ -9128,1487 +9150,1487 @@ static __attribute__((noinline)) uint64_t wasm_run_tape(const uint64_t *ip, Vm *
   }
   TH_GOTO(ip[0]);
  }
-      case 105: { if (UNLIKELY(!IS_VEC(x))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 106: { if (UNLIKELY(!IS(x, FN))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 107: {   int64_t i = NUM(y);
+      case 106: { if (UNLIKELY(!IS_VEC(x))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 107: { if (UNLIKELY(!IS(x, FN))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 108: {   int64_t i = NUM(y);
   if (UNLIKELY(i < 1 || (uint64_t)i > VEC_LEN(x))) TH_GOTO(ip[0]);
   TH_NEXT(1);
  }
-      case 108: { if (!((int64_t)x <  (int64_t)y)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 109: { if (!((int64_t)x <= (int64_t)y)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 110: { if (!((int64_t)x >  (int64_t)y)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 111: { if (!((int64_t)x >= (int64_t)y)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 112: { if (!(x == y)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 113: { if (!(x != y)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 114: { if (UNLIKELY(!((int64_t)x <  (int64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
-      case 115: { if (UNLIKELY(!((int64_t)x <= (int64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
-      case 116: { if (UNLIKELY(!((int64_t)x >  (int64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
-      case 117: { if (UNLIKELY(!((int64_t)x >= (int64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
-      case 118: { if (UNLIKELY(!(x == (uint64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
-      case 119: { if (UNLIKELY(!(x != (uint64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
-      case 120: { if (UNLIKELY(!(fx <  fy))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 121: { if (UNLIKELY(!(fx <= fy))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 122: { if (UNLIKELY(!(fx >  fy))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 123: { if (UNLIKELY(!(fx >= fy))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 124: { if (UNLIKELY(!(fx == fy))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 125: { if (UNLIKELY(!(fx != fy))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 126: { x = r0; TH_NEXT(0); }
-      case 127: { r0 = x; TH_NEXT(0); }
-      case 128: { y = r0; TH_NEXT(0); }
-      case 129: { r0 = y; TH_NEXT(0); }
-      case 130: { r0 = (uint64_t)((int64_t)ip[0]); TH_NEXT(1); }
-      case 131: { r0 = (ip[0]); TH_NEXT(1); }
-      case 132: { r0 = (*(uint64_t *)((char *)fp + (int64_t)ip[0])); TH_NEXT(1); }
-      case 133: { (*(uint64_t *)((char *)fp + (int64_t)ip[0])) = r0; TH_NEXT(1); }
-      case 134: { if (r0 != EMPTY) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 135: { if (UNLIKELY(!IS_INT(r0))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 136: { if (UNLIKELY(!((int64_t)r0 <  (int64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
-      case 137: { if (UNLIKELY(!((int64_t)r0 <= (int64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
-      case 138: { if (UNLIKELY(!((int64_t)r0 >  (int64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
-      case 139: { if (UNLIKELY(!((int64_t)r0 >= (int64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
-      case 140: { if (UNLIKELY(!(r0 == (uint64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
-      case 141: { if (UNLIKELY(!(r0 != (uint64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
-      case 142: { r0 = r0; TH_NEXT(0); }
-      case 143: { r0 = r0 + ip[0]; TH_NEXT(1); }
-      case 144: { r0 = (r0 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
-      case 145: { r0 = P(r0)[1]; TH_NEXT(0); }
-      case 146: { r0 = P(r0)[2]; TH_NEXT(0); }
-      case 147: { r0 = *(V *)((char *)P(r0) + ((int64_t)ip[0])); TH_NEXT(1); }
-      case 148: {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
+      case 109: { if (!((int64_t)x <  (int64_t)y)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 110: { if (!((int64_t)x <= (int64_t)y)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 111: { if (!((int64_t)x >  (int64_t)y)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 112: { if (!((int64_t)x >= (int64_t)y)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 113: { if (!(x == y)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 114: { if (!(x != y)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 115: { if (UNLIKELY(!((int64_t)x <  (int64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
+      case 116: { if (UNLIKELY(!((int64_t)x <= (int64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
+      case 117: { if (UNLIKELY(!((int64_t)x >  (int64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
+      case 118: { if (UNLIKELY(!((int64_t)x >= (int64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
+      case 119: { if (UNLIKELY(!(x == (uint64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
+      case 120: { if (UNLIKELY(!(x != (uint64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
+      case 121: { if (UNLIKELY(!(fx <  fy))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 122: { if (UNLIKELY(!(fx <= fy))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 123: { if (UNLIKELY(!(fx >  fy))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 124: { if (UNLIKELY(!(fx >= fy))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 125: { if (UNLIKELY(!(fx == fy))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 126: { if (UNLIKELY(!(fx != fy))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 127: { x = r0; TH_NEXT(0); }
+      case 128: { r0 = x; TH_NEXT(0); }
+      case 129: { y = r0; TH_NEXT(0); }
+      case 130: { r0 = y; TH_NEXT(0); }
+      case 131: { r0 = (uint64_t)((int64_t)ip[0]); TH_NEXT(1); }
+      case 132: { r0 = (ip[0]); TH_NEXT(1); }
+      case 133: { r0 = (*(uint64_t *)((char *)fp + (int64_t)ip[0])); TH_NEXT(1); }
+      case 134: { (*(uint64_t *)((char *)fp + (int64_t)ip[0])) = r0; TH_NEXT(1); }
+      case 135: { if (r0 != EMPTY) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 136: { if (UNLIKELY(!IS_INT(r0))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 137: { if (UNLIKELY(!((int64_t)r0 <  (int64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
+      case 138: { if (UNLIKELY(!((int64_t)r0 <= (int64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
+      case 139: { if (UNLIKELY(!((int64_t)r0 >  (int64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
+      case 140: { if (UNLIKELY(!((int64_t)r0 >= (int64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
+      case 141: { if (UNLIKELY(!(r0 == (uint64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
+      case 142: { if (UNLIKELY(!(r0 != (uint64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
+      case 143: { r0 = r0; TH_NEXT(0); }
+      case 144: { r0 = r0 + ip[0]; TH_NEXT(1); }
+      case 145: { r0 = (r0 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
+      case 146: { r0 = P(r0)[1]; TH_NEXT(0); }
+      case 147: { r0 = P(r0)[2]; TH_NEXT(0); }
+      case 148: { r0 = *(V *)((char *)P(r0) + ((int64_t)ip[0])); TH_NEXT(1); }
+      case 149: {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
   if (UNLIKELY(idx > VEC_LEN(r0))) TH_GOTO(ip[1]);
   V *p = S->arena + ((r0 >> 4) & 0x3fffffffULL);
   if (UNLIKELY(VEC_SUB_HDR(p[0]) != VEC_ANY)) TH_GOTO(ip[1]);
   r0 = p[idx];
   TH_NEXT(2); }
-      case 149: { if (!((int64_t)r0 <  (int64_t)r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 150: { if (!((int64_t)r0 <= (int64_t)r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 151: { if (!((int64_t)r0 >  (int64_t)r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 152: { if (!((int64_t)r0 >= (int64_t)r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 153: { if (!(r0 == r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 154: { if (!(r0 != r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 155: { r0 = r0 + r0 - 1ULL; TH_NEXT(0); }
-      case 156: { r0 = r0 - r0 + 1ULL; TH_NEXT(0); }
-      case 157: { r0 = (uint64_t)((int64_t)r0 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 158: { r0 = r0 + r1 - 1ULL; TH_NEXT(0); }
-      case 159: { r0 = r0 - r1 + 1ULL; TH_NEXT(0); }
-      case 160: { r0 = (uint64_t)((int64_t)r0 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 161: { r0 = r0 + r2 - 1ULL; TH_NEXT(0); }
-      case 162: { r0 = r0 - r2 + 1ULL; TH_NEXT(0); }
-      case 163: { r0 = (uint64_t)((int64_t)r0 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 164: { r0 = r0 + r3 - 1ULL; TH_NEXT(0); }
-      case 165: { r0 = r0 - r3 + 1ULL; TH_NEXT(0); }
-      case 166: { r0 = (uint64_t)((int64_t)r0 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 167: { r0 = r0 + r4 - 1ULL; TH_NEXT(0); }
-      case 168: { r0 = r0 - r4 + 1ULL; TH_NEXT(0); }
-      case 169: { r0 = (uint64_t)((int64_t)r0 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 170: { r0 = r1; TH_NEXT(0); }
-      case 171: { r0 = r1 + ip[0]; TH_NEXT(1); }
-      case 172: { r0 = (r1 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
-      case 173: { r0 = P(r1)[1]; TH_NEXT(0); }
-      case 174: { r0 = P(r1)[2]; TH_NEXT(0); }
-      case 175: { r0 = *(V *)((char *)P(r1) + ((int64_t)ip[0])); TH_NEXT(1); }
-      case 176: {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
+      case 150: { if (!((int64_t)r0 <  (int64_t)r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 151: { if (!((int64_t)r0 <= (int64_t)r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 152: { if (!((int64_t)r0 >  (int64_t)r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 153: { if (!((int64_t)r0 >= (int64_t)r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 154: { if (!(r0 == r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 155: { if (!(r0 != r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 156: { r0 = r0 + r0 - 1ULL; TH_NEXT(0); }
+      case 157: { r0 = r0 - r0 + 1ULL; TH_NEXT(0); }
+      case 158: { r0 = (uint64_t)((int64_t)r0 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 159: { r0 = r0 + r1 - 1ULL; TH_NEXT(0); }
+      case 160: { r0 = r0 - r1 + 1ULL; TH_NEXT(0); }
+      case 161: { r0 = (uint64_t)((int64_t)r0 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 162: { r0 = r0 + r2 - 1ULL; TH_NEXT(0); }
+      case 163: { r0 = r0 - r2 + 1ULL; TH_NEXT(0); }
+      case 164: { r0 = (uint64_t)((int64_t)r0 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 165: { r0 = r0 + r3 - 1ULL; TH_NEXT(0); }
+      case 166: { r0 = r0 - r3 + 1ULL; TH_NEXT(0); }
+      case 167: { r0 = (uint64_t)((int64_t)r0 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 168: { r0 = r0 + r4 - 1ULL; TH_NEXT(0); }
+      case 169: { r0 = r0 - r4 + 1ULL; TH_NEXT(0); }
+      case 170: { r0 = (uint64_t)((int64_t)r0 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 171: { r0 = r1; TH_NEXT(0); }
+      case 172: { r0 = r1 + ip[0]; TH_NEXT(1); }
+      case 173: { r0 = (r1 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
+      case 174: { r0 = P(r1)[1]; TH_NEXT(0); }
+      case 175: { r0 = P(r1)[2]; TH_NEXT(0); }
+      case 176: { r0 = *(V *)((char *)P(r1) + ((int64_t)ip[0])); TH_NEXT(1); }
+      case 177: {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
   if (UNLIKELY(idx > VEC_LEN(r1))) TH_GOTO(ip[1]);
   V *p = S->arena + ((r1 >> 4) & 0x3fffffffULL);
   if (UNLIKELY(VEC_SUB_HDR(p[0]) != VEC_ANY)) TH_GOTO(ip[1]);
   r0 = p[idx];
   TH_NEXT(2); }
-      case 177: { if (!((int64_t)r0 <  (int64_t)r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 178: { if (!((int64_t)r0 <= (int64_t)r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 179: { if (!((int64_t)r0 >  (int64_t)r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 180: { if (!((int64_t)r0 >= (int64_t)r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 181: { if (!(r0 == r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 182: { if (!(r0 != r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 183: { r0 = r1 + r0 - 1ULL; TH_NEXT(0); }
-      case 184: { r0 = r1 - r0 + 1ULL; TH_NEXT(0); }
-      case 185: { r0 = (uint64_t)((int64_t)r1 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 186: { r0 = r1 + r1 - 1ULL; TH_NEXT(0); }
-      case 187: { r0 = r1 - r1 + 1ULL; TH_NEXT(0); }
-      case 188: { r0 = (uint64_t)((int64_t)r1 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 189: { r0 = r1 + r2 - 1ULL; TH_NEXT(0); }
-      case 190: { r0 = r1 - r2 + 1ULL; TH_NEXT(0); }
-      case 191: { r0 = (uint64_t)((int64_t)r1 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 192: { r0 = r1 + r3 - 1ULL; TH_NEXT(0); }
-      case 193: { r0 = r1 - r3 + 1ULL; TH_NEXT(0); }
-      case 194: { r0 = (uint64_t)((int64_t)r1 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 195: { r0 = r1 + r4 - 1ULL; TH_NEXT(0); }
-      case 196: { r0 = r1 - r4 + 1ULL; TH_NEXT(0); }
-      case 197: { r0 = (uint64_t)((int64_t)r1 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 198: { r0 = r2; TH_NEXT(0); }
-      case 199: { r0 = r2 + ip[0]; TH_NEXT(1); }
-      case 200: { r0 = (r2 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
-      case 201: { r0 = P(r2)[1]; TH_NEXT(0); }
-      case 202: { r0 = P(r2)[2]; TH_NEXT(0); }
-      case 203: { r0 = *(V *)((char *)P(r2) + ((int64_t)ip[0])); TH_NEXT(1); }
-      case 204: {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
+      case 178: { if (!((int64_t)r0 <  (int64_t)r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 179: { if (!((int64_t)r0 <= (int64_t)r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 180: { if (!((int64_t)r0 >  (int64_t)r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 181: { if (!((int64_t)r0 >= (int64_t)r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 182: { if (!(r0 == r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 183: { if (!(r0 != r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 184: { r0 = r1 + r0 - 1ULL; TH_NEXT(0); }
+      case 185: { r0 = r1 - r0 + 1ULL; TH_NEXT(0); }
+      case 186: { r0 = (uint64_t)((int64_t)r1 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 187: { r0 = r1 + r1 - 1ULL; TH_NEXT(0); }
+      case 188: { r0 = r1 - r1 + 1ULL; TH_NEXT(0); }
+      case 189: { r0 = (uint64_t)((int64_t)r1 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 190: { r0 = r1 + r2 - 1ULL; TH_NEXT(0); }
+      case 191: { r0 = r1 - r2 + 1ULL; TH_NEXT(0); }
+      case 192: { r0 = (uint64_t)((int64_t)r1 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 193: { r0 = r1 + r3 - 1ULL; TH_NEXT(0); }
+      case 194: { r0 = r1 - r3 + 1ULL; TH_NEXT(0); }
+      case 195: { r0 = (uint64_t)((int64_t)r1 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 196: { r0 = r1 + r4 - 1ULL; TH_NEXT(0); }
+      case 197: { r0 = r1 - r4 + 1ULL; TH_NEXT(0); }
+      case 198: { r0 = (uint64_t)((int64_t)r1 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 199: { r0 = r2; TH_NEXT(0); }
+      case 200: { r0 = r2 + ip[0]; TH_NEXT(1); }
+      case 201: { r0 = (r2 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
+      case 202: { r0 = P(r2)[1]; TH_NEXT(0); }
+      case 203: { r0 = P(r2)[2]; TH_NEXT(0); }
+      case 204: { r0 = *(V *)((char *)P(r2) + ((int64_t)ip[0])); TH_NEXT(1); }
+      case 205: {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
   if (UNLIKELY(idx > VEC_LEN(r2))) TH_GOTO(ip[1]);
   V *p = S->arena + ((r2 >> 4) & 0x3fffffffULL);
   if (UNLIKELY(VEC_SUB_HDR(p[0]) != VEC_ANY)) TH_GOTO(ip[1]);
   r0 = p[idx];
   TH_NEXT(2); }
-      case 205: { if (!((int64_t)r0 <  (int64_t)r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 206: { if (!((int64_t)r0 <= (int64_t)r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 207: { if (!((int64_t)r0 >  (int64_t)r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 208: { if (!((int64_t)r0 >= (int64_t)r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 209: { if (!(r0 == r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 210: { if (!(r0 != r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 211: { r0 = r2 + r0 - 1ULL; TH_NEXT(0); }
-      case 212: { r0 = r2 - r0 + 1ULL; TH_NEXT(0); }
-      case 213: { r0 = (uint64_t)((int64_t)r2 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 214: { r0 = r2 + r1 - 1ULL; TH_NEXT(0); }
-      case 215: { r0 = r2 - r1 + 1ULL; TH_NEXT(0); }
-      case 216: { r0 = (uint64_t)((int64_t)r2 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 217: { r0 = r2 + r2 - 1ULL; TH_NEXT(0); }
-      case 218: { r0 = r2 - r2 + 1ULL; TH_NEXT(0); }
-      case 219: { r0 = (uint64_t)((int64_t)r2 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 220: { r0 = r2 + r3 - 1ULL; TH_NEXT(0); }
-      case 221: { r0 = r2 - r3 + 1ULL; TH_NEXT(0); }
-      case 222: { r0 = (uint64_t)((int64_t)r2 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 223: { r0 = r2 + r4 - 1ULL; TH_NEXT(0); }
-      case 224: { r0 = r2 - r4 + 1ULL; TH_NEXT(0); }
-      case 225: { r0 = (uint64_t)((int64_t)r2 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 226: { r0 = r3; TH_NEXT(0); }
-      case 227: { r0 = r3 + ip[0]; TH_NEXT(1); }
-      case 228: { r0 = (r3 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
-      case 229: { r0 = P(r3)[1]; TH_NEXT(0); }
-      case 230: { r0 = P(r3)[2]; TH_NEXT(0); }
-      case 231: { r0 = *(V *)((char *)P(r3) + ((int64_t)ip[0])); TH_NEXT(1); }
-      case 232: {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
+      case 206: { if (!((int64_t)r0 <  (int64_t)r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 207: { if (!((int64_t)r0 <= (int64_t)r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 208: { if (!((int64_t)r0 >  (int64_t)r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 209: { if (!((int64_t)r0 >= (int64_t)r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 210: { if (!(r0 == r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 211: { if (!(r0 != r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 212: { r0 = r2 + r0 - 1ULL; TH_NEXT(0); }
+      case 213: { r0 = r2 - r0 + 1ULL; TH_NEXT(0); }
+      case 214: { r0 = (uint64_t)((int64_t)r2 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 215: { r0 = r2 + r1 - 1ULL; TH_NEXT(0); }
+      case 216: { r0 = r2 - r1 + 1ULL; TH_NEXT(0); }
+      case 217: { r0 = (uint64_t)((int64_t)r2 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 218: { r0 = r2 + r2 - 1ULL; TH_NEXT(0); }
+      case 219: { r0 = r2 - r2 + 1ULL; TH_NEXT(0); }
+      case 220: { r0 = (uint64_t)((int64_t)r2 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 221: { r0 = r2 + r3 - 1ULL; TH_NEXT(0); }
+      case 222: { r0 = r2 - r3 + 1ULL; TH_NEXT(0); }
+      case 223: { r0 = (uint64_t)((int64_t)r2 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 224: { r0 = r2 + r4 - 1ULL; TH_NEXT(0); }
+      case 225: { r0 = r2 - r4 + 1ULL; TH_NEXT(0); }
+      case 226: { r0 = (uint64_t)((int64_t)r2 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 227: { r0 = r3; TH_NEXT(0); }
+      case 228: { r0 = r3 + ip[0]; TH_NEXT(1); }
+      case 229: { r0 = (r3 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
+      case 230: { r0 = P(r3)[1]; TH_NEXT(0); }
+      case 231: { r0 = P(r3)[2]; TH_NEXT(0); }
+      case 232: { r0 = *(V *)((char *)P(r3) + ((int64_t)ip[0])); TH_NEXT(1); }
+      case 233: {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
   if (UNLIKELY(idx > VEC_LEN(r3))) TH_GOTO(ip[1]);
   V *p = S->arena + ((r3 >> 4) & 0x3fffffffULL);
   if (UNLIKELY(VEC_SUB_HDR(p[0]) != VEC_ANY)) TH_GOTO(ip[1]);
   r0 = p[idx];
   TH_NEXT(2); }
-      case 233: { if (!((int64_t)r0 <  (int64_t)r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 234: { if (!((int64_t)r0 <= (int64_t)r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 235: { if (!((int64_t)r0 >  (int64_t)r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 236: { if (!((int64_t)r0 >= (int64_t)r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 237: { if (!(r0 == r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 238: { if (!(r0 != r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 239: { r0 = r3 + r0 - 1ULL; TH_NEXT(0); }
-      case 240: { r0 = r3 - r0 + 1ULL; TH_NEXT(0); }
-      case 241: { r0 = (uint64_t)((int64_t)r3 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 242: { r0 = r3 + r1 - 1ULL; TH_NEXT(0); }
-      case 243: { r0 = r3 - r1 + 1ULL; TH_NEXT(0); }
-      case 244: { r0 = (uint64_t)((int64_t)r3 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 245: { r0 = r3 + r2 - 1ULL; TH_NEXT(0); }
-      case 246: { r0 = r3 - r2 + 1ULL; TH_NEXT(0); }
-      case 247: { r0 = (uint64_t)((int64_t)r3 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 248: { r0 = r3 + r3 - 1ULL; TH_NEXT(0); }
-      case 249: { r0 = r3 - r3 + 1ULL; TH_NEXT(0); }
-      case 250: { r0 = (uint64_t)((int64_t)r3 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 251: { r0 = r3 + r4 - 1ULL; TH_NEXT(0); }
-      case 252: { r0 = r3 - r4 + 1ULL; TH_NEXT(0); }
-      case 253: { r0 = (uint64_t)((int64_t)r3 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 254: { r0 = r4; TH_NEXT(0); }
-      case 255: { r0 = r4 + ip[0]; TH_NEXT(1); }
-      case 256: { r0 = (r4 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
-      case 257: { r0 = P(r4)[1]; TH_NEXT(0); }
-      case 258: { r0 = P(r4)[2]; TH_NEXT(0); }
-      case 259: { r0 = *(V *)((char *)P(r4) + ((int64_t)ip[0])); TH_NEXT(1); }
-      case 260: {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
+      case 234: { if (!((int64_t)r0 <  (int64_t)r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 235: { if (!((int64_t)r0 <= (int64_t)r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 236: { if (!((int64_t)r0 >  (int64_t)r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 237: { if (!((int64_t)r0 >= (int64_t)r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 238: { if (!(r0 == r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 239: { if (!(r0 != r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 240: { r0 = r3 + r0 - 1ULL; TH_NEXT(0); }
+      case 241: { r0 = r3 - r0 + 1ULL; TH_NEXT(0); }
+      case 242: { r0 = (uint64_t)((int64_t)r3 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 243: { r0 = r3 + r1 - 1ULL; TH_NEXT(0); }
+      case 244: { r0 = r3 - r1 + 1ULL; TH_NEXT(0); }
+      case 245: { r0 = (uint64_t)((int64_t)r3 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 246: { r0 = r3 + r2 - 1ULL; TH_NEXT(0); }
+      case 247: { r0 = r3 - r2 + 1ULL; TH_NEXT(0); }
+      case 248: { r0 = (uint64_t)((int64_t)r3 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 249: { r0 = r3 + r3 - 1ULL; TH_NEXT(0); }
+      case 250: { r0 = r3 - r3 + 1ULL; TH_NEXT(0); }
+      case 251: { r0 = (uint64_t)((int64_t)r3 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 252: { r0 = r3 + r4 - 1ULL; TH_NEXT(0); }
+      case 253: { r0 = r3 - r4 + 1ULL; TH_NEXT(0); }
+      case 254: { r0 = (uint64_t)((int64_t)r3 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 255: { r0 = r4; TH_NEXT(0); }
+      case 256: { r0 = r4 + ip[0]; TH_NEXT(1); }
+      case 257: { r0 = (r4 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
+      case 258: { r0 = P(r4)[1]; TH_NEXT(0); }
+      case 259: { r0 = P(r4)[2]; TH_NEXT(0); }
+      case 260: { r0 = *(V *)((char *)P(r4) + ((int64_t)ip[0])); TH_NEXT(1); }
+      case 261: {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
   if (UNLIKELY(idx > VEC_LEN(r4))) TH_GOTO(ip[1]);
   V *p = S->arena + ((r4 >> 4) & 0x3fffffffULL);
   if (UNLIKELY(VEC_SUB_HDR(p[0]) != VEC_ANY)) TH_GOTO(ip[1]);
   r0 = p[idx];
   TH_NEXT(2); }
-      case 261: { if (!((int64_t)r0 <  (int64_t)r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 262: { if (!((int64_t)r0 <= (int64_t)r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 263: { if (!((int64_t)r0 >  (int64_t)r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 264: { if (!((int64_t)r0 >= (int64_t)r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 265: { if (!(r0 == r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 266: { if (!(r0 != r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 267: { r0 = r4 + r0 - 1ULL; TH_NEXT(0); }
-      case 268: { r0 = r4 - r0 + 1ULL; TH_NEXT(0); }
-      case 269: { r0 = (uint64_t)((int64_t)r4 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 270: { r0 = r4 + r1 - 1ULL; TH_NEXT(0); }
-      case 271: { r0 = r4 - r1 + 1ULL; TH_NEXT(0); }
-      case 272: { r0 = (uint64_t)((int64_t)r4 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 273: { r0 = r4 + r2 - 1ULL; TH_NEXT(0); }
-      case 274: { r0 = r4 - r2 + 1ULL; TH_NEXT(0); }
-      case 275: { r0 = (uint64_t)((int64_t)r4 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 276: { r0 = r4 + r3 - 1ULL; TH_NEXT(0); }
-      case 277: { r0 = r4 - r3 + 1ULL; TH_NEXT(0); }
-      case 278: { r0 = (uint64_t)((int64_t)r4 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 279: { r0 = r4 + r4 - 1ULL; TH_NEXT(0); }
-      case 280: { r0 = r4 - r4 + 1ULL; TH_NEXT(0); }
-      case 281: { r0 = (uint64_t)((int64_t)r4 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 282: { x = r1; TH_NEXT(0); }
-      case 283: { r1 = x; TH_NEXT(0); }
-      case 284: { y = r1; TH_NEXT(0); }
-      case 285: { r1 = y; TH_NEXT(0); }
-      case 286: { r1 = (uint64_t)((int64_t)ip[0]); TH_NEXT(1); }
-      case 287: { r1 = (ip[0]); TH_NEXT(1); }
-      case 288: { r1 = (*(uint64_t *)((char *)fp + (int64_t)ip[0])); TH_NEXT(1); }
-      case 289: { (*(uint64_t *)((char *)fp + (int64_t)ip[0])) = r1; TH_NEXT(1); }
-      case 290: { if (r1 != EMPTY) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 291: { if (UNLIKELY(!IS_INT(r1))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 292: { if (UNLIKELY(!((int64_t)r1 <  (int64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
-      case 293: { if (UNLIKELY(!((int64_t)r1 <= (int64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
-      case 294: { if (UNLIKELY(!((int64_t)r1 >  (int64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
-      case 295: { if (UNLIKELY(!((int64_t)r1 >= (int64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
-      case 296: { if (UNLIKELY(!(r1 == (uint64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
-      case 297: { if (UNLIKELY(!(r1 != (uint64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
-      case 298: { r1 = r0; TH_NEXT(0); }
-      case 299: { r1 = r0 + ip[0]; TH_NEXT(1); }
-      case 300: { r1 = (r0 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
-      case 301: { r1 = P(r0)[1]; TH_NEXT(0); }
-      case 302: { r1 = P(r0)[2]; TH_NEXT(0); }
-      case 303: { r1 = *(V *)((char *)P(r0) + ((int64_t)ip[0])); TH_NEXT(1); }
-      case 304: {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
+      case 262: { if (!((int64_t)r0 <  (int64_t)r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 263: { if (!((int64_t)r0 <= (int64_t)r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 264: { if (!((int64_t)r0 >  (int64_t)r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 265: { if (!((int64_t)r0 >= (int64_t)r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 266: { if (!(r0 == r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 267: { if (!(r0 != r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 268: { r0 = r4 + r0 - 1ULL; TH_NEXT(0); }
+      case 269: { r0 = r4 - r0 + 1ULL; TH_NEXT(0); }
+      case 270: { r0 = (uint64_t)((int64_t)r4 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 271: { r0 = r4 + r1 - 1ULL; TH_NEXT(0); }
+      case 272: { r0 = r4 - r1 + 1ULL; TH_NEXT(0); }
+      case 273: { r0 = (uint64_t)((int64_t)r4 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 274: { r0 = r4 + r2 - 1ULL; TH_NEXT(0); }
+      case 275: { r0 = r4 - r2 + 1ULL; TH_NEXT(0); }
+      case 276: { r0 = (uint64_t)((int64_t)r4 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 277: { r0 = r4 + r3 - 1ULL; TH_NEXT(0); }
+      case 278: { r0 = r4 - r3 + 1ULL; TH_NEXT(0); }
+      case 279: { r0 = (uint64_t)((int64_t)r4 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 280: { r0 = r4 + r4 - 1ULL; TH_NEXT(0); }
+      case 281: { r0 = r4 - r4 + 1ULL; TH_NEXT(0); }
+      case 282: { r0 = (uint64_t)((int64_t)r4 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 283: { x = r1; TH_NEXT(0); }
+      case 284: { r1 = x; TH_NEXT(0); }
+      case 285: { y = r1; TH_NEXT(0); }
+      case 286: { r1 = y; TH_NEXT(0); }
+      case 287: { r1 = (uint64_t)((int64_t)ip[0]); TH_NEXT(1); }
+      case 288: { r1 = (ip[0]); TH_NEXT(1); }
+      case 289: { r1 = (*(uint64_t *)((char *)fp + (int64_t)ip[0])); TH_NEXT(1); }
+      case 290: { (*(uint64_t *)((char *)fp + (int64_t)ip[0])) = r1; TH_NEXT(1); }
+      case 291: { if (r1 != EMPTY) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 292: { if (UNLIKELY(!IS_INT(r1))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 293: { if (UNLIKELY(!((int64_t)r1 <  (int64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
+      case 294: { if (UNLIKELY(!((int64_t)r1 <= (int64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
+      case 295: { if (UNLIKELY(!((int64_t)r1 >  (int64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
+      case 296: { if (UNLIKELY(!((int64_t)r1 >= (int64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
+      case 297: { if (UNLIKELY(!(r1 == (uint64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
+      case 298: { if (UNLIKELY(!(r1 != (uint64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
+      case 299: { r1 = r0; TH_NEXT(0); }
+      case 300: { r1 = r0 + ip[0]; TH_NEXT(1); }
+      case 301: { r1 = (r0 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
+      case 302: { r1 = P(r0)[1]; TH_NEXT(0); }
+      case 303: { r1 = P(r0)[2]; TH_NEXT(0); }
+      case 304: { r1 = *(V *)((char *)P(r0) + ((int64_t)ip[0])); TH_NEXT(1); }
+      case 305: {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
   if (UNLIKELY(idx > VEC_LEN(r0))) TH_GOTO(ip[1]);
   V *p = S->arena + ((r0 >> 4) & 0x3fffffffULL);
   if (UNLIKELY(VEC_SUB_HDR(p[0]) != VEC_ANY)) TH_GOTO(ip[1]);
   r1 = p[idx];
   TH_NEXT(2); }
-      case 305: { if (!((int64_t)r1 <  (int64_t)r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 306: { if (!((int64_t)r1 <= (int64_t)r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 307: { if (!((int64_t)r1 >  (int64_t)r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 308: { if (!((int64_t)r1 >= (int64_t)r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 309: { if (!(r1 == r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 310: { if (!(r1 != r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 311: { r1 = r0 + r0 - 1ULL; TH_NEXT(0); }
-      case 312: { r1 = r0 - r0 + 1ULL; TH_NEXT(0); }
-      case 313: { r1 = (uint64_t)((int64_t)r0 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 314: { r1 = r0 + r1 - 1ULL; TH_NEXT(0); }
-      case 315: { r1 = r0 - r1 + 1ULL; TH_NEXT(0); }
-      case 316: { r1 = (uint64_t)((int64_t)r0 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 317: { r1 = r0 + r2 - 1ULL; TH_NEXT(0); }
-      case 318: { r1 = r0 - r2 + 1ULL; TH_NEXT(0); }
-      case 319: { r1 = (uint64_t)((int64_t)r0 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 320: { r1 = r0 + r3 - 1ULL; TH_NEXT(0); }
-      case 321: { r1 = r0 - r3 + 1ULL; TH_NEXT(0); }
-      case 322: { r1 = (uint64_t)((int64_t)r0 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 323: { r1 = r0 + r4 - 1ULL; TH_NEXT(0); }
-      case 324: { r1 = r0 - r4 + 1ULL; TH_NEXT(0); }
-      case 325: { r1 = (uint64_t)((int64_t)r0 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 326: { r1 = r1; TH_NEXT(0); }
-      case 327: { r1 = r1 + ip[0]; TH_NEXT(1); }
-      case 328: { r1 = (r1 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
-      case 329: { r1 = P(r1)[1]; TH_NEXT(0); }
-      case 330: { r1 = P(r1)[2]; TH_NEXT(0); }
-      case 331: { r1 = *(V *)((char *)P(r1) + ((int64_t)ip[0])); TH_NEXT(1); }
-      case 332: {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
+      case 306: { if (!((int64_t)r1 <  (int64_t)r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 307: { if (!((int64_t)r1 <= (int64_t)r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 308: { if (!((int64_t)r1 >  (int64_t)r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 309: { if (!((int64_t)r1 >= (int64_t)r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 310: { if (!(r1 == r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 311: { if (!(r1 != r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 312: { r1 = r0 + r0 - 1ULL; TH_NEXT(0); }
+      case 313: { r1 = r0 - r0 + 1ULL; TH_NEXT(0); }
+      case 314: { r1 = (uint64_t)((int64_t)r0 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 315: { r1 = r0 + r1 - 1ULL; TH_NEXT(0); }
+      case 316: { r1 = r0 - r1 + 1ULL; TH_NEXT(0); }
+      case 317: { r1 = (uint64_t)((int64_t)r0 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 318: { r1 = r0 + r2 - 1ULL; TH_NEXT(0); }
+      case 319: { r1 = r0 - r2 + 1ULL; TH_NEXT(0); }
+      case 320: { r1 = (uint64_t)((int64_t)r0 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 321: { r1 = r0 + r3 - 1ULL; TH_NEXT(0); }
+      case 322: { r1 = r0 - r3 + 1ULL; TH_NEXT(0); }
+      case 323: { r1 = (uint64_t)((int64_t)r0 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 324: { r1 = r0 + r4 - 1ULL; TH_NEXT(0); }
+      case 325: { r1 = r0 - r4 + 1ULL; TH_NEXT(0); }
+      case 326: { r1 = (uint64_t)((int64_t)r0 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 327: { r1 = r1; TH_NEXT(0); }
+      case 328: { r1 = r1 + ip[0]; TH_NEXT(1); }
+      case 329: { r1 = (r1 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
+      case 330: { r1 = P(r1)[1]; TH_NEXT(0); }
+      case 331: { r1 = P(r1)[2]; TH_NEXT(0); }
+      case 332: { r1 = *(V *)((char *)P(r1) + ((int64_t)ip[0])); TH_NEXT(1); }
+      case 333: {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
   if (UNLIKELY(idx > VEC_LEN(r1))) TH_GOTO(ip[1]);
   V *p = S->arena + ((r1 >> 4) & 0x3fffffffULL);
   if (UNLIKELY(VEC_SUB_HDR(p[0]) != VEC_ANY)) TH_GOTO(ip[1]);
   r1 = p[idx];
   TH_NEXT(2); }
-      case 333: { if (!((int64_t)r1 <  (int64_t)r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 334: { if (!((int64_t)r1 <= (int64_t)r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 335: { if (!((int64_t)r1 >  (int64_t)r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 336: { if (!((int64_t)r1 >= (int64_t)r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 337: { if (!(r1 == r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 338: { if (!(r1 != r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 339: { r1 = r1 + r0 - 1ULL; TH_NEXT(0); }
-      case 340: { r1 = r1 - r0 + 1ULL; TH_NEXT(0); }
-      case 341: { r1 = (uint64_t)((int64_t)r1 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 342: { r1 = r1 + r1 - 1ULL; TH_NEXT(0); }
-      case 343: { r1 = r1 - r1 + 1ULL; TH_NEXT(0); }
-      case 344: { r1 = (uint64_t)((int64_t)r1 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 345: { r1 = r1 + r2 - 1ULL; TH_NEXT(0); }
-      case 346: { r1 = r1 - r2 + 1ULL; TH_NEXT(0); }
-      case 347: { r1 = (uint64_t)((int64_t)r1 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 348: { r1 = r1 + r3 - 1ULL; TH_NEXT(0); }
-      case 349: { r1 = r1 - r3 + 1ULL; TH_NEXT(0); }
-      case 350: { r1 = (uint64_t)((int64_t)r1 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 351: { r1 = r1 + r4 - 1ULL; TH_NEXT(0); }
-      case 352: { r1 = r1 - r4 + 1ULL; TH_NEXT(0); }
-      case 353: { r1 = (uint64_t)((int64_t)r1 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 354: { r1 = r2; TH_NEXT(0); }
-      case 355: { r1 = r2 + ip[0]; TH_NEXT(1); }
-      case 356: { r1 = (r2 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
-      case 357: { r1 = P(r2)[1]; TH_NEXT(0); }
-      case 358: { r1 = P(r2)[2]; TH_NEXT(0); }
-      case 359: { r1 = *(V *)((char *)P(r2) + ((int64_t)ip[0])); TH_NEXT(1); }
-      case 360: {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
+      case 334: { if (!((int64_t)r1 <  (int64_t)r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 335: { if (!((int64_t)r1 <= (int64_t)r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 336: { if (!((int64_t)r1 >  (int64_t)r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 337: { if (!((int64_t)r1 >= (int64_t)r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 338: { if (!(r1 == r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 339: { if (!(r1 != r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 340: { r1 = r1 + r0 - 1ULL; TH_NEXT(0); }
+      case 341: { r1 = r1 - r0 + 1ULL; TH_NEXT(0); }
+      case 342: { r1 = (uint64_t)((int64_t)r1 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 343: { r1 = r1 + r1 - 1ULL; TH_NEXT(0); }
+      case 344: { r1 = r1 - r1 + 1ULL; TH_NEXT(0); }
+      case 345: { r1 = (uint64_t)((int64_t)r1 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 346: { r1 = r1 + r2 - 1ULL; TH_NEXT(0); }
+      case 347: { r1 = r1 - r2 + 1ULL; TH_NEXT(0); }
+      case 348: { r1 = (uint64_t)((int64_t)r1 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 349: { r1 = r1 + r3 - 1ULL; TH_NEXT(0); }
+      case 350: { r1 = r1 - r3 + 1ULL; TH_NEXT(0); }
+      case 351: { r1 = (uint64_t)((int64_t)r1 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 352: { r1 = r1 + r4 - 1ULL; TH_NEXT(0); }
+      case 353: { r1 = r1 - r4 + 1ULL; TH_NEXT(0); }
+      case 354: { r1 = (uint64_t)((int64_t)r1 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 355: { r1 = r2; TH_NEXT(0); }
+      case 356: { r1 = r2 + ip[0]; TH_NEXT(1); }
+      case 357: { r1 = (r2 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
+      case 358: { r1 = P(r2)[1]; TH_NEXT(0); }
+      case 359: { r1 = P(r2)[2]; TH_NEXT(0); }
+      case 360: { r1 = *(V *)((char *)P(r2) + ((int64_t)ip[0])); TH_NEXT(1); }
+      case 361: {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
   if (UNLIKELY(idx > VEC_LEN(r2))) TH_GOTO(ip[1]);
   V *p = S->arena + ((r2 >> 4) & 0x3fffffffULL);
   if (UNLIKELY(VEC_SUB_HDR(p[0]) != VEC_ANY)) TH_GOTO(ip[1]);
   r1 = p[idx];
   TH_NEXT(2); }
-      case 361: { if (!((int64_t)r1 <  (int64_t)r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 362: { if (!((int64_t)r1 <= (int64_t)r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 363: { if (!((int64_t)r1 >  (int64_t)r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 364: { if (!((int64_t)r1 >= (int64_t)r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 365: { if (!(r1 == r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 366: { if (!(r1 != r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 367: { r1 = r2 + r0 - 1ULL; TH_NEXT(0); }
-      case 368: { r1 = r2 - r0 + 1ULL; TH_NEXT(0); }
-      case 369: { r1 = (uint64_t)((int64_t)r2 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 370: { r1 = r2 + r1 - 1ULL; TH_NEXT(0); }
-      case 371: { r1 = r2 - r1 + 1ULL; TH_NEXT(0); }
-      case 372: { r1 = (uint64_t)((int64_t)r2 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 373: { r1 = r2 + r2 - 1ULL; TH_NEXT(0); }
-      case 374: { r1 = r2 - r2 + 1ULL; TH_NEXT(0); }
-      case 375: { r1 = (uint64_t)((int64_t)r2 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 376: { r1 = r2 + r3 - 1ULL; TH_NEXT(0); }
-      case 377: { r1 = r2 - r3 + 1ULL; TH_NEXT(0); }
-      case 378: { r1 = (uint64_t)((int64_t)r2 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 379: { r1 = r2 + r4 - 1ULL; TH_NEXT(0); }
-      case 380: { r1 = r2 - r4 + 1ULL; TH_NEXT(0); }
-      case 381: { r1 = (uint64_t)((int64_t)r2 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 382: { r1 = r3; TH_NEXT(0); }
-      case 383: { r1 = r3 + ip[0]; TH_NEXT(1); }
-      case 384: { r1 = (r3 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
-      case 385: { r1 = P(r3)[1]; TH_NEXT(0); }
-      case 386: { r1 = P(r3)[2]; TH_NEXT(0); }
-      case 387: { r1 = *(V *)((char *)P(r3) + ((int64_t)ip[0])); TH_NEXT(1); }
-      case 388: {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
+      case 362: { if (!((int64_t)r1 <  (int64_t)r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 363: { if (!((int64_t)r1 <= (int64_t)r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 364: { if (!((int64_t)r1 >  (int64_t)r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 365: { if (!((int64_t)r1 >= (int64_t)r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 366: { if (!(r1 == r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 367: { if (!(r1 != r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 368: { r1 = r2 + r0 - 1ULL; TH_NEXT(0); }
+      case 369: { r1 = r2 - r0 + 1ULL; TH_NEXT(0); }
+      case 370: { r1 = (uint64_t)((int64_t)r2 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 371: { r1 = r2 + r1 - 1ULL; TH_NEXT(0); }
+      case 372: { r1 = r2 - r1 + 1ULL; TH_NEXT(0); }
+      case 373: { r1 = (uint64_t)((int64_t)r2 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 374: { r1 = r2 + r2 - 1ULL; TH_NEXT(0); }
+      case 375: { r1 = r2 - r2 + 1ULL; TH_NEXT(0); }
+      case 376: { r1 = (uint64_t)((int64_t)r2 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 377: { r1 = r2 + r3 - 1ULL; TH_NEXT(0); }
+      case 378: { r1 = r2 - r3 + 1ULL; TH_NEXT(0); }
+      case 379: { r1 = (uint64_t)((int64_t)r2 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 380: { r1 = r2 + r4 - 1ULL; TH_NEXT(0); }
+      case 381: { r1 = r2 - r4 + 1ULL; TH_NEXT(0); }
+      case 382: { r1 = (uint64_t)((int64_t)r2 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 383: { r1 = r3; TH_NEXT(0); }
+      case 384: { r1 = r3 + ip[0]; TH_NEXT(1); }
+      case 385: { r1 = (r3 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
+      case 386: { r1 = P(r3)[1]; TH_NEXT(0); }
+      case 387: { r1 = P(r3)[2]; TH_NEXT(0); }
+      case 388: { r1 = *(V *)((char *)P(r3) + ((int64_t)ip[0])); TH_NEXT(1); }
+      case 389: {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
   if (UNLIKELY(idx > VEC_LEN(r3))) TH_GOTO(ip[1]);
   V *p = S->arena + ((r3 >> 4) & 0x3fffffffULL);
   if (UNLIKELY(VEC_SUB_HDR(p[0]) != VEC_ANY)) TH_GOTO(ip[1]);
   r1 = p[idx];
   TH_NEXT(2); }
-      case 389: { if (!((int64_t)r1 <  (int64_t)r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 390: { if (!((int64_t)r1 <= (int64_t)r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 391: { if (!((int64_t)r1 >  (int64_t)r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 392: { if (!((int64_t)r1 >= (int64_t)r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 393: { if (!(r1 == r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 394: { if (!(r1 != r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 395: { r1 = r3 + r0 - 1ULL; TH_NEXT(0); }
-      case 396: { r1 = r3 - r0 + 1ULL; TH_NEXT(0); }
-      case 397: { r1 = (uint64_t)((int64_t)r3 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 398: { r1 = r3 + r1 - 1ULL; TH_NEXT(0); }
-      case 399: { r1 = r3 - r1 + 1ULL; TH_NEXT(0); }
-      case 400: { r1 = (uint64_t)((int64_t)r3 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 401: { r1 = r3 + r2 - 1ULL; TH_NEXT(0); }
-      case 402: { r1 = r3 - r2 + 1ULL; TH_NEXT(0); }
-      case 403: { r1 = (uint64_t)((int64_t)r3 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 404: { r1 = r3 + r3 - 1ULL; TH_NEXT(0); }
-      case 405: { r1 = r3 - r3 + 1ULL; TH_NEXT(0); }
-      case 406: { r1 = (uint64_t)((int64_t)r3 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 407: { r1 = r3 + r4 - 1ULL; TH_NEXT(0); }
-      case 408: { r1 = r3 - r4 + 1ULL; TH_NEXT(0); }
-      case 409: { r1 = (uint64_t)((int64_t)r3 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 410: { r1 = r4; TH_NEXT(0); }
-      case 411: { r1 = r4 + ip[0]; TH_NEXT(1); }
-      case 412: { r1 = (r4 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
-      case 413: { r1 = P(r4)[1]; TH_NEXT(0); }
-      case 414: { r1 = P(r4)[2]; TH_NEXT(0); }
-      case 415: { r1 = *(V *)((char *)P(r4) + ((int64_t)ip[0])); TH_NEXT(1); }
-      case 416: {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
+      case 390: { if (!((int64_t)r1 <  (int64_t)r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 391: { if (!((int64_t)r1 <= (int64_t)r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 392: { if (!((int64_t)r1 >  (int64_t)r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 393: { if (!((int64_t)r1 >= (int64_t)r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 394: { if (!(r1 == r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 395: { if (!(r1 != r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 396: { r1 = r3 + r0 - 1ULL; TH_NEXT(0); }
+      case 397: { r1 = r3 - r0 + 1ULL; TH_NEXT(0); }
+      case 398: { r1 = (uint64_t)((int64_t)r3 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 399: { r1 = r3 + r1 - 1ULL; TH_NEXT(0); }
+      case 400: { r1 = r3 - r1 + 1ULL; TH_NEXT(0); }
+      case 401: { r1 = (uint64_t)((int64_t)r3 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 402: { r1 = r3 + r2 - 1ULL; TH_NEXT(0); }
+      case 403: { r1 = r3 - r2 + 1ULL; TH_NEXT(0); }
+      case 404: { r1 = (uint64_t)((int64_t)r3 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 405: { r1 = r3 + r3 - 1ULL; TH_NEXT(0); }
+      case 406: { r1 = r3 - r3 + 1ULL; TH_NEXT(0); }
+      case 407: { r1 = (uint64_t)((int64_t)r3 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 408: { r1 = r3 + r4 - 1ULL; TH_NEXT(0); }
+      case 409: { r1 = r3 - r4 + 1ULL; TH_NEXT(0); }
+      case 410: { r1 = (uint64_t)((int64_t)r3 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 411: { r1 = r4; TH_NEXT(0); }
+      case 412: { r1 = r4 + ip[0]; TH_NEXT(1); }
+      case 413: { r1 = (r4 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
+      case 414: { r1 = P(r4)[1]; TH_NEXT(0); }
+      case 415: { r1 = P(r4)[2]; TH_NEXT(0); }
+      case 416: { r1 = *(V *)((char *)P(r4) + ((int64_t)ip[0])); TH_NEXT(1); }
+      case 417: {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
   if (UNLIKELY(idx > VEC_LEN(r4))) TH_GOTO(ip[1]);
   V *p = S->arena + ((r4 >> 4) & 0x3fffffffULL);
   if (UNLIKELY(VEC_SUB_HDR(p[0]) != VEC_ANY)) TH_GOTO(ip[1]);
   r1 = p[idx];
   TH_NEXT(2); }
-      case 417: { if (!((int64_t)r1 <  (int64_t)r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 418: { if (!((int64_t)r1 <= (int64_t)r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 419: { if (!((int64_t)r1 >  (int64_t)r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 420: { if (!((int64_t)r1 >= (int64_t)r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 421: { if (!(r1 == r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 422: { if (!(r1 != r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 423: { r1 = r4 + r0 - 1ULL; TH_NEXT(0); }
-      case 424: { r1 = r4 - r0 + 1ULL; TH_NEXT(0); }
-      case 425: { r1 = (uint64_t)((int64_t)r4 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 426: { r1 = r4 + r1 - 1ULL; TH_NEXT(0); }
-      case 427: { r1 = r4 - r1 + 1ULL; TH_NEXT(0); }
-      case 428: { r1 = (uint64_t)((int64_t)r4 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 429: { r1 = r4 + r2 - 1ULL; TH_NEXT(0); }
-      case 430: { r1 = r4 - r2 + 1ULL; TH_NEXT(0); }
-      case 431: { r1 = (uint64_t)((int64_t)r4 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 432: { r1 = r4 + r3 - 1ULL; TH_NEXT(0); }
-      case 433: { r1 = r4 - r3 + 1ULL; TH_NEXT(0); }
-      case 434: { r1 = (uint64_t)((int64_t)r4 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 435: { r1 = r4 + r4 - 1ULL; TH_NEXT(0); }
-      case 436: { r1 = r4 - r4 + 1ULL; TH_NEXT(0); }
-      case 437: { r1 = (uint64_t)((int64_t)r4 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 438: { x = r2; TH_NEXT(0); }
-      case 439: { r2 = x; TH_NEXT(0); }
-      case 440: { y = r2; TH_NEXT(0); }
-      case 441: { r2 = y; TH_NEXT(0); }
-      case 442: { r2 = (uint64_t)((int64_t)ip[0]); TH_NEXT(1); }
-      case 443: { r2 = (ip[0]); TH_NEXT(1); }
-      case 444: { r2 = (*(uint64_t *)((char *)fp + (int64_t)ip[0])); TH_NEXT(1); }
-      case 445: { (*(uint64_t *)((char *)fp + (int64_t)ip[0])) = r2; TH_NEXT(1); }
-      case 446: { if (r2 != EMPTY) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 447: { if (UNLIKELY(!IS_INT(r2))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 448: { if (UNLIKELY(!((int64_t)r2 <  (int64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
-      case 449: { if (UNLIKELY(!((int64_t)r2 <= (int64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
-      case 450: { if (UNLIKELY(!((int64_t)r2 >  (int64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
-      case 451: { if (UNLIKELY(!((int64_t)r2 >= (int64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
-      case 452: { if (UNLIKELY(!(r2 == (uint64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
-      case 453: { if (UNLIKELY(!(r2 != (uint64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
-      case 454: { r2 = r0; TH_NEXT(0); }
-      case 455: { r2 = r0 + ip[0]; TH_NEXT(1); }
-      case 456: { r2 = (r0 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
-      case 457: { r2 = P(r0)[1]; TH_NEXT(0); }
-      case 458: { r2 = P(r0)[2]; TH_NEXT(0); }
-      case 459: { r2 = *(V *)((char *)P(r0) + ((int64_t)ip[0])); TH_NEXT(1); }
-      case 460: {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
+      case 418: { if (!((int64_t)r1 <  (int64_t)r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 419: { if (!((int64_t)r1 <= (int64_t)r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 420: { if (!((int64_t)r1 >  (int64_t)r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 421: { if (!((int64_t)r1 >= (int64_t)r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 422: { if (!(r1 == r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 423: { if (!(r1 != r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 424: { r1 = r4 + r0 - 1ULL; TH_NEXT(0); }
+      case 425: { r1 = r4 - r0 + 1ULL; TH_NEXT(0); }
+      case 426: { r1 = (uint64_t)((int64_t)r4 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 427: { r1 = r4 + r1 - 1ULL; TH_NEXT(0); }
+      case 428: { r1 = r4 - r1 + 1ULL; TH_NEXT(0); }
+      case 429: { r1 = (uint64_t)((int64_t)r4 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 430: { r1 = r4 + r2 - 1ULL; TH_NEXT(0); }
+      case 431: { r1 = r4 - r2 + 1ULL; TH_NEXT(0); }
+      case 432: { r1 = (uint64_t)((int64_t)r4 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 433: { r1 = r4 + r3 - 1ULL; TH_NEXT(0); }
+      case 434: { r1 = r4 - r3 + 1ULL; TH_NEXT(0); }
+      case 435: { r1 = (uint64_t)((int64_t)r4 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 436: { r1 = r4 + r4 - 1ULL; TH_NEXT(0); }
+      case 437: { r1 = r4 - r4 + 1ULL; TH_NEXT(0); }
+      case 438: { r1 = (uint64_t)((int64_t)r4 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 439: { x = r2; TH_NEXT(0); }
+      case 440: { r2 = x; TH_NEXT(0); }
+      case 441: { y = r2; TH_NEXT(0); }
+      case 442: { r2 = y; TH_NEXT(0); }
+      case 443: { r2 = (uint64_t)((int64_t)ip[0]); TH_NEXT(1); }
+      case 444: { r2 = (ip[0]); TH_NEXT(1); }
+      case 445: { r2 = (*(uint64_t *)((char *)fp + (int64_t)ip[0])); TH_NEXT(1); }
+      case 446: { (*(uint64_t *)((char *)fp + (int64_t)ip[0])) = r2; TH_NEXT(1); }
+      case 447: { if (r2 != EMPTY) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 448: { if (UNLIKELY(!IS_INT(r2))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 449: { if (UNLIKELY(!((int64_t)r2 <  (int64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
+      case 450: { if (UNLIKELY(!((int64_t)r2 <= (int64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
+      case 451: { if (UNLIKELY(!((int64_t)r2 >  (int64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
+      case 452: { if (UNLIKELY(!((int64_t)r2 >= (int64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
+      case 453: { if (UNLIKELY(!(r2 == (uint64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
+      case 454: { if (UNLIKELY(!(r2 != (uint64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
+      case 455: { r2 = r0; TH_NEXT(0); }
+      case 456: { r2 = r0 + ip[0]; TH_NEXT(1); }
+      case 457: { r2 = (r0 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
+      case 458: { r2 = P(r0)[1]; TH_NEXT(0); }
+      case 459: { r2 = P(r0)[2]; TH_NEXT(0); }
+      case 460: { r2 = *(V *)((char *)P(r0) + ((int64_t)ip[0])); TH_NEXT(1); }
+      case 461: {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
   if (UNLIKELY(idx > VEC_LEN(r0))) TH_GOTO(ip[1]);
   V *p = S->arena + ((r0 >> 4) & 0x3fffffffULL);
   if (UNLIKELY(VEC_SUB_HDR(p[0]) != VEC_ANY)) TH_GOTO(ip[1]);
   r2 = p[idx];
   TH_NEXT(2); }
-      case 461: { if (!((int64_t)r2 <  (int64_t)r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 462: { if (!((int64_t)r2 <= (int64_t)r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 463: { if (!((int64_t)r2 >  (int64_t)r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 464: { if (!((int64_t)r2 >= (int64_t)r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 465: { if (!(r2 == r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 466: { if (!(r2 != r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 467: { r2 = r0 + r0 - 1ULL; TH_NEXT(0); }
-      case 468: { r2 = r0 - r0 + 1ULL; TH_NEXT(0); }
-      case 469: { r2 = (uint64_t)((int64_t)r0 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 470: { r2 = r0 + r1 - 1ULL; TH_NEXT(0); }
-      case 471: { r2 = r0 - r1 + 1ULL; TH_NEXT(0); }
-      case 472: { r2 = (uint64_t)((int64_t)r0 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 473: { r2 = r0 + r2 - 1ULL; TH_NEXT(0); }
-      case 474: { r2 = r0 - r2 + 1ULL; TH_NEXT(0); }
-      case 475: { r2 = (uint64_t)((int64_t)r0 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 476: { r2 = r0 + r3 - 1ULL; TH_NEXT(0); }
-      case 477: { r2 = r0 - r3 + 1ULL; TH_NEXT(0); }
-      case 478: { r2 = (uint64_t)((int64_t)r0 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 479: { r2 = r0 + r4 - 1ULL; TH_NEXT(0); }
-      case 480: { r2 = r0 - r4 + 1ULL; TH_NEXT(0); }
-      case 481: { r2 = (uint64_t)((int64_t)r0 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 482: { r2 = r1; TH_NEXT(0); }
-      case 483: { r2 = r1 + ip[0]; TH_NEXT(1); }
-      case 484: { r2 = (r1 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
-      case 485: { r2 = P(r1)[1]; TH_NEXT(0); }
-      case 486: { r2 = P(r1)[2]; TH_NEXT(0); }
-      case 487: { r2 = *(V *)((char *)P(r1) + ((int64_t)ip[0])); TH_NEXT(1); }
-      case 488: {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
+      case 462: { if (!((int64_t)r2 <  (int64_t)r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 463: { if (!((int64_t)r2 <= (int64_t)r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 464: { if (!((int64_t)r2 >  (int64_t)r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 465: { if (!((int64_t)r2 >= (int64_t)r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 466: { if (!(r2 == r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 467: { if (!(r2 != r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 468: { r2 = r0 + r0 - 1ULL; TH_NEXT(0); }
+      case 469: { r2 = r0 - r0 + 1ULL; TH_NEXT(0); }
+      case 470: { r2 = (uint64_t)((int64_t)r0 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 471: { r2 = r0 + r1 - 1ULL; TH_NEXT(0); }
+      case 472: { r2 = r0 - r1 + 1ULL; TH_NEXT(0); }
+      case 473: { r2 = (uint64_t)((int64_t)r0 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 474: { r2 = r0 + r2 - 1ULL; TH_NEXT(0); }
+      case 475: { r2 = r0 - r2 + 1ULL; TH_NEXT(0); }
+      case 476: { r2 = (uint64_t)((int64_t)r0 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 477: { r2 = r0 + r3 - 1ULL; TH_NEXT(0); }
+      case 478: { r2 = r0 - r3 + 1ULL; TH_NEXT(0); }
+      case 479: { r2 = (uint64_t)((int64_t)r0 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 480: { r2 = r0 + r4 - 1ULL; TH_NEXT(0); }
+      case 481: { r2 = r0 - r4 + 1ULL; TH_NEXT(0); }
+      case 482: { r2 = (uint64_t)((int64_t)r0 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 483: { r2 = r1; TH_NEXT(0); }
+      case 484: { r2 = r1 + ip[0]; TH_NEXT(1); }
+      case 485: { r2 = (r1 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
+      case 486: { r2 = P(r1)[1]; TH_NEXT(0); }
+      case 487: { r2 = P(r1)[2]; TH_NEXT(0); }
+      case 488: { r2 = *(V *)((char *)P(r1) + ((int64_t)ip[0])); TH_NEXT(1); }
+      case 489: {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
   if (UNLIKELY(idx > VEC_LEN(r1))) TH_GOTO(ip[1]);
   V *p = S->arena + ((r1 >> 4) & 0x3fffffffULL);
   if (UNLIKELY(VEC_SUB_HDR(p[0]) != VEC_ANY)) TH_GOTO(ip[1]);
   r2 = p[idx];
   TH_NEXT(2); }
-      case 489: { if (!((int64_t)r2 <  (int64_t)r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 490: { if (!((int64_t)r2 <= (int64_t)r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 491: { if (!((int64_t)r2 >  (int64_t)r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 492: { if (!((int64_t)r2 >= (int64_t)r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 493: { if (!(r2 == r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 494: { if (!(r2 != r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 495: { r2 = r1 + r0 - 1ULL; TH_NEXT(0); }
-      case 496: { r2 = r1 - r0 + 1ULL; TH_NEXT(0); }
-      case 497: { r2 = (uint64_t)((int64_t)r1 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 498: { r2 = r1 + r1 - 1ULL; TH_NEXT(0); }
-      case 499: { r2 = r1 - r1 + 1ULL; TH_NEXT(0); }
-      case 500: { r2 = (uint64_t)((int64_t)r1 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 501: { r2 = r1 + r2 - 1ULL; TH_NEXT(0); }
-      case 502: { r2 = r1 - r2 + 1ULL; TH_NEXT(0); }
-      case 503: { r2 = (uint64_t)((int64_t)r1 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 504: { r2 = r1 + r3 - 1ULL; TH_NEXT(0); }
-      case 505: { r2 = r1 - r3 + 1ULL; TH_NEXT(0); }
-      case 506: { r2 = (uint64_t)((int64_t)r1 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 507: { r2 = r1 + r4 - 1ULL; TH_NEXT(0); }
-      case 508: { r2 = r1 - r4 + 1ULL; TH_NEXT(0); }
-      case 509: { r2 = (uint64_t)((int64_t)r1 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 510: { r2 = r2; TH_NEXT(0); }
-      case 511: { r2 = r2 + ip[0]; TH_NEXT(1); }
-      case 512: { r2 = (r2 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
-      case 513: { r2 = P(r2)[1]; TH_NEXT(0); }
-      case 514: { r2 = P(r2)[2]; TH_NEXT(0); }
-      case 515: { r2 = *(V *)((char *)P(r2) + ((int64_t)ip[0])); TH_NEXT(1); }
-      case 516: {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
+      case 490: { if (!((int64_t)r2 <  (int64_t)r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 491: { if (!((int64_t)r2 <= (int64_t)r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 492: { if (!((int64_t)r2 >  (int64_t)r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 493: { if (!((int64_t)r2 >= (int64_t)r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 494: { if (!(r2 == r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 495: { if (!(r2 != r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 496: { r2 = r1 + r0 - 1ULL; TH_NEXT(0); }
+      case 497: { r2 = r1 - r0 + 1ULL; TH_NEXT(0); }
+      case 498: { r2 = (uint64_t)((int64_t)r1 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 499: { r2 = r1 + r1 - 1ULL; TH_NEXT(0); }
+      case 500: { r2 = r1 - r1 + 1ULL; TH_NEXT(0); }
+      case 501: { r2 = (uint64_t)((int64_t)r1 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 502: { r2 = r1 + r2 - 1ULL; TH_NEXT(0); }
+      case 503: { r2 = r1 - r2 + 1ULL; TH_NEXT(0); }
+      case 504: { r2 = (uint64_t)((int64_t)r1 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 505: { r2 = r1 + r3 - 1ULL; TH_NEXT(0); }
+      case 506: { r2 = r1 - r3 + 1ULL; TH_NEXT(0); }
+      case 507: { r2 = (uint64_t)((int64_t)r1 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 508: { r2 = r1 + r4 - 1ULL; TH_NEXT(0); }
+      case 509: { r2 = r1 - r4 + 1ULL; TH_NEXT(0); }
+      case 510: { r2 = (uint64_t)((int64_t)r1 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 511: { r2 = r2; TH_NEXT(0); }
+      case 512: { r2 = r2 + ip[0]; TH_NEXT(1); }
+      case 513: { r2 = (r2 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
+      case 514: { r2 = P(r2)[1]; TH_NEXT(0); }
+      case 515: { r2 = P(r2)[2]; TH_NEXT(0); }
+      case 516: { r2 = *(V *)((char *)P(r2) + ((int64_t)ip[0])); TH_NEXT(1); }
+      case 517: {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
   if (UNLIKELY(idx > VEC_LEN(r2))) TH_GOTO(ip[1]);
   V *p = S->arena + ((r2 >> 4) & 0x3fffffffULL);
   if (UNLIKELY(VEC_SUB_HDR(p[0]) != VEC_ANY)) TH_GOTO(ip[1]);
   r2 = p[idx];
   TH_NEXT(2); }
-      case 517: { if (!((int64_t)r2 <  (int64_t)r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 518: { if (!((int64_t)r2 <= (int64_t)r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 519: { if (!((int64_t)r2 >  (int64_t)r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 520: { if (!((int64_t)r2 >= (int64_t)r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 521: { if (!(r2 == r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 522: { if (!(r2 != r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 523: { r2 = r2 + r0 - 1ULL; TH_NEXT(0); }
-      case 524: { r2 = r2 - r0 + 1ULL; TH_NEXT(0); }
-      case 525: { r2 = (uint64_t)((int64_t)r2 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 526: { r2 = r2 + r1 - 1ULL; TH_NEXT(0); }
-      case 527: { r2 = r2 - r1 + 1ULL; TH_NEXT(0); }
-      case 528: { r2 = (uint64_t)((int64_t)r2 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 529: { r2 = r2 + r2 - 1ULL; TH_NEXT(0); }
-      case 530: { r2 = r2 - r2 + 1ULL; TH_NEXT(0); }
-      case 531: { r2 = (uint64_t)((int64_t)r2 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 532: { r2 = r2 + r3 - 1ULL; TH_NEXT(0); }
-      case 533: { r2 = r2 - r3 + 1ULL; TH_NEXT(0); }
-      case 534: { r2 = (uint64_t)((int64_t)r2 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 535: { r2 = r2 + r4 - 1ULL; TH_NEXT(0); }
-      case 536: { r2 = r2 - r4 + 1ULL; TH_NEXT(0); }
-      case 537: { r2 = (uint64_t)((int64_t)r2 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 538: { r2 = r3; TH_NEXT(0); }
-      case 539: { r2 = r3 + ip[0]; TH_NEXT(1); }
-      case 540: { r2 = (r3 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
-      case 541: { r2 = P(r3)[1]; TH_NEXT(0); }
-      case 542: { r2 = P(r3)[2]; TH_NEXT(0); }
-      case 543: { r2 = *(V *)((char *)P(r3) + ((int64_t)ip[0])); TH_NEXT(1); }
-      case 544: {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
+      case 518: { if (!((int64_t)r2 <  (int64_t)r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 519: { if (!((int64_t)r2 <= (int64_t)r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 520: { if (!((int64_t)r2 >  (int64_t)r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 521: { if (!((int64_t)r2 >= (int64_t)r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 522: { if (!(r2 == r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 523: { if (!(r2 != r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 524: { r2 = r2 + r0 - 1ULL; TH_NEXT(0); }
+      case 525: { r2 = r2 - r0 + 1ULL; TH_NEXT(0); }
+      case 526: { r2 = (uint64_t)((int64_t)r2 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 527: { r2 = r2 + r1 - 1ULL; TH_NEXT(0); }
+      case 528: { r2 = r2 - r1 + 1ULL; TH_NEXT(0); }
+      case 529: { r2 = (uint64_t)((int64_t)r2 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 530: { r2 = r2 + r2 - 1ULL; TH_NEXT(0); }
+      case 531: { r2 = r2 - r2 + 1ULL; TH_NEXT(0); }
+      case 532: { r2 = (uint64_t)((int64_t)r2 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 533: { r2 = r2 + r3 - 1ULL; TH_NEXT(0); }
+      case 534: { r2 = r2 - r3 + 1ULL; TH_NEXT(0); }
+      case 535: { r2 = (uint64_t)((int64_t)r2 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 536: { r2 = r2 + r4 - 1ULL; TH_NEXT(0); }
+      case 537: { r2 = r2 - r4 + 1ULL; TH_NEXT(0); }
+      case 538: { r2 = (uint64_t)((int64_t)r2 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 539: { r2 = r3; TH_NEXT(0); }
+      case 540: { r2 = r3 + ip[0]; TH_NEXT(1); }
+      case 541: { r2 = (r3 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
+      case 542: { r2 = P(r3)[1]; TH_NEXT(0); }
+      case 543: { r2 = P(r3)[2]; TH_NEXT(0); }
+      case 544: { r2 = *(V *)((char *)P(r3) + ((int64_t)ip[0])); TH_NEXT(1); }
+      case 545: {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
   if (UNLIKELY(idx > VEC_LEN(r3))) TH_GOTO(ip[1]);
   V *p = S->arena + ((r3 >> 4) & 0x3fffffffULL);
   if (UNLIKELY(VEC_SUB_HDR(p[0]) != VEC_ANY)) TH_GOTO(ip[1]);
   r2 = p[idx];
   TH_NEXT(2); }
-      case 545: { if (!((int64_t)r2 <  (int64_t)r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 546: { if (!((int64_t)r2 <= (int64_t)r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 547: { if (!((int64_t)r2 >  (int64_t)r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 548: { if (!((int64_t)r2 >= (int64_t)r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 549: { if (!(r2 == r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 550: { if (!(r2 != r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 551: { r2 = r3 + r0 - 1ULL; TH_NEXT(0); }
-      case 552: { r2 = r3 - r0 + 1ULL; TH_NEXT(0); }
-      case 553: { r2 = (uint64_t)((int64_t)r3 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 554: { r2 = r3 + r1 - 1ULL; TH_NEXT(0); }
-      case 555: { r2 = r3 - r1 + 1ULL; TH_NEXT(0); }
-      case 556: { r2 = (uint64_t)((int64_t)r3 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 557: { r2 = r3 + r2 - 1ULL; TH_NEXT(0); }
-      case 558: { r2 = r3 - r2 + 1ULL; TH_NEXT(0); }
-      case 559: { r2 = (uint64_t)((int64_t)r3 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 560: { r2 = r3 + r3 - 1ULL; TH_NEXT(0); }
-      case 561: { r2 = r3 - r3 + 1ULL; TH_NEXT(0); }
-      case 562: { r2 = (uint64_t)((int64_t)r3 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 563: { r2 = r3 + r4 - 1ULL; TH_NEXT(0); }
-      case 564: { r2 = r3 - r4 + 1ULL; TH_NEXT(0); }
-      case 565: { r2 = (uint64_t)((int64_t)r3 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 566: { r2 = r4; TH_NEXT(0); }
-      case 567: { r2 = r4 + ip[0]; TH_NEXT(1); }
-      case 568: { r2 = (r4 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
-      case 569: { r2 = P(r4)[1]; TH_NEXT(0); }
-      case 570: { r2 = P(r4)[2]; TH_NEXT(0); }
-      case 571: { r2 = *(V *)((char *)P(r4) + ((int64_t)ip[0])); TH_NEXT(1); }
-      case 572: {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
+      case 546: { if (!((int64_t)r2 <  (int64_t)r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 547: { if (!((int64_t)r2 <= (int64_t)r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 548: { if (!((int64_t)r2 >  (int64_t)r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 549: { if (!((int64_t)r2 >= (int64_t)r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 550: { if (!(r2 == r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 551: { if (!(r2 != r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 552: { r2 = r3 + r0 - 1ULL; TH_NEXT(0); }
+      case 553: { r2 = r3 - r0 + 1ULL; TH_NEXT(0); }
+      case 554: { r2 = (uint64_t)((int64_t)r3 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 555: { r2 = r3 + r1 - 1ULL; TH_NEXT(0); }
+      case 556: { r2 = r3 - r1 + 1ULL; TH_NEXT(0); }
+      case 557: { r2 = (uint64_t)((int64_t)r3 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 558: { r2 = r3 + r2 - 1ULL; TH_NEXT(0); }
+      case 559: { r2 = r3 - r2 + 1ULL; TH_NEXT(0); }
+      case 560: { r2 = (uint64_t)((int64_t)r3 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 561: { r2 = r3 + r3 - 1ULL; TH_NEXT(0); }
+      case 562: { r2 = r3 - r3 + 1ULL; TH_NEXT(0); }
+      case 563: { r2 = (uint64_t)((int64_t)r3 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 564: { r2 = r3 + r4 - 1ULL; TH_NEXT(0); }
+      case 565: { r2 = r3 - r4 + 1ULL; TH_NEXT(0); }
+      case 566: { r2 = (uint64_t)((int64_t)r3 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 567: { r2 = r4; TH_NEXT(0); }
+      case 568: { r2 = r4 + ip[0]; TH_NEXT(1); }
+      case 569: { r2 = (r4 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
+      case 570: { r2 = P(r4)[1]; TH_NEXT(0); }
+      case 571: { r2 = P(r4)[2]; TH_NEXT(0); }
+      case 572: { r2 = *(V *)((char *)P(r4) + ((int64_t)ip[0])); TH_NEXT(1); }
+      case 573: {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
   if (UNLIKELY(idx > VEC_LEN(r4))) TH_GOTO(ip[1]);
   V *p = S->arena + ((r4 >> 4) & 0x3fffffffULL);
   if (UNLIKELY(VEC_SUB_HDR(p[0]) != VEC_ANY)) TH_GOTO(ip[1]);
   r2 = p[idx];
   TH_NEXT(2); }
-      case 573: { if (!((int64_t)r2 <  (int64_t)r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 574: { if (!((int64_t)r2 <= (int64_t)r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 575: { if (!((int64_t)r2 >  (int64_t)r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 576: { if (!((int64_t)r2 >= (int64_t)r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 577: { if (!(r2 == r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 578: { if (!(r2 != r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 579: { r2 = r4 + r0 - 1ULL; TH_NEXT(0); }
-      case 580: { r2 = r4 - r0 + 1ULL; TH_NEXT(0); }
-      case 581: { r2 = (uint64_t)((int64_t)r4 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 582: { r2 = r4 + r1 - 1ULL; TH_NEXT(0); }
-      case 583: { r2 = r4 - r1 + 1ULL; TH_NEXT(0); }
-      case 584: { r2 = (uint64_t)((int64_t)r4 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 585: { r2 = r4 + r2 - 1ULL; TH_NEXT(0); }
-      case 586: { r2 = r4 - r2 + 1ULL; TH_NEXT(0); }
-      case 587: { r2 = (uint64_t)((int64_t)r4 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 588: { r2 = r4 + r3 - 1ULL; TH_NEXT(0); }
-      case 589: { r2 = r4 - r3 + 1ULL; TH_NEXT(0); }
-      case 590: { r2 = (uint64_t)((int64_t)r4 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 591: { r2 = r4 + r4 - 1ULL; TH_NEXT(0); }
-      case 592: { r2 = r4 - r4 + 1ULL; TH_NEXT(0); }
-      case 593: { r2 = (uint64_t)((int64_t)r4 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 594: { x = r3; TH_NEXT(0); }
-      case 595: { r3 = x; TH_NEXT(0); }
-      case 596: { y = r3; TH_NEXT(0); }
-      case 597: { r3 = y; TH_NEXT(0); }
-      case 598: { r3 = (uint64_t)((int64_t)ip[0]); TH_NEXT(1); }
-      case 599: { r3 = (ip[0]); TH_NEXT(1); }
-      case 600: { r3 = (*(uint64_t *)((char *)fp + (int64_t)ip[0])); TH_NEXT(1); }
-      case 601: { (*(uint64_t *)((char *)fp + (int64_t)ip[0])) = r3; TH_NEXT(1); }
-      case 602: { if (r3 != EMPTY) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 603: { if (UNLIKELY(!IS_INT(r3))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 604: { if (UNLIKELY(!((int64_t)r3 <  (int64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
-      case 605: { if (UNLIKELY(!((int64_t)r3 <= (int64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
-      case 606: { if (UNLIKELY(!((int64_t)r3 >  (int64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
-      case 607: { if (UNLIKELY(!((int64_t)r3 >= (int64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
-      case 608: { if (UNLIKELY(!(r3 == (uint64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
-      case 609: { if (UNLIKELY(!(r3 != (uint64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
-      case 610: { r3 = r0; TH_NEXT(0); }
-      case 611: { r3 = r0 + ip[0]; TH_NEXT(1); }
-      case 612: { r3 = (r0 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
-      case 613: { r3 = P(r0)[1]; TH_NEXT(0); }
-      case 614: { r3 = P(r0)[2]; TH_NEXT(0); }
-      case 615: { r3 = *(V *)((char *)P(r0) + ((int64_t)ip[0])); TH_NEXT(1); }
-      case 616: {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
+      case 574: { if (!((int64_t)r2 <  (int64_t)r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 575: { if (!((int64_t)r2 <= (int64_t)r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 576: { if (!((int64_t)r2 >  (int64_t)r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 577: { if (!((int64_t)r2 >= (int64_t)r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 578: { if (!(r2 == r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 579: { if (!(r2 != r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 580: { r2 = r4 + r0 - 1ULL; TH_NEXT(0); }
+      case 581: { r2 = r4 - r0 + 1ULL; TH_NEXT(0); }
+      case 582: { r2 = (uint64_t)((int64_t)r4 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 583: { r2 = r4 + r1 - 1ULL; TH_NEXT(0); }
+      case 584: { r2 = r4 - r1 + 1ULL; TH_NEXT(0); }
+      case 585: { r2 = (uint64_t)((int64_t)r4 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 586: { r2 = r4 + r2 - 1ULL; TH_NEXT(0); }
+      case 587: { r2 = r4 - r2 + 1ULL; TH_NEXT(0); }
+      case 588: { r2 = (uint64_t)((int64_t)r4 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 589: { r2 = r4 + r3 - 1ULL; TH_NEXT(0); }
+      case 590: { r2 = r4 - r3 + 1ULL; TH_NEXT(0); }
+      case 591: { r2 = (uint64_t)((int64_t)r4 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 592: { r2 = r4 + r4 - 1ULL; TH_NEXT(0); }
+      case 593: { r2 = r4 - r4 + 1ULL; TH_NEXT(0); }
+      case 594: { r2 = (uint64_t)((int64_t)r4 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 595: { x = r3; TH_NEXT(0); }
+      case 596: { r3 = x; TH_NEXT(0); }
+      case 597: { y = r3; TH_NEXT(0); }
+      case 598: { r3 = y; TH_NEXT(0); }
+      case 599: { r3 = (uint64_t)((int64_t)ip[0]); TH_NEXT(1); }
+      case 600: { r3 = (ip[0]); TH_NEXT(1); }
+      case 601: { r3 = (*(uint64_t *)((char *)fp + (int64_t)ip[0])); TH_NEXT(1); }
+      case 602: { (*(uint64_t *)((char *)fp + (int64_t)ip[0])) = r3; TH_NEXT(1); }
+      case 603: { if (r3 != EMPTY) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 604: { if (UNLIKELY(!IS_INT(r3))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 605: { if (UNLIKELY(!((int64_t)r3 <  (int64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
+      case 606: { if (UNLIKELY(!((int64_t)r3 <= (int64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
+      case 607: { if (UNLIKELY(!((int64_t)r3 >  (int64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
+      case 608: { if (UNLIKELY(!((int64_t)r3 >= (int64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
+      case 609: { if (UNLIKELY(!(r3 == (uint64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
+      case 610: { if (UNLIKELY(!(r3 != (uint64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
+      case 611: { r3 = r0; TH_NEXT(0); }
+      case 612: { r3 = r0 + ip[0]; TH_NEXT(1); }
+      case 613: { r3 = (r0 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
+      case 614: { r3 = P(r0)[1]; TH_NEXT(0); }
+      case 615: { r3 = P(r0)[2]; TH_NEXT(0); }
+      case 616: { r3 = *(V *)((char *)P(r0) + ((int64_t)ip[0])); TH_NEXT(1); }
+      case 617: {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
   if (UNLIKELY(idx > VEC_LEN(r0))) TH_GOTO(ip[1]);
   V *p = S->arena + ((r0 >> 4) & 0x3fffffffULL);
   if (UNLIKELY(VEC_SUB_HDR(p[0]) != VEC_ANY)) TH_GOTO(ip[1]);
   r3 = p[idx];
   TH_NEXT(2); }
-      case 617: { if (!((int64_t)r3 <  (int64_t)r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 618: { if (!((int64_t)r3 <= (int64_t)r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 619: { if (!((int64_t)r3 >  (int64_t)r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 620: { if (!((int64_t)r3 >= (int64_t)r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 621: { if (!(r3 == r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 622: { if (!(r3 != r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 623: { r3 = r0 + r0 - 1ULL; TH_NEXT(0); }
-      case 624: { r3 = r0 - r0 + 1ULL; TH_NEXT(0); }
-      case 625: { r3 = (uint64_t)((int64_t)r0 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 626: { r3 = r0 + r1 - 1ULL; TH_NEXT(0); }
-      case 627: { r3 = r0 - r1 + 1ULL; TH_NEXT(0); }
-      case 628: { r3 = (uint64_t)((int64_t)r0 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 629: { r3 = r0 + r2 - 1ULL; TH_NEXT(0); }
-      case 630: { r3 = r0 - r2 + 1ULL; TH_NEXT(0); }
-      case 631: { r3 = (uint64_t)((int64_t)r0 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 632: { r3 = r0 + r3 - 1ULL; TH_NEXT(0); }
-      case 633: { r3 = r0 - r3 + 1ULL; TH_NEXT(0); }
-      case 634: { r3 = (uint64_t)((int64_t)r0 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 635: { r3 = r0 + r4 - 1ULL; TH_NEXT(0); }
-      case 636: { r3 = r0 - r4 + 1ULL; TH_NEXT(0); }
-      case 637: { r3 = (uint64_t)((int64_t)r0 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 638: { r3 = r1; TH_NEXT(0); }
-      case 639: { r3 = r1 + ip[0]; TH_NEXT(1); }
-      case 640: { r3 = (r1 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
-      case 641: { r3 = P(r1)[1]; TH_NEXT(0); }
-      case 642: { r3 = P(r1)[2]; TH_NEXT(0); }
-      case 643: { r3 = *(V *)((char *)P(r1) + ((int64_t)ip[0])); TH_NEXT(1); }
-      case 644: {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
+      case 618: { if (!((int64_t)r3 <  (int64_t)r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 619: { if (!((int64_t)r3 <= (int64_t)r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 620: { if (!((int64_t)r3 >  (int64_t)r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 621: { if (!((int64_t)r3 >= (int64_t)r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 622: { if (!(r3 == r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 623: { if (!(r3 != r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 624: { r3 = r0 + r0 - 1ULL; TH_NEXT(0); }
+      case 625: { r3 = r0 - r0 + 1ULL; TH_NEXT(0); }
+      case 626: { r3 = (uint64_t)((int64_t)r0 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 627: { r3 = r0 + r1 - 1ULL; TH_NEXT(0); }
+      case 628: { r3 = r0 - r1 + 1ULL; TH_NEXT(0); }
+      case 629: { r3 = (uint64_t)((int64_t)r0 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 630: { r3 = r0 + r2 - 1ULL; TH_NEXT(0); }
+      case 631: { r3 = r0 - r2 + 1ULL; TH_NEXT(0); }
+      case 632: { r3 = (uint64_t)((int64_t)r0 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 633: { r3 = r0 + r3 - 1ULL; TH_NEXT(0); }
+      case 634: { r3 = r0 - r3 + 1ULL; TH_NEXT(0); }
+      case 635: { r3 = (uint64_t)((int64_t)r0 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 636: { r3 = r0 + r4 - 1ULL; TH_NEXT(0); }
+      case 637: { r3 = r0 - r4 + 1ULL; TH_NEXT(0); }
+      case 638: { r3 = (uint64_t)((int64_t)r0 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 639: { r3 = r1; TH_NEXT(0); }
+      case 640: { r3 = r1 + ip[0]; TH_NEXT(1); }
+      case 641: { r3 = (r1 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
+      case 642: { r3 = P(r1)[1]; TH_NEXT(0); }
+      case 643: { r3 = P(r1)[2]; TH_NEXT(0); }
+      case 644: { r3 = *(V *)((char *)P(r1) + ((int64_t)ip[0])); TH_NEXT(1); }
+      case 645: {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
   if (UNLIKELY(idx > VEC_LEN(r1))) TH_GOTO(ip[1]);
   V *p = S->arena + ((r1 >> 4) & 0x3fffffffULL);
   if (UNLIKELY(VEC_SUB_HDR(p[0]) != VEC_ANY)) TH_GOTO(ip[1]);
   r3 = p[idx];
   TH_NEXT(2); }
-      case 645: { if (!((int64_t)r3 <  (int64_t)r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 646: { if (!((int64_t)r3 <= (int64_t)r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 647: { if (!((int64_t)r3 >  (int64_t)r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 648: { if (!((int64_t)r3 >= (int64_t)r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 649: { if (!(r3 == r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 650: { if (!(r3 != r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 651: { r3 = r1 + r0 - 1ULL; TH_NEXT(0); }
-      case 652: { r3 = r1 - r0 + 1ULL; TH_NEXT(0); }
-      case 653: { r3 = (uint64_t)((int64_t)r1 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 654: { r3 = r1 + r1 - 1ULL; TH_NEXT(0); }
-      case 655: { r3 = r1 - r1 + 1ULL; TH_NEXT(0); }
-      case 656: { r3 = (uint64_t)((int64_t)r1 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 657: { r3 = r1 + r2 - 1ULL; TH_NEXT(0); }
-      case 658: { r3 = r1 - r2 + 1ULL; TH_NEXT(0); }
-      case 659: { r3 = (uint64_t)((int64_t)r1 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 660: { r3 = r1 + r3 - 1ULL; TH_NEXT(0); }
-      case 661: { r3 = r1 - r3 + 1ULL; TH_NEXT(0); }
-      case 662: { r3 = (uint64_t)((int64_t)r1 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 663: { r3 = r1 + r4 - 1ULL; TH_NEXT(0); }
-      case 664: { r3 = r1 - r4 + 1ULL; TH_NEXT(0); }
-      case 665: { r3 = (uint64_t)((int64_t)r1 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 666: { r3 = r2; TH_NEXT(0); }
-      case 667: { r3 = r2 + ip[0]; TH_NEXT(1); }
-      case 668: { r3 = (r2 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
-      case 669: { r3 = P(r2)[1]; TH_NEXT(0); }
-      case 670: { r3 = P(r2)[2]; TH_NEXT(0); }
-      case 671: { r3 = *(V *)((char *)P(r2) + ((int64_t)ip[0])); TH_NEXT(1); }
-      case 672: {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
+      case 646: { if (!((int64_t)r3 <  (int64_t)r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 647: { if (!((int64_t)r3 <= (int64_t)r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 648: { if (!((int64_t)r3 >  (int64_t)r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 649: { if (!((int64_t)r3 >= (int64_t)r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 650: { if (!(r3 == r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 651: { if (!(r3 != r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 652: { r3 = r1 + r0 - 1ULL; TH_NEXT(0); }
+      case 653: { r3 = r1 - r0 + 1ULL; TH_NEXT(0); }
+      case 654: { r3 = (uint64_t)((int64_t)r1 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 655: { r3 = r1 + r1 - 1ULL; TH_NEXT(0); }
+      case 656: { r3 = r1 - r1 + 1ULL; TH_NEXT(0); }
+      case 657: { r3 = (uint64_t)((int64_t)r1 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 658: { r3 = r1 + r2 - 1ULL; TH_NEXT(0); }
+      case 659: { r3 = r1 - r2 + 1ULL; TH_NEXT(0); }
+      case 660: { r3 = (uint64_t)((int64_t)r1 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 661: { r3 = r1 + r3 - 1ULL; TH_NEXT(0); }
+      case 662: { r3 = r1 - r3 + 1ULL; TH_NEXT(0); }
+      case 663: { r3 = (uint64_t)((int64_t)r1 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 664: { r3 = r1 + r4 - 1ULL; TH_NEXT(0); }
+      case 665: { r3 = r1 - r4 + 1ULL; TH_NEXT(0); }
+      case 666: { r3 = (uint64_t)((int64_t)r1 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 667: { r3 = r2; TH_NEXT(0); }
+      case 668: { r3 = r2 + ip[0]; TH_NEXT(1); }
+      case 669: { r3 = (r2 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
+      case 670: { r3 = P(r2)[1]; TH_NEXT(0); }
+      case 671: { r3 = P(r2)[2]; TH_NEXT(0); }
+      case 672: { r3 = *(V *)((char *)P(r2) + ((int64_t)ip[0])); TH_NEXT(1); }
+      case 673: {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
   if (UNLIKELY(idx > VEC_LEN(r2))) TH_GOTO(ip[1]);
   V *p = S->arena + ((r2 >> 4) & 0x3fffffffULL);
   if (UNLIKELY(VEC_SUB_HDR(p[0]) != VEC_ANY)) TH_GOTO(ip[1]);
   r3 = p[idx];
   TH_NEXT(2); }
-      case 673: { if (!((int64_t)r3 <  (int64_t)r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 674: { if (!((int64_t)r3 <= (int64_t)r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 675: { if (!((int64_t)r3 >  (int64_t)r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 676: { if (!((int64_t)r3 >= (int64_t)r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 677: { if (!(r3 == r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 678: { if (!(r3 != r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 679: { r3 = r2 + r0 - 1ULL; TH_NEXT(0); }
-      case 680: { r3 = r2 - r0 + 1ULL; TH_NEXT(0); }
-      case 681: { r3 = (uint64_t)((int64_t)r2 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 682: { r3 = r2 + r1 - 1ULL; TH_NEXT(0); }
-      case 683: { r3 = r2 - r1 + 1ULL; TH_NEXT(0); }
-      case 684: { r3 = (uint64_t)((int64_t)r2 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 685: { r3 = r2 + r2 - 1ULL; TH_NEXT(0); }
-      case 686: { r3 = r2 - r2 + 1ULL; TH_NEXT(0); }
-      case 687: { r3 = (uint64_t)((int64_t)r2 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 688: { r3 = r2 + r3 - 1ULL; TH_NEXT(0); }
-      case 689: { r3 = r2 - r3 + 1ULL; TH_NEXT(0); }
-      case 690: { r3 = (uint64_t)((int64_t)r2 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 691: { r3 = r2 + r4 - 1ULL; TH_NEXT(0); }
-      case 692: { r3 = r2 - r4 + 1ULL; TH_NEXT(0); }
-      case 693: { r3 = (uint64_t)((int64_t)r2 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 694: { r3 = r3; TH_NEXT(0); }
-      case 695: { r3 = r3 + ip[0]; TH_NEXT(1); }
-      case 696: { r3 = (r3 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
-      case 697: { r3 = P(r3)[1]; TH_NEXT(0); }
-      case 698: { r3 = P(r3)[2]; TH_NEXT(0); }
-      case 699: { r3 = *(V *)((char *)P(r3) + ((int64_t)ip[0])); TH_NEXT(1); }
-      case 700: {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
+      case 674: { if (!((int64_t)r3 <  (int64_t)r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 675: { if (!((int64_t)r3 <= (int64_t)r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 676: { if (!((int64_t)r3 >  (int64_t)r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 677: { if (!((int64_t)r3 >= (int64_t)r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 678: { if (!(r3 == r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 679: { if (!(r3 != r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 680: { r3 = r2 + r0 - 1ULL; TH_NEXT(0); }
+      case 681: { r3 = r2 - r0 + 1ULL; TH_NEXT(0); }
+      case 682: { r3 = (uint64_t)((int64_t)r2 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 683: { r3 = r2 + r1 - 1ULL; TH_NEXT(0); }
+      case 684: { r3 = r2 - r1 + 1ULL; TH_NEXT(0); }
+      case 685: { r3 = (uint64_t)((int64_t)r2 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 686: { r3 = r2 + r2 - 1ULL; TH_NEXT(0); }
+      case 687: { r3 = r2 - r2 + 1ULL; TH_NEXT(0); }
+      case 688: { r3 = (uint64_t)((int64_t)r2 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 689: { r3 = r2 + r3 - 1ULL; TH_NEXT(0); }
+      case 690: { r3 = r2 - r3 + 1ULL; TH_NEXT(0); }
+      case 691: { r3 = (uint64_t)((int64_t)r2 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 692: { r3 = r2 + r4 - 1ULL; TH_NEXT(0); }
+      case 693: { r3 = r2 - r4 + 1ULL; TH_NEXT(0); }
+      case 694: { r3 = (uint64_t)((int64_t)r2 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 695: { r3 = r3; TH_NEXT(0); }
+      case 696: { r3 = r3 + ip[0]; TH_NEXT(1); }
+      case 697: { r3 = (r3 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
+      case 698: { r3 = P(r3)[1]; TH_NEXT(0); }
+      case 699: { r3 = P(r3)[2]; TH_NEXT(0); }
+      case 700: { r3 = *(V *)((char *)P(r3) + ((int64_t)ip[0])); TH_NEXT(1); }
+      case 701: {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
   if (UNLIKELY(idx > VEC_LEN(r3))) TH_GOTO(ip[1]);
   V *p = S->arena + ((r3 >> 4) & 0x3fffffffULL);
   if (UNLIKELY(VEC_SUB_HDR(p[0]) != VEC_ANY)) TH_GOTO(ip[1]);
   r3 = p[idx];
   TH_NEXT(2); }
-      case 701: { if (!((int64_t)r3 <  (int64_t)r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 702: { if (!((int64_t)r3 <= (int64_t)r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 703: { if (!((int64_t)r3 >  (int64_t)r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 704: { if (!((int64_t)r3 >= (int64_t)r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 705: { if (!(r3 == r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 706: { if (!(r3 != r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 707: { r3 = r3 + r0 - 1ULL; TH_NEXT(0); }
-      case 708: { r3 = r3 - r0 + 1ULL; TH_NEXT(0); }
-      case 709: { r3 = (uint64_t)((int64_t)r3 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 710: { r3 = r3 + r1 - 1ULL; TH_NEXT(0); }
-      case 711: { r3 = r3 - r1 + 1ULL; TH_NEXT(0); }
-      case 712: { r3 = (uint64_t)((int64_t)r3 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 713: { r3 = r3 + r2 - 1ULL; TH_NEXT(0); }
-      case 714: { r3 = r3 - r2 + 1ULL; TH_NEXT(0); }
-      case 715: { r3 = (uint64_t)((int64_t)r3 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 716: { r3 = r3 + r3 - 1ULL; TH_NEXT(0); }
-      case 717: { r3 = r3 - r3 + 1ULL; TH_NEXT(0); }
-      case 718: { r3 = (uint64_t)((int64_t)r3 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 719: { r3 = r3 + r4 - 1ULL; TH_NEXT(0); }
-      case 720: { r3 = r3 - r4 + 1ULL; TH_NEXT(0); }
-      case 721: { r3 = (uint64_t)((int64_t)r3 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 722: { r3 = r4; TH_NEXT(0); }
-      case 723: { r3 = r4 + ip[0]; TH_NEXT(1); }
-      case 724: { r3 = (r4 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
-      case 725: { r3 = P(r4)[1]; TH_NEXT(0); }
-      case 726: { r3 = P(r4)[2]; TH_NEXT(0); }
-      case 727: { r3 = *(V *)((char *)P(r4) + ((int64_t)ip[0])); TH_NEXT(1); }
-      case 728: {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
+      case 702: { if (!((int64_t)r3 <  (int64_t)r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 703: { if (!((int64_t)r3 <= (int64_t)r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 704: { if (!((int64_t)r3 >  (int64_t)r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 705: { if (!((int64_t)r3 >= (int64_t)r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 706: { if (!(r3 == r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 707: { if (!(r3 != r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 708: { r3 = r3 + r0 - 1ULL; TH_NEXT(0); }
+      case 709: { r3 = r3 - r0 + 1ULL; TH_NEXT(0); }
+      case 710: { r3 = (uint64_t)((int64_t)r3 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 711: { r3 = r3 + r1 - 1ULL; TH_NEXT(0); }
+      case 712: { r3 = r3 - r1 + 1ULL; TH_NEXT(0); }
+      case 713: { r3 = (uint64_t)((int64_t)r3 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 714: { r3 = r3 + r2 - 1ULL; TH_NEXT(0); }
+      case 715: { r3 = r3 - r2 + 1ULL; TH_NEXT(0); }
+      case 716: { r3 = (uint64_t)((int64_t)r3 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 717: { r3 = r3 + r3 - 1ULL; TH_NEXT(0); }
+      case 718: { r3 = r3 - r3 + 1ULL; TH_NEXT(0); }
+      case 719: { r3 = (uint64_t)((int64_t)r3 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 720: { r3 = r3 + r4 - 1ULL; TH_NEXT(0); }
+      case 721: { r3 = r3 - r4 + 1ULL; TH_NEXT(0); }
+      case 722: { r3 = (uint64_t)((int64_t)r3 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 723: { r3 = r4; TH_NEXT(0); }
+      case 724: { r3 = r4 + ip[0]; TH_NEXT(1); }
+      case 725: { r3 = (r4 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
+      case 726: { r3 = P(r4)[1]; TH_NEXT(0); }
+      case 727: { r3 = P(r4)[2]; TH_NEXT(0); }
+      case 728: { r3 = *(V *)((char *)P(r4) + ((int64_t)ip[0])); TH_NEXT(1); }
+      case 729: {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
   if (UNLIKELY(idx > VEC_LEN(r4))) TH_GOTO(ip[1]);
   V *p = S->arena + ((r4 >> 4) & 0x3fffffffULL);
   if (UNLIKELY(VEC_SUB_HDR(p[0]) != VEC_ANY)) TH_GOTO(ip[1]);
   r3 = p[idx];
   TH_NEXT(2); }
-      case 729: { if (!((int64_t)r3 <  (int64_t)r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 730: { if (!((int64_t)r3 <= (int64_t)r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 731: { if (!((int64_t)r3 >  (int64_t)r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 732: { if (!((int64_t)r3 >= (int64_t)r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 733: { if (!(r3 == r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 734: { if (!(r3 != r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 735: { r3 = r4 + r0 - 1ULL; TH_NEXT(0); }
-      case 736: { r3 = r4 - r0 + 1ULL; TH_NEXT(0); }
-      case 737: { r3 = (uint64_t)((int64_t)r4 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 738: { r3 = r4 + r1 - 1ULL; TH_NEXT(0); }
-      case 739: { r3 = r4 - r1 + 1ULL; TH_NEXT(0); }
-      case 740: { r3 = (uint64_t)((int64_t)r4 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 741: { r3 = r4 + r2 - 1ULL; TH_NEXT(0); }
-      case 742: { r3 = r4 - r2 + 1ULL; TH_NEXT(0); }
-      case 743: { r3 = (uint64_t)((int64_t)r4 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 744: { r3 = r4 + r3 - 1ULL; TH_NEXT(0); }
-      case 745: { r3 = r4 - r3 + 1ULL; TH_NEXT(0); }
-      case 746: { r3 = (uint64_t)((int64_t)r4 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 747: { r3 = r4 + r4 - 1ULL; TH_NEXT(0); }
-      case 748: { r3 = r4 - r4 + 1ULL; TH_NEXT(0); }
-      case 749: { r3 = (uint64_t)((int64_t)r4 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 750: { x = r4; TH_NEXT(0); }
-      case 751: { r4 = x; TH_NEXT(0); }
-      case 752: { y = r4; TH_NEXT(0); }
-      case 753: { r4 = y; TH_NEXT(0); }
-      case 754: { r4 = (uint64_t)((int64_t)ip[0]); TH_NEXT(1); }
-      case 755: { r4 = (ip[0]); TH_NEXT(1); }
-      case 756: { r4 = (*(uint64_t *)((char *)fp + (int64_t)ip[0])); TH_NEXT(1); }
-      case 757: { (*(uint64_t *)((char *)fp + (int64_t)ip[0])) = r4; TH_NEXT(1); }
-      case 758: { if (r4 != EMPTY) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 759: { if (UNLIKELY(!IS_INT(r4))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 760: { if (UNLIKELY(!((int64_t)r4 <  (int64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
-      case 761: { if (UNLIKELY(!((int64_t)r4 <= (int64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
-      case 762: { if (UNLIKELY(!((int64_t)r4 >  (int64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
-      case 763: { if (UNLIKELY(!((int64_t)r4 >= (int64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
-      case 764: { if (UNLIKELY(!(r4 == (uint64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
-      case 765: { if (UNLIKELY(!(r4 != (uint64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
-      case 766: { r4 = r0; TH_NEXT(0); }
-      case 767: { r4 = r0 + ip[0]; TH_NEXT(1); }
-      case 768: { r4 = (r0 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
-      case 769: { r4 = P(r0)[1]; TH_NEXT(0); }
-      case 770: { r4 = P(r0)[2]; TH_NEXT(0); }
-      case 771: { r4 = *(V *)((char *)P(r0) + ((int64_t)ip[0])); TH_NEXT(1); }
-      case 772: {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
+      case 730: { if (!((int64_t)r3 <  (int64_t)r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 731: { if (!((int64_t)r3 <= (int64_t)r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 732: { if (!((int64_t)r3 >  (int64_t)r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 733: { if (!((int64_t)r3 >= (int64_t)r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 734: { if (!(r3 == r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 735: { if (!(r3 != r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 736: { r3 = r4 + r0 - 1ULL; TH_NEXT(0); }
+      case 737: { r3 = r4 - r0 + 1ULL; TH_NEXT(0); }
+      case 738: { r3 = (uint64_t)((int64_t)r4 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 739: { r3 = r4 + r1 - 1ULL; TH_NEXT(0); }
+      case 740: { r3 = r4 - r1 + 1ULL; TH_NEXT(0); }
+      case 741: { r3 = (uint64_t)((int64_t)r4 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 742: { r3 = r4 + r2 - 1ULL; TH_NEXT(0); }
+      case 743: { r3 = r4 - r2 + 1ULL; TH_NEXT(0); }
+      case 744: { r3 = (uint64_t)((int64_t)r4 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 745: { r3 = r4 + r3 - 1ULL; TH_NEXT(0); }
+      case 746: { r3 = r4 - r3 + 1ULL; TH_NEXT(0); }
+      case 747: { r3 = (uint64_t)((int64_t)r4 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 748: { r3 = r4 + r4 - 1ULL; TH_NEXT(0); }
+      case 749: { r3 = r4 - r4 + 1ULL; TH_NEXT(0); }
+      case 750: { r3 = (uint64_t)((int64_t)r4 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 751: { x = r4; TH_NEXT(0); }
+      case 752: { r4 = x; TH_NEXT(0); }
+      case 753: { y = r4; TH_NEXT(0); }
+      case 754: { r4 = y; TH_NEXT(0); }
+      case 755: { r4 = (uint64_t)((int64_t)ip[0]); TH_NEXT(1); }
+      case 756: { r4 = (ip[0]); TH_NEXT(1); }
+      case 757: { r4 = (*(uint64_t *)((char *)fp + (int64_t)ip[0])); TH_NEXT(1); }
+      case 758: { (*(uint64_t *)((char *)fp + (int64_t)ip[0])) = r4; TH_NEXT(1); }
+      case 759: { if (r4 != EMPTY) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 760: { if (UNLIKELY(!IS_INT(r4))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 761: { if (UNLIKELY(!((int64_t)r4 <  (int64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
+      case 762: { if (UNLIKELY(!((int64_t)r4 <= (int64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
+      case 763: { if (UNLIKELY(!((int64_t)r4 >  (int64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
+      case 764: { if (UNLIKELY(!((int64_t)r4 >= (int64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
+      case 765: { if (UNLIKELY(!(r4 == (uint64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
+      case 766: { if (UNLIKELY(!(r4 != (uint64_t)((int64_t)ip[0])))) TH_GOTO(ip[1]); TH_NEXT(2); }
+      case 767: { r4 = r0; TH_NEXT(0); }
+      case 768: { r4 = r0 + ip[0]; TH_NEXT(1); }
+      case 769: { r4 = (r0 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
+      case 770: { r4 = P(r0)[1]; TH_NEXT(0); }
+      case 771: { r4 = P(r0)[2]; TH_NEXT(0); }
+      case 772: { r4 = *(V *)((char *)P(r0) + ((int64_t)ip[0])); TH_NEXT(1); }
+      case 773: {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
   if (UNLIKELY(idx > VEC_LEN(r0))) TH_GOTO(ip[1]);
   V *p = S->arena + ((r0 >> 4) & 0x3fffffffULL);
   if (UNLIKELY(VEC_SUB_HDR(p[0]) != VEC_ANY)) TH_GOTO(ip[1]);
   r4 = p[idx];
   TH_NEXT(2); }
-      case 773: { if (!((int64_t)r4 <  (int64_t)r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 774: { if (!((int64_t)r4 <= (int64_t)r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 775: { if (!((int64_t)r4 >  (int64_t)r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 776: { if (!((int64_t)r4 >= (int64_t)r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 777: { if (!(r4 == r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 778: { if (!(r4 != r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 779: { r4 = r0 + r0 - 1ULL; TH_NEXT(0); }
-      case 780: { r4 = r0 - r0 + 1ULL; TH_NEXT(0); }
-      case 781: { r4 = (uint64_t)((int64_t)r0 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 782: { r4 = r0 + r1 - 1ULL; TH_NEXT(0); }
-      case 783: { r4 = r0 - r1 + 1ULL; TH_NEXT(0); }
-      case 784: { r4 = (uint64_t)((int64_t)r0 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 785: { r4 = r0 + r2 - 1ULL; TH_NEXT(0); }
-      case 786: { r4 = r0 - r2 + 1ULL; TH_NEXT(0); }
-      case 787: { r4 = (uint64_t)((int64_t)r0 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 788: { r4 = r0 + r3 - 1ULL; TH_NEXT(0); }
-      case 789: { r4 = r0 - r3 + 1ULL; TH_NEXT(0); }
-      case 790: { r4 = (uint64_t)((int64_t)r0 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 791: { r4 = r0 + r4 - 1ULL; TH_NEXT(0); }
-      case 792: { r4 = r0 - r4 + 1ULL; TH_NEXT(0); }
-      case 793: { r4 = (uint64_t)((int64_t)r0 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 794: { r4 = r1; TH_NEXT(0); }
-      case 795: { r4 = r1 + ip[0]; TH_NEXT(1); }
-      case 796: { r4 = (r1 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
-      case 797: { r4 = P(r1)[1]; TH_NEXT(0); }
-      case 798: { r4 = P(r1)[2]; TH_NEXT(0); }
-      case 799: { r4 = *(V *)((char *)P(r1) + ((int64_t)ip[0])); TH_NEXT(1); }
-      case 800: {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
+      case 774: { if (!((int64_t)r4 <  (int64_t)r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 775: { if (!((int64_t)r4 <= (int64_t)r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 776: { if (!((int64_t)r4 >  (int64_t)r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 777: { if (!((int64_t)r4 >= (int64_t)r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 778: { if (!(r4 == r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 779: { if (!(r4 != r0)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 780: { r4 = r0 + r0 - 1ULL; TH_NEXT(0); }
+      case 781: { r4 = r0 - r0 + 1ULL; TH_NEXT(0); }
+      case 782: { r4 = (uint64_t)((int64_t)r0 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 783: { r4 = r0 + r1 - 1ULL; TH_NEXT(0); }
+      case 784: { r4 = r0 - r1 + 1ULL; TH_NEXT(0); }
+      case 785: { r4 = (uint64_t)((int64_t)r0 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 786: { r4 = r0 + r2 - 1ULL; TH_NEXT(0); }
+      case 787: { r4 = r0 - r2 + 1ULL; TH_NEXT(0); }
+      case 788: { r4 = (uint64_t)((int64_t)r0 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 789: { r4 = r0 + r3 - 1ULL; TH_NEXT(0); }
+      case 790: { r4 = r0 - r3 + 1ULL; TH_NEXT(0); }
+      case 791: { r4 = (uint64_t)((int64_t)r0 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 792: { r4 = r0 + r4 - 1ULL; TH_NEXT(0); }
+      case 793: { r4 = r0 - r4 + 1ULL; TH_NEXT(0); }
+      case 794: { r4 = (uint64_t)((int64_t)r0 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 795: { r4 = r1; TH_NEXT(0); }
+      case 796: { r4 = r1 + ip[0]; TH_NEXT(1); }
+      case 797: { r4 = (r1 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
+      case 798: { r4 = P(r1)[1]; TH_NEXT(0); }
+      case 799: { r4 = P(r1)[2]; TH_NEXT(0); }
+      case 800: { r4 = *(V *)((char *)P(r1) + ((int64_t)ip[0])); TH_NEXT(1); }
+      case 801: {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
   if (UNLIKELY(idx > VEC_LEN(r1))) TH_GOTO(ip[1]);
   V *p = S->arena + ((r1 >> 4) & 0x3fffffffULL);
   if (UNLIKELY(VEC_SUB_HDR(p[0]) != VEC_ANY)) TH_GOTO(ip[1]);
   r4 = p[idx];
   TH_NEXT(2); }
-      case 801: { if (!((int64_t)r4 <  (int64_t)r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 802: { if (!((int64_t)r4 <= (int64_t)r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 803: { if (!((int64_t)r4 >  (int64_t)r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 804: { if (!((int64_t)r4 >= (int64_t)r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 805: { if (!(r4 == r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 806: { if (!(r4 != r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 807: { r4 = r1 + r0 - 1ULL; TH_NEXT(0); }
-      case 808: { r4 = r1 - r0 + 1ULL; TH_NEXT(0); }
-      case 809: { r4 = (uint64_t)((int64_t)r1 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 810: { r4 = r1 + r1 - 1ULL; TH_NEXT(0); }
-      case 811: { r4 = r1 - r1 + 1ULL; TH_NEXT(0); }
-      case 812: { r4 = (uint64_t)((int64_t)r1 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 813: { r4 = r1 + r2 - 1ULL; TH_NEXT(0); }
-      case 814: { r4 = r1 - r2 + 1ULL; TH_NEXT(0); }
-      case 815: { r4 = (uint64_t)((int64_t)r1 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 816: { r4 = r1 + r3 - 1ULL; TH_NEXT(0); }
-      case 817: { r4 = r1 - r3 + 1ULL; TH_NEXT(0); }
-      case 818: { r4 = (uint64_t)((int64_t)r1 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 819: { r4 = r1 + r4 - 1ULL; TH_NEXT(0); }
-      case 820: { r4 = r1 - r4 + 1ULL; TH_NEXT(0); }
-      case 821: { r4 = (uint64_t)((int64_t)r1 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 822: { r4 = r2; TH_NEXT(0); }
-      case 823: { r4 = r2 + ip[0]; TH_NEXT(1); }
-      case 824: { r4 = (r2 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
-      case 825: { r4 = P(r2)[1]; TH_NEXT(0); }
-      case 826: { r4 = P(r2)[2]; TH_NEXT(0); }
-      case 827: { r4 = *(V *)((char *)P(r2) + ((int64_t)ip[0])); TH_NEXT(1); }
-      case 828: {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
+      case 802: { if (!((int64_t)r4 <  (int64_t)r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 803: { if (!((int64_t)r4 <= (int64_t)r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 804: { if (!((int64_t)r4 >  (int64_t)r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 805: { if (!((int64_t)r4 >= (int64_t)r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 806: { if (!(r4 == r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 807: { if (!(r4 != r1)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 808: { r4 = r1 + r0 - 1ULL; TH_NEXT(0); }
+      case 809: { r4 = r1 - r0 + 1ULL; TH_NEXT(0); }
+      case 810: { r4 = (uint64_t)((int64_t)r1 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 811: { r4 = r1 + r1 - 1ULL; TH_NEXT(0); }
+      case 812: { r4 = r1 - r1 + 1ULL; TH_NEXT(0); }
+      case 813: { r4 = (uint64_t)((int64_t)r1 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 814: { r4 = r1 + r2 - 1ULL; TH_NEXT(0); }
+      case 815: { r4 = r1 - r2 + 1ULL; TH_NEXT(0); }
+      case 816: { r4 = (uint64_t)((int64_t)r1 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 817: { r4 = r1 + r3 - 1ULL; TH_NEXT(0); }
+      case 818: { r4 = r1 - r3 + 1ULL; TH_NEXT(0); }
+      case 819: { r4 = (uint64_t)((int64_t)r1 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 820: { r4 = r1 + r4 - 1ULL; TH_NEXT(0); }
+      case 821: { r4 = r1 - r4 + 1ULL; TH_NEXT(0); }
+      case 822: { r4 = (uint64_t)((int64_t)r1 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 823: { r4 = r2; TH_NEXT(0); }
+      case 824: { r4 = r2 + ip[0]; TH_NEXT(1); }
+      case 825: { r4 = (r2 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
+      case 826: { r4 = P(r2)[1]; TH_NEXT(0); }
+      case 827: { r4 = P(r2)[2]; TH_NEXT(0); }
+      case 828: { r4 = *(V *)((char *)P(r2) + ((int64_t)ip[0])); TH_NEXT(1); }
+      case 829: {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
   if (UNLIKELY(idx > VEC_LEN(r2))) TH_GOTO(ip[1]);
   V *p = S->arena + ((r2 >> 4) & 0x3fffffffULL);
   if (UNLIKELY(VEC_SUB_HDR(p[0]) != VEC_ANY)) TH_GOTO(ip[1]);
   r4 = p[idx];
   TH_NEXT(2); }
-      case 829: { if (!((int64_t)r4 <  (int64_t)r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 830: { if (!((int64_t)r4 <= (int64_t)r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 831: { if (!((int64_t)r4 >  (int64_t)r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 832: { if (!((int64_t)r4 >= (int64_t)r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 833: { if (!(r4 == r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 834: { if (!(r4 != r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 835: { r4 = r2 + r0 - 1ULL; TH_NEXT(0); }
-      case 836: { r4 = r2 - r0 + 1ULL; TH_NEXT(0); }
-      case 837: { r4 = (uint64_t)((int64_t)r2 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 838: { r4 = r2 + r1 - 1ULL; TH_NEXT(0); }
-      case 839: { r4 = r2 - r1 + 1ULL; TH_NEXT(0); }
-      case 840: { r4 = (uint64_t)((int64_t)r2 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 841: { r4 = r2 + r2 - 1ULL; TH_NEXT(0); }
-      case 842: { r4 = r2 - r2 + 1ULL; TH_NEXT(0); }
-      case 843: { r4 = (uint64_t)((int64_t)r2 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 844: { r4 = r2 + r3 - 1ULL; TH_NEXT(0); }
-      case 845: { r4 = r2 - r3 + 1ULL; TH_NEXT(0); }
-      case 846: { r4 = (uint64_t)((int64_t)r2 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 847: { r4 = r2 + r4 - 1ULL; TH_NEXT(0); }
-      case 848: { r4 = r2 - r4 + 1ULL; TH_NEXT(0); }
-      case 849: { r4 = (uint64_t)((int64_t)r2 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 850: { r4 = r3; TH_NEXT(0); }
-      case 851: { r4 = r3 + ip[0]; TH_NEXT(1); }
-      case 852: { r4 = (r3 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
-      case 853: { r4 = P(r3)[1]; TH_NEXT(0); }
-      case 854: { r4 = P(r3)[2]; TH_NEXT(0); }
-      case 855: { r4 = *(V *)((char *)P(r3) + ((int64_t)ip[0])); TH_NEXT(1); }
-      case 856: {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
+      case 830: { if (!((int64_t)r4 <  (int64_t)r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 831: { if (!((int64_t)r4 <= (int64_t)r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 832: { if (!((int64_t)r4 >  (int64_t)r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 833: { if (!((int64_t)r4 >= (int64_t)r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 834: { if (!(r4 == r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 835: { if (!(r4 != r2)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 836: { r4 = r2 + r0 - 1ULL; TH_NEXT(0); }
+      case 837: { r4 = r2 - r0 + 1ULL; TH_NEXT(0); }
+      case 838: { r4 = (uint64_t)((int64_t)r2 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 839: { r4 = r2 + r1 - 1ULL; TH_NEXT(0); }
+      case 840: { r4 = r2 - r1 + 1ULL; TH_NEXT(0); }
+      case 841: { r4 = (uint64_t)((int64_t)r2 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 842: { r4 = r2 + r2 - 1ULL; TH_NEXT(0); }
+      case 843: { r4 = r2 - r2 + 1ULL; TH_NEXT(0); }
+      case 844: { r4 = (uint64_t)((int64_t)r2 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 845: { r4 = r2 + r3 - 1ULL; TH_NEXT(0); }
+      case 846: { r4 = r2 - r3 + 1ULL; TH_NEXT(0); }
+      case 847: { r4 = (uint64_t)((int64_t)r2 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 848: { r4 = r2 + r4 - 1ULL; TH_NEXT(0); }
+      case 849: { r4 = r2 - r4 + 1ULL; TH_NEXT(0); }
+      case 850: { r4 = (uint64_t)((int64_t)r2 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 851: { r4 = r3; TH_NEXT(0); }
+      case 852: { r4 = r3 + ip[0]; TH_NEXT(1); }
+      case 853: { r4 = (r3 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
+      case 854: { r4 = P(r3)[1]; TH_NEXT(0); }
+      case 855: { r4 = P(r3)[2]; TH_NEXT(0); }
+      case 856: { r4 = *(V *)((char *)P(r3) + ((int64_t)ip[0])); TH_NEXT(1); }
+      case 857: {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
   if (UNLIKELY(idx > VEC_LEN(r3))) TH_GOTO(ip[1]);
   V *p = S->arena + ((r3 >> 4) & 0x3fffffffULL);
   if (UNLIKELY(VEC_SUB_HDR(p[0]) != VEC_ANY)) TH_GOTO(ip[1]);
   r4 = p[idx];
   TH_NEXT(2); }
-      case 857: { if (!((int64_t)r4 <  (int64_t)r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 858: { if (!((int64_t)r4 <= (int64_t)r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 859: { if (!((int64_t)r4 >  (int64_t)r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 860: { if (!((int64_t)r4 >= (int64_t)r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 861: { if (!(r4 == r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 862: { if (!(r4 != r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 863: { r4 = r3 + r0 - 1ULL; TH_NEXT(0); }
-      case 864: { r4 = r3 - r0 + 1ULL; TH_NEXT(0); }
-      case 865: { r4 = (uint64_t)((int64_t)r3 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 866: { r4 = r3 + r1 - 1ULL; TH_NEXT(0); }
-      case 867: { r4 = r3 - r1 + 1ULL; TH_NEXT(0); }
-      case 868: { r4 = (uint64_t)((int64_t)r3 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 869: { r4 = r3 + r2 - 1ULL; TH_NEXT(0); }
-      case 870: { r4 = r3 - r2 + 1ULL; TH_NEXT(0); }
-      case 871: { r4 = (uint64_t)((int64_t)r3 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 872: { r4 = r3 + r3 - 1ULL; TH_NEXT(0); }
-      case 873: { r4 = r3 - r3 + 1ULL; TH_NEXT(0); }
-      case 874: { r4 = (uint64_t)((int64_t)r3 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 875: { r4 = r3 + r4 - 1ULL; TH_NEXT(0); }
-      case 876: { r4 = r3 - r4 + 1ULL; TH_NEXT(0); }
-      case 877: { r4 = (uint64_t)((int64_t)r3 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 878: { r4 = r4; TH_NEXT(0); }
-      case 879: { r4 = r4 + ip[0]; TH_NEXT(1); }
-      case 880: { r4 = (r4 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
-      case 881: { r4 = P(r4)[1]; TH_NEXT(0); }
-      case 882: { r4 = P(r4)[2]; TH_NEXT(0); }
-      case 883: { r4 = *(V *)((char *)P(r4) + ((int64_t)ip[0])); TH_NEXT(1); }
-      case 884: {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
+      case 858: { if (!((int64_t)r4 <  (int64_t)r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 859: { if (!((int64_t)r4 <= (int64_t)r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 860: { if (!((int64_t)r4 >  (int64_t)r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 861: { if (!((int64_t)r4 >= (int64_t)r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 862: { if (!(r4 == r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 863: { if (!(r4 != r3)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 864: { r4 = r3 + r0 - 1ULL; TH_NEXT(0); }
+      case 865: { r4 = r3 - r0 + 1ULL; TH_NEXT(0); }
+      case 866: { r4 = (uint64_t)((int64_t)r3 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 867: { r4 = r3 + r1 - 1ULL; TH_NEXT(0); }
+      case 868: { r4 = r3 - r1 + 1ULL; TH_NEXT(0); }
+      case 869: { r4 = (uint64_t)((int64_t)r3 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 870: { r4 = r3 + r2 - 1ULL; TH_NEXT(0); }
+      case 871: { r4 = r3 - r2 + 1ULL; TH_NEXT(0); }
+      case 872: { r4 = (uint64_t)((int64_t)r3 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 873: { r4 = r3 + r3 - 1ULL; TH_NEXT(0); }
+      case 874: { r4 = r3 - r3 + 1ULL; TH_NEXT(0); }
+      case 875: { r4 = (uint64_t)((int64_t)r3 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 876: { r4 = r3 + r4 - 1ULL; TH_NEXT(0); }
+      case 877: { r4 = r3 - r4 + 1ULL; TH_NEXT(0); }
+      case 878: { r4 = (uint64_t)((int64_t)r3 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 879: { r4 = r4; TH_NEXT(0); }
+      case 880: { r4 = r4 + ip[0]; TH_NEXT(1); }
+      case 881: { r4 = (r4 - 1ULL) * (uint64_t)((int64_t)ip[0]) + 1ULL; TH_NEXT(1); }
+      case 882: { r4 = P(r4)[1]; TH_NEXT(0); }
+      case 883: { r4 = P(r4)[2]; TH_NEXT(0); }
+      case 884: { r4 = *(V *)((char *)P(r4) + ((int64_t)ip[0])); TH_NEXT(1); }
+      case 885: {   uint64_t idx = (uint64_t)((int64_t)ip[0]);
   if (UNLIKELY(idx > VEC_LEN(r4))) TH_GOTO(ip[1]);
   V *p = S->arena + ((r4 >> 4) & 0x3fffffffULL);
   if (UNLIKELY(VEC_SUB_HDR(p[0]) != VEC_ANY)) TH_GOTO(ip[1]);
   r4 = p[idx];
   TH_NEXT(2); }
-      case 885: { if (!((int64_t)r4 <  (int64_t)r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 886: { if (!((int64_t)r4 <= (int64_t)r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 887: { if (!((int64_t)r4 >  (int64_t)r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 888: { if (!((int64_t)r4 >= (int64_t)r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 889: { if (!(r4 == r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 890: { if (!(r4 != r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 891: { r4 = r4 + r0 - 1ULL; TH_NEXT(0); }
-      case 892: { r4 = r4 - r0 + 1ULL; TH_NEXT(0); }
-      case 893: { r4 = (uint64_t)((int64_t)r4 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 894: { r4 = r4 + r1 - 1ULL; TH_NEXT(0); }
-      case 895: { r4 = r4 - r1 + 1ULL; TH_NEXT(0); }
-      case 896: { r4 = (uint64_t)((int64_t)r4 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 897: { r4 = r4 + r2 - 1ULL; TH_NEXT(0); }
-      case 898: { r4 = r4 - r2 + 1ULL; TH_NEXT(0); }
-      case 899: { r4 = (uint64_t)((int64_t)r4 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 900: { r4 = r4 + r3 - 1ULL; TH_NEXT(0); }
-      case 901: { r4 = r4 - r3 + 1ULL; TH_NEXT(0); }
-      case 902: { r4 = (uint64_t)((int64_t)r4 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 903: { r4 = r4 + r4 - 1ULL; TH_NEXT(0); }
-      case 904: { r4 = r4 - r4 + 1ULL; TH_NEXT(0); }
-      case 905: { r4 = (uint64_t)((int64_t)r4 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
-      case 906: { fx = f0; TH_NEXT(0); }
-      case 907: { f0 = fx; TH_NEXT(0); }
-      case 908: { fy = f0; TH_NEXT(0); }
-      case 909: { f0 = th_f64(ip[0]); TH_NEXT(1); }
-      case 910: { f0 = (*(double *)((char *)fp + (int64_t)ip[0])); TH_NEXT(1); }
-      case 911: { (*(double *)((char *)fp + (int64_t)ip[0])) = f0; TH_NEXT(1); }
-      case 912: { f0 = f0 + fx; TH_NEXT(0); }
-      case 913: { f0 = f0 - fx; TH_NEXT(0); }
-      case 914: { f0 = f0 * fx; TH_NEXT(0); }
-      case 915: { f0 = f0 / fx; TH_NEXT(0); }
-      case 916: { f0 = th_f64(ip[0]); TH_NEXT(1); }
-      case 917: { f0 = f0 + th_f64(ip[0]); TH_NEXT(1); }
-      case 918: { f0 = f0 - th_f64(ip[0]); TH_NEXT(1); }
-      case 919: { f0 = f0 * th_f64(ip[0]); TH_NEXT(1); }
-      case 920: { f0 = f0 / th_f64(ip[0]); TH_NEXT(1); }
-      case 921: { f0 = (double)NUM(r0); TH_NEXT(0); }
-      case 922: { f0 = (double)NUM(r1); TH_NEXT(0); }
-      case 923: { f0 = (double)NUM(r2); TH_NEXT(0); }
-      case 924: { f0 = (double)NUM(r3); TH_NEXT(0); }
-      case 925: { f0 = (double)NUM(r4); TH_NEXT(0); }
-      case 926: { f0 = f0; TH_NEXT(0); }
-      case 927: { f0 = f0 + f0; TH_NEXT(0); }
-      case 928: { f0 = f0 - f0; TH_NEXT(0); }
-      case 929: { f0 = f0 * f0; TH_NEXT(0); }
-      case 930: { f0 = f0 / f0; TH_NEXT(0); }
-      case 931: { f0 = cl_sqrt(f0); TH_NEXT(0); }
-      case 932: { if (UNLIKELY(!(f0 <  f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 933: { if (UNLIKELY(!(f0 <= f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 934: { if (UNLIKELY(!(f0 >  f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 935: { if (UNLIKELY(!(f0 >= f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 936: { if (UNLIKELY(!(f0 == f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 937: { if (UNLIKELY(!(f0 != f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 938: { f0 = f1; TH_NEXT(0); }
-      case 939: { f0 = f0 + f1; TH_NEXT(0); }
-      case 940: { f0 = f0 - f1; TH_NEXT(0); }
-      case 941: { f0 = f0 * f1; TH_NEXT(0); }
-      case 942: { f0 = f0 / f1; TH_NEXT(0); }
-      case 943: { f0 = cl_sqrt(f1); TH_NEXT(0); }
-      case 944: { if (UNLIKELY(!(f0 <  f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 945: { if (UNLIKELY(!(f0 <= f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 946: { if (UNLIKELY(!(f0 >  f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 947: { if (UNLIKELY(!(f0 >= f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 948: { if (UNLIKELY(!(f0 == f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 949: { if (UNLIKELY(!(f0 != f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 950: { f0 = f2; TH_NEXT(0); }
-      case 951: { f0 = f0 + f2; TH_NEXT(0); }
-      case 952: { f0 = f0 - f2; TH_NEXT(0); }
-      case 953: { f0 = f0 * f2; TH_NEXT(0); }
-      case 954: { f0 = f0 / f2; TH_NEXT(0); }
-      case 955: { f0 = cl_sqrt(f2); TH_NEXT(0); }
-      case 956: { if (UNLIKELY(!(f0 <  f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 957: { if (UNLIKELY(!(f0 <= f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 958: { if (UNLIKELY(!(f0 >  f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 959: { if (UNLIKELY(!(f0 >= f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 960: { if (UNLIKELY(!(f0 == f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 961: { if (UNLIKELY(!(f0 != f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 962: { f0 = f3; TH_NEXT(0); }
-      case 963: { f0 = f0 + f3; TH_NEXT(0); }
-      case 964: { f0 = f0 - f3; TH_NEXT(0); }
-      case 965: { f0 = f0 * f3; TH_NEXT(0); }
-      case 966: { f0 = f0 / f3; TH_NEXT(0); }
-      case 967: { f0 = cl_sqrt(f3); TH_NEXT(0); }
-      case 968: { if (UNLIKELY(!(f0 <  f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 969: { if (UNLIKELY(!(f0 <= f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 970: { if (UNLIKELY(!(f0 >  f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 971: { if (UNLIKELY(!(f0 >= f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 972: { if (UNLIKELY(!(f0 == f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 973: { if (UNLIKELY(!(f0 != f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 974: { f0 = f4; TH_NEXT(0); }
-      case 975: { f0 = f0 + f4; TH_NEXT(0); }
-      case 976: { f0 = f0 - f4; TH_NEXT(0); }
-      case 977: { f0 = f0 * f4; TH_NEXT(0); }
-      case 978: { f0 = f0 / f4; TH_NEXT(0); }
-      case 979: { f0 = cl_sqrt(f4); TH_NEXT(0); }
-      case 980: { if (UNLIKELY(!(f0 <  f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 981: { if (UNLIKELY(!(f0 <= f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 982: { if (UNLIKELY(!(f0 >  f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 983: { if (UNLIKELY(!(f0 >= f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 984: { if (UNLIKELY(!(f0 == f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 985: { if (UNLIKELY(!(f0 != f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 986: { f0 = f5; TH_NEXT(0); }
-      case 987: { f0 = f0 + f5; TH_NEXT(0); }
-      case 988: { f0 = f0 - f5; TH_NEXT(0); }
-      case 989: { f0 = f0 * f5; TH_NEXT(0); }
-      case 990: { f0 = f0 / f5; TH_NEXT(0); }
-      case 991: { f0 = cl_sqrt(f5); TH_NEXT(0); }
-      case 992: { if (UNLIKELY(!(f0 <  f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 993: { if (UNLIKELY(!(f0 <= f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 994: { if (UNLIKELY(!(f0 >  f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 995: { if (UNLIKELY(!(f0 >= f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 996: { if (UNLIKELY(!(f0 == f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 997: { if (UNLIKELY(!(f0 != f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 998: { fx = f1; TH_NEXT(0); }
-      case 999: { f1 = fx; TH_NEXT(0); }
-      case 1000: { fy = f1; TH_NEXT(0); }
-      case 1001: { f1 = th_f64(ip[0]); TH_NEXT(1); }
-      case 1002: { f1 = (*(double *)((char *)fp + (int64_t)ip[0])); TH_NEXT(1); }
-      case 1003: { (*(double *)((char *)fp + (int64_t)ip[0])) = f1; TH_NEXT(1); }
-      case 1004: { f1 = f1 + fx; TH_NEXT(0); }
-      case 1005: { f1 = f1 - fx; TH_NEXT(0); }
-      case 1006: { f1 = f1 * fx; TH_NEXT(0); }
-      case 1007: { f1 = f1 / fx; TH_NEXT(0); }
-      case 1008: { f1 = th_f64(ip[0]); TH_NEXT(1); }
-      case 1009: { f1 = f1 + th_f64(ip[0]); TH_NEXT(1); }
-      case 1010: { f1 = f1 - th_f64(ip[0]); TH_NEXT(1); }
-      case 1011: { f1 = f1 * th_f64(ip[0]); TH_NEXT(1); }
-      case 1012: { f1 = f1 / th_f64(ip[0]); TH_NEXT(1); }
-      case 1013: { f1 = (double)NUM(r0); TH_NEXT(0); }
-      case 1014: { f1 = (double)NUM(r1); TH_NEXT(0); }
-      case 1015: { f1 = (double)NUM(r2); TH_NEXT(0); }
-      case 1016: { f1 = (double)NUM(r3); TH_NEXT(0); }
-      case 1017: { f1 = (double)NUM(r4); TH_NEXT(0); }
-      case 1018: { f1 = f0; TH_NEXT(0); }
-      case 1019: { f1 = f1 + f0; TH_NEXT(0); }
-      case 1020: { f1 = f1 - f0; TH_NEXT(0); }
-      case 1021: { f1 = f1 * f0; TH_NEXT(0); }
-      case 1022: { f1 = f1 / f0; TH_NEXT(0); }
-      case 1023: { f1 = cl_sqrt(f0); TH_NEXT(0); }
-      case 1024: { if (UNLIKELY(!(f1 <  f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1025: { if (UNLIKELY(!(f1 <= f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1026: { if (UNLIKELY(!(f1 >  f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1027: { if (UNLIKELY(!(f1 >= f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1028: { if (UNLIKELY(!(f1 == f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1029: { if (UNLIKELY(!(f1 != f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1030: { f1 = f1; TH_NEXT(0); }
-      case 1031: { f1 = f1 + f1; TH_NEXT(0); }
-      case 1032: { f1 = f1 - f1; TH_NEXT(0); }
-      case 1033: { f1 = f1 * f1; TH_NEXT(0); }
-      case 1034: { f1 = f1 / f1; TH_NEXT(0); }
-      case 1035: { f1 = cl_sqrt(f1); TH_NEXT(0); }
-      case 1036: { if (UNLIKELY(!(f1 <  f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1037: { if (UNLIKELY(!(f1 <= f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1038: { if (UNLIKELY(!(f1 >  f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1039: { if (UNLIKELY(!(f1 >= f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1040: { if (UNLIKELY(!(f1 == f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1041: { if (UNLIKELY(!(f1 != f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1042: { f1 = f2; TH_NEXT(0); }
-      case 1043: { f1 = f1 + f2; TH_NEXT(0); }
-      case 1044: { f1 = f1 - f2; TH_NEXT(0); }
-      case 1045: { f1 = f1 * f2; TH_NEXT(0); }
-      case 1046: { f1 = f1 / f2; TH_NEXT(0); }
-      case 1047: { f1 = cl_sqrt(f2); TH_NEXT(0); }
-      case 1048: { if (UNLIKELY(!(f1 <  f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1049: { if (UNLIKELY(!(f1 <= f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1050: { if (UNLIKELY(!(f1 >  f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1051: { if (UNLIKELY(!(f1 >= f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1052: { if (UNLIKELY(!(f1 == f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1053: { if (UNLIKELY(!(f1 != f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1054: { f1 = f3; TH_NEXT(0); }
-      case 1055: { f1 = f1 + f3; TH_NEXT(0); }
-      case 1056: { f1 = f1 - f3; TH_NEXT(0); }
-      case 1057: { f1 = f1 * f3; TH_NEXT(0); }
-      case 1058: { f1 = f1 / f3; TH_NEXT(0); }
-      case 1059: { f1 = cl_sqrt(f3); TH_NEXT(0); }
-      case 1060: { if (UNLIKELY(!(f1 <  f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1061: { if (UNLIKELY(!(f1 <= f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1062: { if (UNLIKELY(!(f1 >  f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1063: { if (UNLIKELY(!(f1 >= f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1064: { if (UNLIKELY(!(f1 == f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1065: { if (UNLIKELY(!(f1 != f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1066: { f1 = f4; TH_NEXT(0); }
-      case 1067: { f1 = f1 + f4; TH_NEXT(0); }
-      case 1068: { f1 = f1 - f4; TH_NEXT(0); }
-      case 1069: { f1 = f1 * f4; TH_NEXT(0); }
-      case 1070: { f1 = f1 / f4; TH_NEXT(0); }
-      case 1071: { f1 = cl_sqrt(f4); TH_NEXT(0); }
-      case 1072: { if (UNLIKELY(!(f1 <  f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1073: { if (UNLIKELY(!(f1 <= f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1074: { if (UNLIKELY(!(f1 >  f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1075: { if (UNLIKELY(!(f1 >= f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1076: { if (UNLIKELY(!(f1 == f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1077: { if (UNLIKELY(!(f1 != f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1078: { f1 = f5; TH_NEXT(0); }
-      case 1079: { f1 = f1 + f5; TH_NEXT(0); }
-      case 1080: { f1 = f1 - f5; TH_NEXT(0); }
-      case 1081: { f1 = f1 * f5; TH_NEXT(0); }
-      case 1082: { f1 = f1 / f5; TH_NEXT(0); }
-      case 1083: { f1 = cl_sqrt(f5); TH_NEXT(0); }
-      case 1084: { if (UNLIKELY(!(f1 <  f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1085: { if (UNLIKELY(!(f1 <= f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1086: { if (UNLIKELY(!(f1 >  f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1087: { if (UNLIKELY(!(f1 >= f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1088: { if (UNLIKELY(!(f1 == f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1089: { if (UNLIKELY(!(f1 != f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1090: { fx = f2; TH_NEXT(0); }
-      case 1091: { f2 = fx; TH_NEXT(0); }
-      case 1092: { fy = f2; TH_NEXT(0); }
-      case 1093: { f2 = th_f64(ip[0]); TH_NEXT(1); }
-      case 1094: { f2 = (*(double *)((char *)fp + (int64_t)ip[0])); TH_NEXT(1); }
-      case 1095: { (*(double *)((char *)fp + (int64_t)ip[0])) = f2; TH_NEXT(1); }
-      case 1096: { f2 = f2 + fx; TH_NEXT(0); }
-      case 1097: { f2 = f2 - fx; TH_NEXT(0); }
-      case 1098: { f2 = f2 * fx; TH_NEXT(0); }
-      case 1099: { f2 = f2 / fx; TH_NEXT(0); }
-      case 1100: { f2 = th_f64(ip[0]); TH_NEXT(1); }
-      case 1101: { f2 = f2 + th_f64(ip[0]); TH_NEXT(1); }
-      case 1102: { f2 = f2 - th_f64(ip[0]); TH_NEXT(1); }
-      case 1103: { f2 = f2 * th_f64(ip[0]); TH_NEXT(1); }
-      case 1104: { f2 = f2 / th_f64(ip[0]); TH_NEXT(1); }
-      case 1105: { f2 = (double)NUM(r0); TH_NEXT(0); }
-      case 1106: { f2 = (double)NUM(r1); TH_NEXT(0); }
-      case 1107: { f2 = (double)NUM(r2); TH_NEXT(0); }
-      case 1108: { f2 = (double)NUM(r3); TH_NEXT(0); }
-      case 1109: { f2 = (double)NUM(r4); TH_NEXT(0); }
-      case 1110: { f2 = f0; TH_NEXT(0); }
-      case 1111: { f2 = f2 + f0; TH_NEXT(0); }
-      case 1112: { f2 = f2 - f0; TH_NEXT(0); }
-      case 1113: { f2 = f2 * f0; TH_NEXT(0); }
-      case 1114: { f2 = f2 / f0; TH_NEXT(0); }
-      case 1115: { f2 = cl_sqrt(f0); TH_NEXT(0); }
-      case 1116: { if (UNLIKELY(!(f2 <  f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1117: { if (UNLIKELY(!(f2 <= f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1118: { if (UNLIKELY(!(f2 >  f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1119: { if (UNLIKELY(!(f2 >= f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1120: { if (UNLIKELY(!(f2 == f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1121: { if (UNLIKELY(!(f2 != f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1122: { f2 = f1; TH_NEXT(0); }
-      case 1123: { f2 = f2 + f1; TH_NEXT(0); }
-      case 1124: { f2 = f2 - f1; TH_NEXT(0); }
-      case 1125: { f2 = f2 * f1; TH_NEXT(0); }
-      case 1126: { f2 = f2 / f1; TH_NEXT(0); }
-      case 1127: { f2 = cl_sqrt(f1); TH_NEXT(0); }
-      case 1128: { if (UNLIKELY(!(f2 <  f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1129: { if (UNLIKELY(!(f2 <= f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1130: { if (UNLIKELY(!(f2 >  f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1131: { if (UNLIKELY(!(f2 >= f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1132: { if (UNLIKELY(!(f2 == f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1133: { if (UNLIKELY(!(f2 != f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1134: { f2 = f2; TH_NEXT(0); }
-      case 1135: { f2 = f2 + f2; TH_NEXT(0); }
-      case 1136: { f2 = f2 - f2; TH_NEXT(0); }
-      case 1137: { f2 = f2 * f2; TH_NEXT(0); }
-      case 1138: { f2 = f2 / f2; TH_NEXT(0); }
-      case 1139: { f2 = cl_sqrt(f2); TH_NEXT(0); }
-      case 1140: { if (UNLIKELY(!(f2 <  f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1141: { if (UNLIKELY(!(f2 <= f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1142: { if (UNLIKELY(!(f2 >  f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1143: { if (UNLIKELY(!(f2 >= f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1144: { if (UNLIKELY(!(f2 == f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1145: { if (UNLIKELY(!(f2 != f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1146: { f2 = f3; TH_NEXT(0); }
-      case 1147: { f2 = f2 + f3; TH_NEXT(0); }
-      case 1148: { f2 = f2 - f3; TH_NEXT(0); }
-      case 1149: { f2 = f2 * f3; TH_NEXT(0); }
-      case 1150: { f2 = f2 / f3; TH_NEXT(0); }
-      case 1151: { f2 = cl_sqrt(f3); TH_NEXT(0); }
-      case 1152: { if (UNLIKELY(!(f2 <  f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1153: { if (UNLIKELY(!(f2 <= f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1154: { if (UNLIKELY(!(f2 >  f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1155: { if (UNLIKELY(!(f2 >= f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1156: { if (UNLIKELY(!(f2 == f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1157: { if (UNLIKELY(!(f2 != f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1158: { f2 = f4; TH_NEXT(0); }
-      case 1159: { f2 = f2 + f4; TH_NEXT(0); }
-      case 1160: { f2 = f2 - f4; TH_NEXT(0); }
-      case 1161: { f2 = f2 * f4; TH_NEXT(0); }
-      case 1162: { f2 = f2 / f4; TH_NEXT(0); }
-      case 1163: { f2 = cl_sqrt(f4); TH_NEXT(0); }
-      case 1164: { if (UNLIKELY(!(f2 <  f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1165: { if (UNLIKELY(!(f2 <= f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1166: { if (UNLIKELY(!(f2 >  f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1167: { if (UNLIKELY(!(f2 >= f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1168: { if (UNLIKELY(!(f2 == f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1169: { if (UNLIKELY(!(f2 != f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1170: { f2 = f5; TH_NEXT(0); }
-      case 1171: { f2 = f2 + f5; TH_NEXT(0); }
-      case 1172: { f2 = f2 - f5; TH_NEXT(0); }
-      case 1173: { f2 = f2 * f5; TH_NEXT(0); }
-      case 1174: { f2 = f2 / f5; TH_NEXT(0); }
-      case 1175: { f2 = cl_sqrt(f5); TH_NEXT(0); }
-      case 1176: { if (UNLIKELY(!(f2 <  f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1177: { if (UNLIKELY(!(f2 <= f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1178: { if (UNLIKELY(!(f2 >  f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1179: { if (UNLIKELY(!(f2 >= f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1180: { if (UNLIKELY(!(f2 == f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1181: { if (UNLIKELY(!(f2 != f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1182: { fx = f3; TH_NEXT(0); }
-      case 1183: { f3 = fx; TH_NEXT(0); }
-      case 1184: { fy = f3; TH_NEXT(0); }
-      case 1185: { f3 = th_f64(ip[0]); TH_NEXT(1); }
-      case 1186: { f3 = (*(double *)((char *)fp + (int64_t)ip[0])); TH_NEXT(1); }
-      case 1187: { (*(double *)((char *)fp + (int64_t)ip[0])) = f3; TH_NEXT(1); }
-      case 1188: { f3 = f3 + fx; TH_NEXT(0); }
-      case 1189: { f3 = f3 - fx; TH_NEXT(0); }
-      case 1190: { f3 = f3 * fx; TH_NEXT(0); }
-      case 1191: { f3 = f3 / fx; TH_NEXT(0); }
-      case 1192: { f3 = th_f64(ip[0]); TH_NEXT(1); }
-      case 1193: { f3 = f3 + th_f64(ip[0]); TH_NEXT(1); }
-      case 1194: { f3 = f3 - th_f64(ip[0]); TH_NEXT(1); }
-      case 1195: { f3 = f3 * th_f64(ip[0]); TH_NEXT(1); }
-      case 1196: { f3 = f3 / th_f64(ip[0]); TH_NEXT(1); }
-      case 1197: { f3 = (double)NUM(r0); TH_NEXT(0); }
-      case 1198: { f3 = (double)NUM(r1); TH_NEXT(0); }
-      case 1199: { f3 = (double)NUM(r2); TH_NEXT(0); }
-      case 1200: { f3 = (double)NUM(r3); TH_NEXT(0); }
-      case 1201: { f3 = (double)NUM(r4); TH_NEXT(0); }
-      case 1202: { f3 = f0; TH_NEXT(0); }
-      case 1203: { f3 = f3 + f0; TH_NEXT(0); }
-      case 1204: { f3 = f3 - f0; TH_NEXT(0); }
-      case 1205: { f3 = f3 * f0; TH_NEXT(0); }
-      case 1206: { f3 = f3 / f0; TH_NEXT(0); }
-      case 1207: { f3 = cl_sqrt(f0); TH_NEXT(0); }
-      case 1208: { if (UNLIKELY(!(f3 <  f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1209: { if (UNLIKELY(!(f3 <= f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1210: { if (UNLIKELY(!(f3 >  f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1211: { if (UNLIKELY(!(f3 >= f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1212: { if (UNLIKELY(!(f3 == f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1213: { if (UNLIKELY(!(f3 != f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1214: { f3 = f1; TH_NEXT(0); }
-      case 1215: { f3 = f3 + f1; TH_NEXT(0); }
-      case 1216: { f3 = f3 - f1; TH_NEXT(0); }
-      case 1217: { f3 = f3 * f1; TH_NEXT(0); }
-      case 1218: { f3 = f3 / f1; TH_NEXT(0); }
-      case 1219: { f3 = cl_sqrt(f1); TH_NEXT(0); }
-      case 1220: { if (UNLIKELY(!(f3 <  f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1221: { if (UNLIKELY(!(f3 <= f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1222: { if (UNLIKELY(!(f3 >  f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1223: { if (UNLIKELY(!(f3 >= f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1224: { if (UNLIKELY(!(f3 == f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1225: { if (UNLIKELY(!(f3 != f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1226: { f3 = f2; TH_NEXT(0); }
-      case 1227: { f3 = f3 + f2; TH_NEXT(0); }
-      case 1228: { f3 = f3 - f2; TH_NEXT(0); }
-      case 1229: { f3 = f3 * f2; TH_NEXT(0); }
-      case 1230: { f3 = f3 / f2; TH_NEXT(0); }
-      case 1231: { f3 = cl_sqrt(f2); TH_NEXT(0); }
-      case 1232: { if (UNLIKELY(!(f3 <  f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1233: { if (UNLIKELY(!(f3 <= f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1234: { if (UNLIKELY(!(f3 >  f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1235: { if (UNLIKELY(!(f3 >= f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1236: { if (UNLIKELY(!(f3 == f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1237: { if (UNLIKELY(!(f3 != f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1238: { f3 = f3; TH_NEXT(0); }
-      case 1239: { f3 = f3 + f3; TH_NEXT(0); }
-      case 1240: { f3 = f3 - f3; TH_NEXT(0); }
-      case 1241: { f3 = f3 * f3; TH_NEXT(0); }
-      case 1242: { f3 = f3 / f3; TH_NEXT(0); }
-      case 1243: { f3 = cl_sqrt(f3); TH_NEXT(0); }
-      case 1244: { if (UNLIKELY(!(f3 <  f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1245: { if (UNLIKELY(!(f3 <= f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1246: { if (UNLIKELY(!(f3 >  f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1247: { if (UNLIKELY(!(f3 >= f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1248: { if (UNLIKELY(!(f3 == f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1249: { if (UNLIKELY(!(f3 != f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1250: { f3 = f4; TH_NEXT(0); }
-      case 1251: { f3 = f3 + f4; TH_NEXT(0); }
-      case 1252: { f3 = f3 - f4; TH_NEXT(0); }
-      case 1253: { f3 = f3 * f4; TH_NEXT(0); }
-      case 1254: { f3 = f3 / f4; TH_NEXT(0); }
-      case 1255: { f3 = cl_sqrt(f4); TH_NEXT(0); }
-      case 1256: { if (UNLIKELY(!(f3 <  f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1257: { if (UNLIKELY(!(f3 <= f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1258: { if (UNLIKELY(!(f3 >  f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1259: { if (UNLIKELY(!(f3 >= f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1260: { if (UNLIKELY(!(f3 == f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1261: { if (UNLIKELY(!(f3 != f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1262: { f3 = f5; TH_NEXT(0); }
-      case 1263: { f3 = f3 + f5; TH_NEXT(0); }
-      case 1264: { f3 = f3 - f5; TH_NEXT(0); }
-      case 1265: { f3 = f3 * f5; TH_NEXT(0); }
-      case 1266: { f3 = f3 / f5; TH_NEXT(0); }
-      case 1267: { f3 = cl_sqrt(f5); TH_NEXT(0); }
-      case 1268: { if (UNLIKELY(!(f3 <  f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1269: { if (UNLIKELY(!(f3 <= f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1270: { if (UNLIKELY(!(f3 >  f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1271: { if (UNLIKELY(!(f3 >= f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1272: { if (UNLIKELY(!(f3 == f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1273: { if (UNLIKELY(!(f3 != f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1274: { fx = f4; TH_NEXT(0); }
-      case 1275: { f4 = fx; TH_NEXT(0); }
-      case 1276: { fy = f4; TH_NEXT(0); }
-      case 1277: { f4 = th_f64(ip[0]); TH_NEXT(1); }
-      case 1278: { f4 = (*(double *)((char *)fp + (int64_t)ip[0])); TH_NEXT(1); }
-      case 1279: { (*(double *)((char *)fp + (int64_t)ip[0])) = f4; TH_NEXT(1); }
-      case 1280: { f4 = f4 + fx; TH_NEXT(0); }
-      case 1281: { f4 = f4 - fx; TH_NEXT(0); }
-      case 1282: { f4 = f4 * fx; TH_NEXT(0); }
-      case 1283: { f4 = f4 / fx; TH_NEXT(0); }
-      case 1284: { f4 = th_f64(ip[0]); TH_NEXT(1); }
-      case 1285: { f4 = f4 + th_f64(ip[0]); TH_NEXT(1); }
-      case 1286: { f4 = f4 - th_f64(ip[0]); TH_NEXT(1); }
-      case 1287: { f4 = f4 * th_f64(ip[0]); TH_NEXT(1); }
-      case 1288: { f4 = f4 / th_f64(ip[0]); TH_NEXT(1); }
-      case 1289: { f4 = (double)NUM(r0); TH_NEXT(0); }
-      case 1290: { f4 = (double)NUM(r1); TH_NEXT(0); }
-      case 1291: { f4 = (double)NUM(r2); TH_NEXT(0); }
-      case 1292: { f4 = (double)NUM(r3); TH_NEXT(0); }
-      case 1293: { f4 = (double)NUM(r4); TH_NEXT(0); }
-      case 1294: { f4 = f0; TH_NEXT(0); }
-      case 1295: { f4 = f4 + f0; TH_NEXT(0); }
-      case 1296: { f4 = f4 - f0; TH_NEXT(0); }
-      case 1297: { f4 = f4 * f0; TH_NEXT(0); }
-      case 1298: { f4 = f4 / f0; TH_NEXT(0); }
-      case 1299: { f4 = cl_sqrt(f0); TH_NEXT(0); }
-      case 1300: { if (UNLIKELY(!(f4 <  f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1301: { if (UNLIKELY(!(f4 <= f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1302: { if (UNLIKELY(!(f4 >  f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1303: { if (UNLIKELY(!(f4 >= f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1304: { if (UNLIKELY(!(f4 == f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1305: { if (UNLIKELY(!(f4 != f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1306: { f4 = f1; TH_NEXT(0); }
-      case 1307: { f4 = f4 + f1; TH_NEXT(0); }
-      case 1308: { f4 = f4 - f1; TH_NEXT(0); }
-      case 1309: { f4 = f4 * f1; TH_NEXT(0); }
-      case 1310: { f4 = f4 / f1; TH_NEXT(0); }
-      case 1311: { f4 = cl_sqrt(f1); TH_NEXT(0); }
-      case 1312: { if (UNLIKELY(!(f4 <  f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1313: { if (UNLIKELY(!(f4 <= f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1314: { if (UNLIKELY(!(f4 >  f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1315: { if (UNLIKELY(!(f4 >= f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1316: { if (UNLIKELY(!(f4 == f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1317: { if (UNLIKELY(!(f4 != f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1318: { f4 = f2; TH_NEXT(0); }
-      case 1319: { f4 = f4 + f2; TH_NEXT(0); }
-      case 1320: { f4 = f4 - f2; TH_NEXT(0); }
-      case 1321: { f4 = f4 * f2; TH_NEXT(0); }
-      case 1322: { f4 = f4 / f2; TH_NEXT(0); }
-      case 1323: { f4 = cl_sqrt(f2); TH_NEXT(0); }
-      case 1324: { if (UNLIKELY(!(f4 <  f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1325: { if (UNLIKELY(!(f4 <= f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1326: { if (UNLIKELY(!(f4 >  f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1327: { if (UNLIKELY(!(f4 >= f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1328: { if (UNLIKELY(!(f4 == f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1329: { if (UNLIKELY(!(f4 != f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1330: { f4 = f3; TH_NEXT(0); }
-      case 1331: { f4 = f4 + f3; TH_NEXT(0); }
-      case 1332: { f4 = f4 - f3; TH_NEXT(0); }
-      case 1333: { f4 = f4 * f3; TH_NEXT(0); }
-      case 1334: { f4 = f4 / f3; TH_NEXT(0); }
-      case 1335: { f4 = cl_sqrt(f3); TH_NEXT(0); }
-      case 1336: { if (UNLIKELY(!(f4 <  f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1337: { if (UNLIKELY(!(f4 <= f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1338: { if (UNLIKELY(!(f4 >  f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1339: { if (UNLIKELY(!(f4 >= f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1340: { if (UNLIKELY(!(f4 == f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1341: { if (UNLIKELY(!(f4 != f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1342: { f4 = f4; TH_NEXT(0); }
-      case 1343: { f4 = f4 + f4; TH_NEXT(0); }
-      case 1344: { f4 = f4 - f4; TH_NEXT(0); }
-      case 1345: { f4 = f4 * f4; TH_NEXT(0); }
-      case 1346: { f4 = f4 / f4; TH_NEXT(0); }
-      case 1347: { f4 = cl_sqrt(f4); TH_NEXT(0); }
-      case 1348: { if (UNLIKELY(!(f4 <  f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1349: { if (UNLIKELY(!(f4 <= f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1350: { if (UNLIKELY(!(f4 >  f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1351: { if (UNLIKELY(!(f4 >= f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1352: { if (UNLIKELY(!(f4 == f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1353: { if (UNLIKELY(!(f4 != f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1354: { f4 = f5; TH_NEXT(0); }
-      case 1355: { f4 = f4 + f5; TH_NEXT(0); }
-      case 1356: { f4 = f4 - f5; TH_NEXT(0); }
-      case 1357: { f4 = f4 * f5; TH_NEXT(0); }
-      case 1358: { f4 = f4 / f5; TH_NEXT(0); }
-      case 1359: { f4 = cl_sqrt(f5); TH_NEXT(0); }
-      case 1360: { if (UNLIKELY(!(f4 <  f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1361: { if (UNLIKELY(!(f4 <= f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1362: { if (UNLIKELY(!(f4 >  f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1363: { if (UNLIKELY(!(f4 >= f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1364: { if (UNLIKELY(!(f4 == f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1365: { if (UNLIKELY(!(f4 != f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1366: { fx = f5; TH_NEXT(0); }
-      case 1367: { f5 = fx; TH_NEXT(0); }
-      case 1368: { fy = f5; TH_NEXT(0); }
-      case 1369: { f5 = th_f64(ip[0]); TH_NEXT(1); }
-      case 1370: { f5 = (*(double *)((char *)fp + (int64_t)ip[0])); TH_NEXT(1); }
-      case 1371: { (*(double *)((char *)fp + (int64_t)ip[0])) = f5; TH_NEXT(1); }
-      case 1372: { f5 = f5 + fx; TH_NEXT(0); }
-      case 1373: { f5 = f5 - fx; TH_NEXT(0); }
-      case 1374: { f5 = f5 * fx; TH_NEXT(0); }
-      case 1375: { f5 = f5 / fx; TH_NEXT(0); }
-      case 1376: { f5 = th_f64(ip[0]); TH_NEXT(1); }
-      case 1377: { f5 = f5 + th_f64(ip[0]); TH_NEXT(1); }
-      case 1378: { f5 = f5 - th_f64(ip[0]); TH_NEXT(1); }
-      case 1379: { f5 = f5 * th_f64(ip[0]); TH_NEXT(1); }
-      case 1380: { f5 = f5 / th_f64(ip[0]); TH_NEXT(1); }
-      case 1381: { f5 = (double)NUM(r0); TH_NEXT(0); }
-      case 1382: { f5 = (double)NUM(r1); TH_NEXT(0); }
-      case 1383: { f5 = (double)NUM(r2); TH_NEXT(0); }
-      case 1384: { f5 = (double)NUM(r3); TH_NEXT(0); }
-      case 1385: { f5 = (double)NUM(r4); TH_NEXT(0); }
-      case 1386: { f5 = f0; TH_NEXT(0); }
-      case 1387: { f5 = f5 + f0; TH_NEXT(0); }
-      case 1388: { f5 = f5 - f0; TH_NEXT(0); }
-      case 1389: { f5 = f5 * f0; TH_NEXT(0); }
-      case 1390: { f5 = f5 / f0; TH_NEXT(0); }
-      case 1391: { f5 = cl_sqrt(f0); TH_NEXT(0); }
-      case 1392: { if (UNLIKELY(!(f5 <  f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1393: { if (UNLIKELY(!(f5 <= f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1394: { if (UNLIKELY(!(f5 >  f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1395: { if (UNLIKELY(!(f5 >= f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1396: { if (UNLIKELY(!(f5 == f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1397: { if (UNLIKELY(!(f5 != f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1398: { f5 = f1; TH_NEXT(0); }
-      case 1399: { f5 = f5 + f1; TH_NEXT(0); }
-      case 1400: { f5 = f5 - f1; TH_NEXT(0); }
-      case 1401: { f5 = f5 * f1; TH_NEXT(0); }
-      case 1402: { f5 = f5 / f1; TH_NEXT(0); }
-      case 1403: { f5 = cl_sqrt(f1); TH_NEXT(0); }
-      case 1404: { if (UNLIKELY(!(f5 <  f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1405: { if (UNLIKELY(!(f5 <= f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1406: { if (UNLIKELY(!(f5 >  f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1407: { if (UNLIKELY(!(f5 >= f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1408: { if (UNLIKELY(!(f5 == f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1409: { if (UNLIKELY(!(f5 != f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1410: { f5 = f2; TH_NEXT(0); }
-      case 1411: { f5 = f5 + f2; TH_NEXT(0); }
-      case 1412: { f5 = f5 - f2; TH_NEXT(0); }
-      case 1413: { f5 = f5 * f2; TH_NEXT(0); }
-      case 1414: { f5 = f5 / f2; TH_NEXT(0); }
-      case 1415: { f5 = cl_sqrt(f2); TH_NEXT(0); }
-      case 1416: { if (UNLIKELY(!(f5 <  f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1417: { if (UNLIKELY(!(f5 <= f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1418: { if (UNLIKELY(!(f5 >  f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1419: { if (UNLIKELY(!(f5 >= f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1420: { if (UNLIKELY(!(f5 == f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1421: { if (UNLIKELY(!(f5 != f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1422: { f5 = f3; TH_NEXT(0); }
-      case 1423: { f5 = f5 + f3; TH_NEXT(0); }
-      case 1424: { f5 = f5 - f3; TH_NEXT(0); }
-      case 1425: { f5 = f5 * f3; TH_NEXT(0); }
-      case 1426: { f5 = f5 / f3; TH_NEXT(0); }
-      case 1427: { f5 = cl_sqrt(f3); TH_NEXT(0); }
-      case 1428: { if (UNLIKELY(!(f5 <  f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1429: { if (UNLIKELY(!(f5 <= f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1430: { if (UNLIKELY(!(f5 >  f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1431: { if (UNLIKELY(!(f5 >= f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1432: { if (UNLIKELY(!(f5 == f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1433: { if (UNLIKELY(!(f5 != f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1434: { f5 = f4; TH_NEXT(0); }
-      case 1435: { f5 = f5 + f4; TH_NEXT(0); }
-      case 1436: { f5 = f5 - f4; TH_NEXT(0); }
-      case 1437: { f5 = f5 * f4; TH_NEXT(0); }
-      case 1438: { f5 = f5 / f4; TH_NEXT(0); }
-      case 1439: { f5 = cl_sqrt(f4); TH_NEXT(0); }
-      case 1440: { if (UNLIKELY(!(f5 <  f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1441: { if (UNLIKELY(!(f5 <= f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1442: { if (UNLIKELY(!(f5 >  f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1443: { if (UNLIKELY(!(f5 >= f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1444: { if (UNLIKELY(!(f5 == f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1445: { if (UNLIKELY(!(f5 != f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1446: { f5 = f5; TH_NEXT(0); }
-      case 1447: { f5 = f5 + f5; TH_NEXT(0); }
-      case 1448: { f5 = f5 - f5; TH_NEXT(0); }
-      case 1449: { f5 = f5 * f5; TH_NEXT(0); }
-      case 1450: { f5 = f5 / f5; TH_NEXT(0); }
-      case 1451: { f5 = cl_sqrt(f5); TH_NEXT(0); }
-      case 1452: { if (UNLIKELY(!(f5 <  f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1453: { if (UNLIKELY(!(f5 <= f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1454: { if (UNLIKELY(!(f5 >  f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1455: { if (UNLIKELY(!(f5 >= f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1456: { if (UNLIKELY(!(f5 == f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
-      case 1457: { if (UNLIKELY(!(f5 != f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 886: { if (!((int64_t)r4 <  (int64_t)r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 887: { if (!((int64_t)r4 <= (int64_t)r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 888: { if (!((int64_t)r4 >  (int64_t)r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 889: { if (!((int64_t)r4 >= (int64_t)r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 890: { if (!(r4 == r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 891: { if (!(r4 != r4)) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 892: { r4 = r4 + r0 - 1ULL; TH_NEXT(0); }
+      case 893: { r4 = r4 - r0 + 1ULL; TH_NEXT(0); }
+      case 894: { r4 = (uint64_t)((int64_t)r4 >> 1) * (r0 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 895: { r4 = r4 + r1 - 1ULL; TH_NEXT(0); }
+      case 896: { r4 = r4 - r1 + 1ULL; TH_NEXT(0); }
+      case 897: { r4 = (uint64_t)((int64_t)r4 >> 1) * (r1 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 898: { r4 = r4 + r2 - 1ULL; TH_NEXT(0); }
+      case 899: { r4 = r4 - r2 + 1ULL; TH_NEXT(0); }
+      case 900: { r4 = (uint64_t)((int64_t)r4 >> 1) * (r2 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 901: { r4 = r4 + r3 - 1ULL; TH_NEXT(0); }
+      case 902: { r4 = r4 - r3 + 1ULL; TH_NEXT(0); }
+      case 903: { r4 = (uint64_t)((int64_t)r4 >> 1) * (r3 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 904: { r4 = r4 + r4 - 1ULL; TH_NEXT(0); }
+      case 905: { r4 = r4 - r4 + 1ULL; TH_NEXT(0); }
+      case 906: { r4 = (uint64_t)((int64_t)r4 >> 1) * (r4 - 1ULL) + 1ULL; TH_NEXT(0); }
+      case 907: { fx = f0; TH_NEXT(0); }
+      case 908: { f0 = fx; TH_NEXT(0); }
+      case 909: { fy = f0; TH_NEXT(0); }
+      case 910: { f0 = th_f64(ip[0]); TH_NEXT(1); }
+      case 911: { f0 = (*(double *)((char *)fp + (int64_t)ip[0])); TH_NEXT(1); }
+      case 912: { (*(double *)((char *)fp + (int64_t)ip[0])) = f0; TH_NEXT(1); }
+      case 913: { f0 = f0 + fx; TH_NEXT(0); }
+      case 914: { f0 = f0 - fx; TH_NEXT(0); }
+      case 915: { f0 = f0 * fx; TH_NEXT(0); }
+      case 916: { f0 = f0 / fx; TH_NEXT(0); }
+      case 917: { f0 = th_f64(ip[0]); TH_NEXT(1); }
+      case 918: { f0 = f0 + th_f64(ip[0]); TH_NEXT(1); }
+      case 919: { f0 = f0 - th_f64(ip[0]); TH_NEXT(1); }
+      case 920: { f0 = f0 * th_f64(ip[0]); TH_NEXT(1); }
+      case 921: { f0 = f0 / th_f64(ip[0]); TH_NEXT(1); }
+      case 922: { f0 = (double)NUM(r0); TH_NEXT(0); }
+      case 923: { f0 = (double)NUM(r1); TH_NEXT(0); }
+      case 924: { f0 = (double)NUM(r2); TH_NEXT(0); }
+      case 925: { f0 = (double)NUM(r3); TH_NEXT(0); }
+      case 926: { f0 = (double)NUM(r4); TH_NEXT(0); }
+      case 927: { f0 = f0; TH_NEXT(0); }
+      case 928: { f0 = f0 + f0; TH_NEXT(0); }
+      case 929: { f0 = f0 - f0; TH_NEXT(0); }
+      case 930: { f0 = f0 * f0; TH_NEXT(0); }
+      case 931: { f0 = f0 / f0; TH_NEXT(0); }
+      case 932: { f0 = cl_sqrt(f0); TH_NEXT(0); }
+      case 933: { if (UNLIKELY(!(f0 <  f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 934: { if (UNLIKELY(!(f0 <= f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 935: { if (UNLIKELY(!(f0 >  f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 936: { if (UNLIKELY(!(f0 >= f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 937: { if (UNLIKELY(!(f0 == f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 938: { if (UNLIKELY(!(f0 != f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 939: { f0 = f1; TH_NEXT(0); }
+      case 940: { f0 = f0 + f1; TH_NEXT(0); }
+      case 941: { f0 = f0 - f1; TH_NEXT(0); }
+      case 942: { f0 = f0 * f1; TH_NEXT(0); }
+      case 943: { f0 = f0 / f1; TH_NEXT(0); }
+      case 944: { f0 = cl_sqrt(f1); TH_NEXT(0); }
+      case 945: { if (UNLIKELY(!(f0 <  f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 946: { if (UNLIKELY(!(f0 <= f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 947: { if (UNLIKELY(!(f0 >  f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 948: { if (UNLIKELY(!(f0 >= f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 949: { if (UNLIKELY(!(f0 == f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 950: { if (UNLIKELY(!(f0 != f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 951: { f0 = f2; TH_NEXT(0); }
+      case 952: { f0 = f0 + f2; TH_NEXT(0); }
+      case 953: { f0 = f0 - f2; TH_NEXT(0); }
+      case 954: { f0 = f0 * f2; TH_NEXT(0); }
+      case 955: { f0 = f0 / f2; TH_NEXT(0); }
+      case 956: { f0 = cl_sqrt(f2); TH_NEXT(0); }
+      case 957: { if (UNLIKELY(!(f0 <  f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 958: { if (UNLIKELY(!(f0 <= f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 959: { if (UNLIKELY(!(f0 >  f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 960: { if (UNLIKELY(!(f0 >= f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 961: { if (UNLIKELY(!(f0 == f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 962: { if (UNLIKELY(!(f0 != f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 963: { f0 = f3; TH_NEXT(0); }
+      case 964: { f0 = f0 + f3; TH_NEXT(0); }
+      case 965: { f0 = f0 - f3; TH_NEXT(0); }
+      case 966: { f0 = f0 * f3; TH_NEXT(0); }
+      case 967: { f0 = f0 / f3; TH_NEXT(0); }
+      case 968: { f0 = cl_sqrt(f3); TH_NEXT(0); }
+      case 969: { if (UNLIKELY(!(f0 <  f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 970: { if (UNLIKELY(!(f0 <= f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 971: { if (UNLIKELY(!(f0 >  f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 972: { if (UNLIKELY(!(f0 >= f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 973: { if (UNLIKELY(!(f0 == f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 974: { if (UNLIKELY(!(f0 != f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 975: { f0 = f4; TH_NEXT(0); }
+      case 976: { f0 = f0 + f4; TH_NEXT(0); }
+      case 977: { f0 = f0 - f4; TH_NEXT(0); }
+      case 978: { f0 = f0 * f4; TH_NEXT(0); }
+      case 979: { f0 = f0 / f4; TH_NEXT(0); }
+      case 980: { f0 = cl_sqrt(f4); TH_NEXT(0); }
+      case 981: { if (UNLIKELY(!(f0 <  f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 982: { if (UNLIKELY(!(f0 <= f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 983: { if (UNLIKELY(!(f0 >  f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 984: { if (UNLIKELY(!(f0 >= f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 985: { if (UNLIKELY(!(f0 == f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 986: { if (UNLIKELY(!(f0 != f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 987: { f0 = f5; TH_NEXT(0); }
+      case 988: { f0 = f0 + f5; TH_NEXT(0); }
+      case 989: { f0 = f0 - f5; TH_NEXT(0); }
+      case 990: { f0 = f0 * f5; TH_NEXT(0); }
+      case 991: { f0 = f0 / f5; TH_NEXT(0); }
+      case 992: { f0 = cl_sqrt(f5); TH_NEXT(0); }
+      case 993: { if (UNLIKELY(!(f0 <  f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 994: { if (UNLIKELY(!(f0 <= f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 995: { if (UNLIKELY(!(f0 >  f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 996: { if (UNLIKELY(!(f0 >= f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 997: { if (UNLIKELY(!(f0 == f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 998: { if (UNLIKELY(!(f0 != f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 999: { fx = f1; TH_NEXT(0); }
+      case 1000: { f1 = fx; TH_NEXT(0); }
+      case 1001: { fy = f1; TH_NEXT(0); }
+      case 1002: { f1 = th_f64(ip[0]); TH_NEXT(1); }
+      case 1003: { f1 = (*(double *)((char *)fp + (int64_t)ip[0])); TH_NEXT(1); }
+      case 1004: { (*(double *)((char *)fp + (int64_t)ip[0])) = f1; TH_NEXT(1); }
+      case 1005: { f1 = f1 + fx; TH_NEXT(0); }
+      case 1006: { f1 = f1 - fx; TH_NEXT(0); }
+      case 1007: { f1 = f1 * fx; TH_NEXT(0); }
+      case 1008: { f1 = f1 / fx; TH_NEXT(0); }
+      case 1009: { f1 = th_f64(ip[0]); TH_NEXT(1); }
+      case 1010: { f1 = f1 + th_f64(ip[0]); TH_NEXT(1); }
+      case 1011: { f1 = f1 - th_f64(ip[0]); TH_NEXT(1); }
+      case 1012: { f1 = f1 * th_f64(ip[0]); TH_NEXT(1); }
+      case 1013: { f1 = f1 / th_f64(ip[0]); TH_NEXT(1); }
+      case 1014: { f1 = (double)NUM(r0); TH_NEXT(0); }
+      case 1015: { f1 = (double)NUM(r1); TH_NEXT(0); }
+      case 1016: { f1 = (double)NUM(r2); TH_NEXT(0); }
+      case 1017: { f1 = (double)NUM(r3); TH_NEXT(0); }
+      case 1018: { f1 = (double)NUM(r4); TH_NEXT(0); }
+      case 1019: { f1 = f0; TH_NEXT(0); }
+      case 1020: { f1 = f1 + f0; TH_NEXT(0); }
+      case 1021: { f1 = f1 - f0; TH_NEXT(0); }
+      case 1022: { f1 = f1 * f0; TH_NEXT(0); }
+      case 1023: { f1 = f1 / f0; TH_NEXT(0); }
+      case 1024: { f1 = cl_sqrt(f0); TH_NEXT(0); }
+      case 1025: { if (UNLIKELY(!(f1 <  f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1026: { if (UNLIKELY(!(f1 <= f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1027: { if (UNLIKELY(!(f1 >  f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1028: { if (UNLIKELY(!(f1 >= f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1029: { if (UNLIKELY(!(f1 == f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1030: { if (UNLIKELY(!(f1 != f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1031: { f1 = f1; TH_NEXT(0); }
+      case 1032: { f1 = f1 + f1; TH_NEXT(0); }
+      case 1033: { f1 = f1 - f1; TH_NEXT(0); }
+      case 1034: { f1 = f1 * f1; TH_NEXT(0); }
+      case 1035: { f1 = f1 / f1; TH_NEXT(0); }
+      case 1036: { f1 = cl_sqrt(f1); TH_NEXT(0); }
+      case 1037: { if (UNLIKELY(!(f1 <  f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1038: { if (UNLIKELY(!(f1 <= f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1039: { if (UNLIKELY(!(f1 >  f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1040: { if (UNLIKELY(!(f1 >= f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1041: { if (UNLIKELY(!(f1 == f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1042: { if (UNLIKELY(!(f1 != f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1043: { f1 = f2; TH_NEXT(0); }
+      case 1044: { f1 = f1 + f2; TH_NEXT(0); }
+      case 1045: { f1 = f1 - f2; TH_NEXT(0); }
+      case 1046: { f1 = f1 * f2; TH_NEXT(0); }
+      case 1047: { f1 = f1 / f2; TH_NEXT(0); }
+      case 1048: { f1 = cl_sqrt(f2); TH_NEXT(0); }
+      case 1049: { if (UNLIKELY(!(f1 <  f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1050: { if (UNLIKELY(!(f1 <= f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1051: { if (UNLIKELY(!(f1 >  f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1052: { if (UNLIKELY(!(f1 >= f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1053: { if (UNLIKELY(!(f1 == f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1054: { if (UNLIKELY(!(f1 != f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1055: { f1 = f3; TH_NEXT(0); }
+      case 1056: { f1 = f1 + f3; TH_NEXT(0); }
+      case 1057: { f1 = f1 - f3; TH_NEXT(0); }
+      case 1058: { f1 = f1 * f3; TH_NEXT(0); }
+      case 1059: { f1 = f1 / f3; TH_NEXT(0); }
+      case 1060: { f1 = cl_sqrt(f3); TH_NEXT(0); }
+      case 1061: { if (UNLIKELY(!(f1 <  f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1062: { if (UNLIKELY(!(f1 <= f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1063: { if (UNLIKELY(!(f1 >  f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1064: { if (UNLIKELY(!(f1 >= f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1065: { if (UNLIKELY(!(f1 == f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1066: { if (UNLIKELY(!(f1 != f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1067: { f1 = f4; TH_NEXT(0); }
+      case 1068: { f1 = f1 + f4; TH_NEXT(0); }
+      case 1069: { f1 = f1 - f4; TH_NEXT(0); }
+      case 1070: { f1 = f1 * f4; TH_NEXT(0); }
+      case 1071: { f1 = f1 / f4; TH_NEXT(0); }
+      case 1072: { f1 = cl_sqrt(f4); TH_NEXT(0); }
+      case 1073: { if (UNLIKELY(!(f1 <  f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1074: { if (UNLIKELY(!(f1 <= f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1075: { if (UNLIKELY(!(f1 >  f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1076: { if (UNLIKELY(!(f1 >= f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1077: { if (UNLIKELY(!(f1 == f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1078: { if (UNLIKELY(!(f1 != f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1079: { f1 = f5; TH_NEXT(0); }
+      case 1080: { f1 = f1 + f5; TH_NEXT(0); }
+      case 1081: { f1 = f1 - f5; TH_NEXT(0); }
+      case 1082: { f1 = f1 * f5; TH_NEXT(0); }
+      case 1083: { f1 = f1 / f5; TH_NEXT(0); }
+      case 1084: { f1 = cl_sqrt(f5); TH_NEXT(0); }
+      case 1085: { if (UNLIKELY(!(f1 <  f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1086: { if (UNLIKELY(!(f1 <= f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1087: { if (UNLIKELY(!(f1 >  f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1088: { if (UNLIKELY(!(f1 >= f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1089: { if (UNLIKELY(!(f1 == f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1090: { if (UNLIKELY(!(f1 != f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1091: { fx = f2; TH_NEXT(0); }
+      case 1092: { f2 = fx; TH_NEXT(0); }
+      case 1093: { fy = f2; TH_NEXT(0); }
+      case 1094: { f2 = th_f64(ip[0]); TH_NEXT(1); }
+      case 1095: { f2 = (*(double *)((char *)fp + (int64_t)ip[0])); TH_NEXT(1); }
+      case 1096: { (*(double *)((char *)fp + (int64_t)ip[0])) = f2; TH_NEXT(1); }
+      case 1097: { f2 = f2 + fx; TH_NEXT(0); }
+      case 1098: { f2 = f2 - fx; TH_NEXT(0); }
+      case 1099: { f2 = f2 * fx; TH_NEXT(0); }
+      case 1100: { f2 = f2 / fx; TH_NEXT(0); }
+      case 1101: { f2 = th_f64(ip[0]); TH_NEXT(1); }
+      case 1102: { f2 = f2 + th_f64(ip[0]); TH_NEXT(1); }
+      case 1103: { f2 = f2 - th_f64(ip[0]); TH_NEXT(1); }
+      case 1104: { f2 = f2 * th_f64(ip[0]); TH_NEXT(1); }
+      case 1105: { f2 = f2 / th_f64(ip[0]); TH_NEXT(1); }
+      case 1106: { f2 = (double)NUM(r0); TH_NEXT(0); }
+      case 1107: { f2 = (double)NUM(r1); TH_NEXT(0); }
+      case 1108: { f2 = (double)NUM(r2); TH_NEXT(0); }
+      case 1109: { f2 = (double)NUM(r3); TH_NEXT(0); }
+      case 1110: { f2 = (double)NUM(r4); TH_NEXT(0); }
+      case 1111: { f2 = f0; TH_NEXT(0); }
+      case 1112: { f2 = f2 + f0; TH_NEXT(0); }
+      case 1113: { f2 = f2 - f0; TH_NEXT(0); }
+      case 1114: { f2 = f2 * f0; TH_NEXT(0); }
+      case 1115: { f2 = f2 / f0; TH_NEXT(0); }
+      case 1116: { f2 = cl_sqrt(f0); TH_NEXT(0); }
+      case 1117: { if (UNLIKELY(!(f2 <  f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1118: { if (UNLIKELY(!(f2 <= f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1119: { if (UNLIKELY(!(f2 >  f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1120: { if (UNLIKELY(!(f2 >= f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1121: { if (UNLIKELY(!(f2 == f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1122: { if (UNLIKELY(!(f2 != f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1123: { f2 = f1; TH_NEXT(0); }
+      case 1124: { f2 = f2 + f1; TH_NEXT(0); }
+      case 1125: { f2 = f2 - f1; TH_NEXT(0); }
+      case 1126: { f2 = f2 * f1; TH_NEXT(0); }
+      case 1127: { f2 = f2 / f1; TH_NEXT(0); }
+      case 1128: { f2 = cl_sqrt(f1); TH_NEXT(0); }
+      case 1129: { if (UNLIKELY(!(f2 <  f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1130: { if (UNLIKELY(!(f2 <= f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1131: { if (UNLIKELY(!(f2 >  f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1132: { if (UNLIKELY(!(f2 >= f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1133: { if (UNLIKELY(!(f2 == f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1134: { if (UNLIKELY(!(f2 != f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1135: { f2 = f2; TH_NEXT(0); }
+      case 1136: { f2 = f2 + f2; TH_NEXT(0); }
+      case 1137: { f2 = f2 - f2; TH_NEXT(0); }
+      case 1138: { f2 = f2 * f2; TH_NEXT(0); }
+      case 1139: { f2 = f2 / f2; TH_NEXT(0); }
+      case 1140: { f2 = cl_sqrt(f2); TH_NEXT(0); }
+      case 1141: { if (UNLIKELY(!(f2 <  f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1142: { if (UNLIKELY(!(f2 <= f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1143: { if (UNLIKELY(!(f2 >  f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1144: { if (UNLIKELY(!(f2 >= f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1145: { if (UNLIKELY(!(f2 == f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1146: { if (UNLIKELY(!(f2 != f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1147: { f2 = f3; TH_NEXT(0); }
+      case 1148: { f2 = f2 + f3; TH_NEXT(0); }
+      case 1149: { f2 = f2 - f3; TH_NEXT(0); }
+      case 1150: { f2 = f2 * f3; TH_NEXT(0); }
+      case 1151: { f2 = f2 / f3; TH_NEXT(0); }
+      case 1152: { f2 = cl_sqrt(f3); TH_NEXT(0); }
+      case 1153: { if (UNLIKELY(!(f2 <  f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1154: { if (UNLIKELY(!(f2 <= f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1155: { if (UNLIKELY(!(f2 >  f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1156: { if (UNLIKELY(!(f2 >= f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1157: { if (UNLIKELY(!(f2 == f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1158: { if (UNLIKELY(!(f2 != f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1159: { f2 = f4; TH_NEXT(0); }
+      case 1160: { f2 = f2 + f4; TH_NEXT(0); }
+      case 1161: { f2 = f2 - f4; TH_NEXT(0); }
+      case 1162: { f2 = f2 * f4; TH_NEXT(0); }
+      case 1163: { f2 = f2 / f4; TH_NEXT(0); }
+      case 1164: { f2 = cl_sqrt(f4); TH_NEXT(0); }
+      case 1165: { if (UNLIKELY(!(f2 <  f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1166: { if (UNLIKELY(!(f2 <= f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1167: { if (UNLIKELY(!(f2 >  f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1168: { if (UNLIKELY(!(f2 >= f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1169: { if (UNLIKELY(!(f2 == f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1170: { if (UNLIKELY(!(f2 != f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1171: { f2 = f5; TH_NEXT(0); }
+      case 1172: { f2 = f2 + f5; TH_NEXT(0); }
+      case 1173: { f2 = f2 - f5; TH_NEXT(0); }
+      case 1174: { f2 = f2 * f5; TH_NEXT(0); }
+      case 1175: { f2 = f2 / f5; TH_NEXT(0); }
+      case 1176: { f2 = cl_sqrt(f5); TH_NEXT(0); }
+      case 1177: { if (UNLIKELY(!(f2 <  f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1178: { if (UNLIKELY(!(f2 <= f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1179: { if (UNLIKELY(!(f2 >  f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1180: { if (UNLIKELY(!(f2 >= f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1181: { if (UNLIKELY(!(f2 == f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1182: { if (UNLIKELY(!(f2 != f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1183: { fx = f3; TH_NEXT(0); }
+      case 1184: { f3 = fx; TH_NEXT(0); }
+      case 1185: { fy = f3; TH_NEXT(0); }
+      case 1186: { f3 = th_f64(ip[0]); TH_NEXT(1); }
+      case 1187: { f3 = (*(double *)((char *)fp + (int64_t)ip[0])); TH_NEXT(1); }
+      case 1188: { (*(double *)((char *)fp + (int64_t)ip[0])) = f3; TH_NEXT(1); }
+      case 1189: { f3 = f3 + fx; TH_NEXT(0); }
+      case 1190: { f3 = f3 - fx; TH_NEXT(0); }
+      case 1191: { f3 = f3 * fx; TH_NEXT(0); }
+      case 1192: { f3 = f3 / fx; TH_NEXT(0); }
+      case 1193: { f3 = th_f64(ip[0]); TH_NEXT(1); }
+      case 1194: { f3 = f3 + th_f64(ip[0]); TH_NEXT(1); }
+      case 1195: { f3 = f3 - th_f64(ip[0]); TH_NEXT(1); }
+      case 1196: { f3 = f3 * th_f64(ip[0]); TH_NEXT(1); }
+      case 1197: { f3 = f3 / th_f64(ip[0]); TH_NEXT(1); }
+      case 1198: { f3 = (double)NUM(r0); TH_NEXT(0); }
+      case 1199: { f3 = (double)NUM(r1); TH_NEXT(0); }
+      case 1200: { f3 = (double)NUM(r2); TH_NEXT(0); }
+      case 1201: { f3 = (double)NUM(r3); TH_NEXT(0); }
+      case 1202: { f3 = (double)NUM(r4); TH_NEXT(0); }
+      case 1203: { f3 = f0; TH_NEXT(0); }
+      case 1204: { f3 = f3 + f0; TH_NEXT(0); }
+      case 1205: { f3 = f3 - f0; TH_NEXT(0); }
+      case 1206: { f3 = f3 * f0; TH_NEXT(0); }
+      case 1207: { f3 = f3 / f0; TH_NEXT(0); }
+      case 1208: { f3 = cl_sqrt(f0); TH_NEXT(0); }
+      case 1209: { if (UNLIKELY(!(f3 <  f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1210: { if (UNLIKELY(!(f3 <= f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1211: { if (UNLIKELY(!(f3 >  f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1212: { if (UNLIKELY(!(f3 >= f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1213: { if (UNLIKELY(!(f3 == f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1214: { if (UNLIKELY(!(f3 != f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1215: { f3 = f1; TH_NEXT(0); }
+      case 1216: { f3 = f3 + f1; TH_NEXT(0); }
+      case 1217: { f3 = f3 - f1; TH_NEXT(0); }
+      case 1218: { f3 = f3 * f1; TH_NEXT(0); }
+      case 1219: { f3 = f3 / f1; TH_NEXT(0); }
+      case 1220: { f3 = cl_sqrt(f1); TH_NEXT(0); }
+      case 1221: { if (UNLIKELY(!(f3 <  f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1222: { if (UNLIKELY(!(f3 <= f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1223: { if (UNLIKELY(!(f3 >  f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1224: { if (UNLIKELY(!(f3 >= f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1225: { if (UNLIKELY(!(f3 == f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1226: { if (UNLIKELY(!(f3 != f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1227: { f3 = f2; TH_NEXT(0); }
+      case 1228: { f3 = f3 + f2; TH_NEXT(0); }
+      case 1229: { f3 = f3 - f2; TH_NEXT(0); }
+      case 1230: { f3 = f3 * f2; TH_NEXT(0); }
+      case 1231: { f3 = f3 / f2; TH_NEXT(0); }
+      case 1232: { f3 = cl_sqrt(f2); TH_NEXT(0); }
+      case 1233: { if (UNLIKELY(!(f3 <  f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1234: { if (UNLIKELY(!(f3 <= f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1235: { if (UNLIKELY(!(f3 >  f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1236: { if (UNLIKELY(!(f3 >= f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1237: { if (UNLIKELY(!(f3 == f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1238: { if (UNLIKELY(!(f3 != f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1239: { f3 = f3; TH_NEXT(0); }
+      case 1240: { f3 = f3 + f3; TH_NEXT(0); }
+      case 1241: { f3 = f3 - f3; TH_NEXT(0); }
+      case 1242: { f3 = f3 * f3; TH_NEXT(0); }
+      case 1243: { f3 = f3 / f3; TH_NEXT(0); }
+      case 1244: { f3 = cl_sqrt(f3); TH_NEXT(0); }
+      case 1245: { if (UNLIKELY(!(f3 <  f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1246: { if (UNLIKELY(!(f3 <= f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1247: { if (UNLIKELY(!(f3 >  f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1248: { if (UNLIKELY(!(f3 >= f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1249: { if (UNLIKELY(!(f3 == f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1250: { if (UNLIKELY(!(f3 != f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1251: { f3 = f4; TH_NEXT(0); }
+      case 1252: { f3 = f3 + f4; TH_NEXT(0); }
+      case 1253: { f3 = f3 - f4; TH_NEXT(0); }
+      case 1254: { f3 = f3 * f4; TH_NEXT(0); }
+      case 1255: { f3 = f3 / f4; TH_NEXT(0); }
+      case 1256: { f3 = cl_sqrt(f4); TH_NEXT(0); }
+      case 1257: { if (UNLIKELY(!(f3 <  f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1258: { if (UNLIKELY(!(f3 <= f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1259: { if (UNLIKELY(!(f3 >  f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1260: { if (UNLIKELY(!(f3 >= f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1261: { if (UNLIKELY(!(f3 == f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1262: { if (UNLIKELY(!(f3 != f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1263: { f3 = f5; TH_NEXT(0); }
+      case 1264: { f3 = f3 + f5; TH_NEXT(0); }
+      case 1265: { f3 = f3 - f5; TH_NEXT(0); }
+      case 1266: { f3 = f3 * f5; TH_NEXT(0); }
+      case 1267: { f3 = f3 / f5; TH_NEXT(0); }
+      case 1268: { f3 = cl_sqrt(f5); TH_NEXT(0); }
+      case 1269: { if (UNLIKELY(!(f3 <  f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1270: { if (UNLIKELY(!(f3 <= f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1271: { if (UNLIKELY(!(f3 >  f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1272: { if (UNLIKELY(!(f3 >= f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1273: { if (UNLIKELY(!(f3 == f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1274: { if (UNLIKELY(!(f3 != f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1275: { fx = f4; TH_NEXT(0); }
+      case 1276: { f4 = fx; TH_NEXT(0); }
+      case 1277: { fy = f4; TH_NEXT(0); }
+      case 1278: { f4 = th_f64(ip[0]); TH_NEXT(1); }
+      case 1279: { f4 = (*(double *)((char *)fp + (int64_t)ip[0])); TH_NEXT(1); }
+      case 1280: { (*(double *)((char *)fp + (int64_t)ip[0])) = f4; TH_NEXT(1); }
+      case 1281: { f4 = f4 + fx; TH_NEXT(0); }
+      case 1282: { f4 = f4 - fx; TH_NEXT(0); }
+      case 1283: { f4 = f4 * fx; TH_NEXT(0); }
+      case 1284: { f4 = f4 / fx; TH_NEXT(0); }
+      case 1285: { f4 = th_f64(ip[0]); TH_NEXT(1); }
+      case 1286: { f4 = f4 + th_f64(ip[0]); TH_NEXT(1); }
+      case 1287: { f4 = f4 - th_f64(ip[0]); TH_NEXT(1); }
+      case 1288: { f4 = f4 * th_f64(ip[0]); TH_NEXT(1); }
+      case 1289: { f4 = f4 / th_f64(ip[0]); TH_NEXT(1); }
+      case 1290: { f4 = (double)NUM(r0); TH_NEXT(0); }
+      case 1291: { f4 = (double)NUM(r1); TH_NEXT(0); }
+      case 1292: { f4 = (double)NUM(r2); TH_NEXT(0); }
+      case 1293: { f4 = (double)NUM(r3); TH_NEXT(0); }
+      case 1294: { f4 = (double)NUM(r4); TH_NEXT(0); }
+      case 1295: { f4 = f0; TH_NEXT(0); }
+      case 1296: { f4 = f4 + f0; TH_NEXT(0); }
+      case 1297: { f4 = f4 - f0; TH_NEXT(0); }
+      case 1298: { f4 = f4 * f0; TH_NEXT(0); }
+      case 1299: { f4 = f4 / f0; TH_NEXT(0); }
+      case 1300: { f4 = cl_sqrt(f0); TH_NEXT(0); }
+      case 1301: { if (UNLIKELY(!(f4 <  f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1302: { if (UNLIKELY(!(f4 <= f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1303: { if (UNLIKELY(!(f4 >  f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1304: { if (UNLIKELY(!(f4 >= f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1305: { if (UNLIKELY(!(f4 == f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1306: { if (UNLIKELY(!(f4 != f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1307: { f4 = f1; TH_NEXT(0); }
+      case 1308: { f4 = f4 + f1; TH_NEXT(0); }
+      case 1309: { f4 = f4 - f1; TH_NEXT(0); }
+      case 1310: { f4 = f4 * f1; TH_NEXT(0); }
+      case 1311: { f4 = f4 / f1; TH_NEXT(0); }
+      case 1312: { f4 = cl_sqrt(f1); TH_NEXT(0); }
+      case 1313: { if (UNLIKELY(!(f4 <  f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1314: { if (UNLIKELY(!(f4 <= f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1315: { if (UNLIKELY(!(f4 >  f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1316: { if (UNLIKELY(!(f4 >= f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1317: { if (UNLIKELY(!(f4 == f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1318: { if (UNLIKELY(!(f4 != f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1319: { f4 = f2; TH_NEXT(0); }
+      case 1320: { f4 = f4 + f2; TH_NEXT(0); }
+      case 1321: { f4 = f4 - f2; TH_NEXT(0); }
+      case 1322: { f4 = f4 * f2; TH_NEXT(0); }
+      case 1323: { f4 = f4 / f2; TH_NEXT(0); }
+      case 1324: { f4 = cl_sqrt(f2); TH_NEXT(0); }
+      case 1325: { if (UNLIKELY(!(f4 <  f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1326: { if (UNLIKELY(!(f4 <= f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1327: { if (UNLIKELY(!(f4 >  f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1328: { if (UNLIKELY(!(f4 >= f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1329: { if (UNLIKELY(!(f4 == f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1330: { if (UNLIKELY(!(f4 != f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1331: { f4 = f3; TH_NEXT(0); }
+      case 1332: { f4 = f4 + f3; TH_NEXT(0); }
+      case 1333: { f4 = f4 - f3; TH_NEXT(0); }
+      case 1334: { f4 = f4 * f3; TH_NEXT(0); }
+      case 1335: { f4 = f4 / f3; TH_NEXT(0); }
+      case 1336: { f4 = cl_sqrt(f3); TH_NEXT(0); }
+      case 1337: { if (UNLIKELY(!(f4 <  f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1338: { if (UNLIKELY(!(f4 <= f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1339: { if (UNLIKELY(!(f4 >  f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1340: { if (UNLIKELY(!(f4 >= f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1341: { if (UNLIKELY(!(f4 == f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1342: { if (UNLIKELY(!(f4 != f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1343: { f4 = f4; TH_NEXT(0); }
+      case 1344: { f4 = f4 + f4; TH_NEXT(0); }
+      case 1345: { f4 = f4 - f4; TH_NEXT(0); }
+      case 1346: { f4 = f4 * f4; TH_NEXT(0); }
+      case 1347: { f4 = f4 / f4; TH_NEXT(0); }
+      case 1348: { f4 = cl_sqrt(f4); TH_NEXT(0); }
+      case 1349: { if (UNLIKELY(!(f4 <  f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1350: { if (UNLIKELY(!(f4 <= f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1351: { if (UNLIKELY(!(f4 >  f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1352: { if (UNLIKELY(!(f4 >= f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1353: { if (UNLIKELY(!(f4 == f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1354: { if (UNLIKELY(!(f4 != f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1355: { f4 = f5; TH_NEXT(0); }
+      case 1356: { f4 = f4 + f5; TH_NEXT(0); }
+      case 1357: { f4 = f4 - f5; TH_NEXT(0); }
+      case 1358: { f4 = f4 * f5; TH_NEXT(0); }
+      case 1359: { f4 = f4 / f5; TH_NEXT(0); }
+      case 1360: { f4 = cl_sqrt(f5); TH_NEXT(0); }
+      case 1361: { if (UNLIKELY(!(f4 <  f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1362: { if (UNLIKELY(!(f4 <= f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1363: { if (UNLIKELY(!(f4 >  f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1364: { if (UNLIKELY(!(f4 >= f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1365: { if (UNLIKELY(!(f4 == f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1366: { if (UNLIKELY(!(f4 != f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1367: { fx = f5; TH_NEXT(0); }
+      case 1368: { f5 = fx; TH_NEXT(0); }
+      case 1369: { fy = f5; TH_NEXT(0); }
+      case 1370: { f5 = th_f64(ip[0]); TH_NEXT(1); }
+      case 1371: { f5 = (*(double *)((char *)fp + (int64_t)ip[0])); TH_NEXT(1); }
+      case 1372: { (*(double *)((char *)fp + (int64_t)ip[0])) = f5; TH_NEXT(1); }
+      case 1373: { f5 = f5 + fx; TH_NEXT(0); }
+      case 1374: { f5 = f5 - fx; TH_NEXT(0); }
+      case 1375: { f5 = f5 * fx; TH_NEXT(0); }
+      case 1376: { f5 = f5 / fx; TH_NEXT(0); }
+      case 1377: { f5 = th_f64(ip[0]); TH_NEXT(1); }
+      case 1378: { f5 = f5 + th_f64(ip[0]); TH_NEXT(1); }
+      case 1379: { f5 = f5 - th_f64(ip[0]); TH_NEXT(1); }
+      case 1380: { f5 = f5 * th_f64(ip[0]); TH_NEXT(1); }
+      case 1381: { f5 = f5 / th_f64(ip[0]); TH_NEXT(1); }
+      case 1382: { f5 = (double)NUM(r0); TH_NEXT(0); }
+      case 1383: { f5 = (double)NUM(r1); TH_NEXT(0); }
+      case 1384: { f5 = (double)NUM(r2); TH_NEXT(0); }
+      case 1385: { f5 = (double)NUM(r3); TH_NEXT(0); }
+      case 1386: { f5 = (double)NUM(r4); TH_NEXT(0); }
+      case 1387: { f5 = f0; TH_NEXT(0); }
+      case 1388: { f5 = f5 + f0; TH_NEXT(0); }
+      case 1389: { f5 = f5 - f0; TH_NEXT(0); }
+      case 1390: { f5 = f5 * f0; TH_NEXT(0); }
+      case 1391: { f5 = f5 / f0; TH_NEXT(0); }
+      case 1392: { f5 = cl_sqrt(f0); TH_NEXT(0); }
+      case 1393: { if (UNLIKELY(!(f5 <  f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1394: { if (UNLIKELY(!(f5 <= f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1395: { if (UNLIKELY(!(f5 >  f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1396: { if (UNLIKELY(!(f5 >= f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1397: { if (UNLIKELY(!(f5 == f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1398: { if (UNLIKELY(!(f5 != f0))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1399: { f5 = f1; TH_NEXT(0); }
+      case 1400: { f5 = f5 + f1; TH_NEXT(0); }
+      case 1401: { f5 = f5 - f1; TH_NEXT(0); }
+      case 1402: { f5 = f5 * f1; TH_NEXT(0); }
+      case 1403: { f5 = f5 / f1; TH_NEXT(0); }
+      case 1404: { f5 = cl_sqrt(f1); TH_NEXT(0); }
+      case 1405: { if (UNLIKELY(!(f5 <  f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1406: { if (UNLIKELY(!(f5 <= f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1407: { if (UNLIKELY(!(f5 >  f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1408: { if (UNLIKELY(!(f5 >= f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1409: { if (UNLIKELY(!(f5 == f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1410: { if (UNLIKELY(!(f5 != f1))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1411: { f5 = f2; TH_NEXT(0); }
+      case 1412: { f5 = f5 + f2; TH_NEXT(0); }
+      case 1413: { f5 = f5 - f2; TH_NEXT(0); }
+      case 1414: { f5 = f5 * f2; TH_NEXT(0); }
+      case 1415: { f5 = f5 / f2; TH_NEXT(0); }
+      case 1416: { f5 = cl_sqrt(f2); TH_NEXT(0); }
+      case 1417: { if (UNLIKELY(!(f5 <  f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1418: { if (UNLIKELY(!(f5 <= f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1419: { if (UNLIKELY(!(f5 >  f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1420: { if (UNLIKELY(!(f5 >= f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1421: { if (UNLIKELY(!(f5 == f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1422: { if (UNLIKELY(!(f5 != f2))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1423: { f5 = f3; TH_NEXT(0); }
+      case 1424: { f5 = f5 + f3; TH_NEXT(0); }
+      case 1425: { f5 = f5 - f3; TH_NEXT(0); }
+      case 1426: { f5 = f5 * f3; TH_NEXT(0); }
+      case 1427: { f5 = f5 / f3; TH_NEXT(0); }
+      case 1428: { f5 = cl_sqrt(f3); TH_NEXT(0); }
+      case 1429: { if (UNLIKELY(!(f5 <  f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1430: { if (UNLIKELY(!(f5 <= f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1431: { if (UNLIKELY(!(f5 >  f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1432: { if (UNLIKELY(!(f5 >= f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1433: { if (UNLIKELY(!(f5 == f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1434: { if (UNLIKELY(!(f5 != f3))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1435: { f5 = f4; TH_NEXT(0); }
+      case 1436: { f5 = f5 + f4; TH_NEXT(0); }
+      case 1437: { f5 = f5 - f4; TH_NEXT(0); }
+      case 1438: { f5 = f5 * f4; TH_NEXT(0); }
+      case 1439: { f5 = f5 / f4; TH_NEXT(0); }
+      case 1440: { f5 = cl_sqrt(f4); TH_NEXT(0); }
+      case 1441: { if (UNLIKELY(!(f5 <  f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1442: { if (UNLIKELY(!(f5 <= f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1443: { if (UNLIKELY(!(f5 >  f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1444: { if (UNLIKELY(!(f5 >= f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1445: { if (UNLIKELY(!(f5 == f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1446: { if (UNLIKELY(!(f5 != f4))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1447: { f5 = f5; TH_NEXT(0); }
+      case 1448: { f5 = f5 + f5; TH_NEXT(0); }
+      case 1449: { f5 = f5 - f5; TH_NEXT(0); }
+      case 1450: { f5 = f5 * f5; TH_NEXT(0); }
+      case 1451: { f5 = f5 / f5; TH_NEXT(0); }
+      case 1452: { f5 = cl_sqrt(f5); TH_NEXT(0); }
+      case 1453: { if (UNLIKELY(!(f5 <  f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1454: { if (UNLIKELY(!(f5 <= f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1455: { if (UNLIKELY(!(f5 >  f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1456: { if (UNLIKELY(!(f5 >= f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1457: { if (UNLIKELY(!(f5 == f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
+      case 1458: { if (UNLIKELY(!(f5 != f5))) TH_GOTO(ip[0]); TH_NEXT(1); }
       default: __builtin_unreachable();
     }
     next_op:;

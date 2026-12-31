@@ -1,4 +1,4 @@
--- mkstencils.lua: unified 1:1 3-category stencil & threaded-handler generator for COL/Jules (pure Lua 5.4).
+-- mkstencils.lua: unified 1:1 3-category stencil & threaded-handler generator for COL (pure Lua 5.4).
 -- From ONE single C definition per stencil, generates BOTH:
 --   1. Native x86-64 Copy-and-Patch machine-code stencils (11 GPRs: S,fp,a,b,r0..r4,x,y + 8 XMMs: f0..f5,fx,fy)
 --   2. Zero-PROT_EXEC preserve_none + musttail threaded handlers (ip + S,fp,a,b,r0..r3[r4 on arm64],x,y + f0..f5,fx,fy)
@@ -284,6 +284,15 @@ def("st_empty_p", "x = BOOL(x == EMPTY); GO_NEXT;")
 def("st_head",    "x = P(x)[1]; GO_NEXT;")
 def("st_tail",    "x = P(x)[2]; GO_NEXT;")
 def("st_str_len", "x = INT((int64_t)LEN(x)); GO_NEXT;")
+def("st_str_at", [[
+  V *p = P(x);
+  int64_t i = NUM(y);
+  size_t n = LEN(x);
+  x = (i >= 1 && (uint64_t)i <= n)
+    ? INT((int64_t)(unsigned char)((const char *)(p + 1))[i - 1])
+    : NIL;
+  GO_NEXT;
+]])
 def("st_vec_len", "x = ((x >> 34) << 1) | 1ULL; GO_NEXT;")
 def("st_vec_at", [[
   V *p = S->arena + ((x >> 4) & 0x3fffffffULL);
@@ -537,7 +546,7 @@ enum { SELF=-1, RIP=-2, RFP=-3, SA=-4, SB=-5, SWAP=-6, BASE=-7, MARK=-8, LIMIT=-
 enum {
   RT_PRIM=0, RT_GLOBAL=1, RT_VEC=2, RT_CLOS=3, RT_TIDY=4,
   RT_DEFER_PUSH=5, RT_DEFER_POP=6, RT_APPLY_MANY=7,
-  RT_GROW=8, RT_CSTR=9, RT_GROW_F64=10, RT_VEC_AT=11, RT_PROMOTE_AB=12
+  RT_GROW=8, RT_CSTR=9, RT_GROW_F64=10, RT_VEC_AT=11, RT_PROMOTE_AB=12, RT_HOST_CALL=13
 };
 #define CHUNK   8192
 #define NIL     ((V)2)

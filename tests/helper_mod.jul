@@ -1,3 +1,0 @@
-; Imported module fixture for `import` testing
-let imported_magic 42
-let imported_triple (x) do x*3 end
