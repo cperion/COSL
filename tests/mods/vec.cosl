@@ -1,0 +1,6 @@
+; the last statement is an expression, so it is the module: `square` stays private
+square (x) = { x * x }
+add (a b) = { [a[1] + b[1]  a[2] + b[2]] }
+dot (a b) = { a[1] * b[1] + a[2] * b[2] }
+norm2 (a) = { dot(a a) }
+{ .add .dot .norm2 }

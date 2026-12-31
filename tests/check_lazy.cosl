@@ -1,0 +1,7 @@
+; --check computes a value only if a macro reaches it: `table` is used by a macro (through
+; `helper`), so it is computed; `never` is not, so its fail never runs.
+table = list(1 2 3):map((x) = x * 10)
+helper (x) = { table:length() + x }
+never = fail("--check must not compute this")
+size_of_table (quote(unused)) = { helper(0) }
+print size_of_table(0)

@@ -39,11 +39,11 @@ Mat2 (a b tx c d ty) = {
     d = d
     ty = ty
     apply (p) = {
-      Vec2 div((a * p.x) + (b * p.y) 1000) + tx div((c * p.x) + (d * p.y) 1000) + ty
+      Vec2 floor_divide((a * p.x) + (b * p.y) 1000) + tx floor_divide((c * p.x) + (d * p.y) 1000) + ty
     }
     then (m) = {
       ; m * self
-      Mat2 div((m.a * a) + (m.b * c) 1000) div((m.a * b) + (m.b * d) 1000) (div((m.a * tx) + (m.b * ty) 1000) + m.tx) div((m.c * a) + (m.d * c) 1000) div((m.c * b) + (m.d * d) 1000) (div((m.c * tx) + (m.d * ty) 1000) + m.ty)
+      Mat2 floor_divide((m.a * a) + (m.b * c) 1000) floor_divide((m.a * b) + (m.b * d) 1000) (floor_divide((m.a * tx) + (m.b * ty) 1000) + m.tx) floor_divide((m.c * a) + (m.d * c) 1000) floor_divide((m.c * b) + (m.d * d) 1000) (floor_divide((m.c * tx) + (m.d * ty) 1000) + m.ty)
     }
 }
 
@@ -62,7 +62,7 @@ Paint (fill) = {
             stroke = stroke
             width = width
             svg_attrs () = {
-              str "fill=\"" fill "\" stroke=\"" stroke "\" stroke-width=\"" width "\""
+              string "fill=\"" fill "\" stroke=\"" stroke "\" stroke-width=\"" width "\""
             }
             (shape) = { shape.with_paint(fill stroke width) }
         }
@@ -79,7 +79,7 @@ Circle (center r paint) = {
     paint = paint
     with_paint (f s w) = { Circle center r Paint(f)(s)(w) }
     count () = { 1 }
-    area () = { div(314 * (r * r) 100) }
+    area () = { floor_divide(314 * (r * r) 100) }
     bounds () = { BBox (- center.x r) (- center.y r) center.x + r center.y + r }
     transform (m) = {
       nc = m.apply(center)
@@ -88,7 +88,7 @@ Circle (center r paint) = {
       Circle nc dx paint
     }
     to_svg () = {
-      str "<circle cx=\"" center.x "\" cy=\"" center.y "\" r=\"" r "\" " paint.svg_attrs() "/>"
+      string "<circle cx=\"" center.x "\" cy=\"" center.y "\" r=\"" r "\" " paint.svg_attrs() "/>"
     }
 }
 
@@ -110,49 +110,49 @@ Rect (pos w h paint) = {
       Rect Vec2(x0 y0) (max2(p0.x p1.x) - x0) (max2(p0.y p1.y) - y0) paint
     }
     to_svg () = {
-      str "<rect x=\"" pos.x "\" y=\"" pos.y "\" width=\"" w "\" height=\"" h "\" " paint.svg_attrs() "/>"
+      string "<rect x=\"" pos.x "\" y=\"" pos.y "\" width=\"" w "\" height=\"" h "\" " paint.svg_attrs() "/>"
     }
 }
 
 Group (children) = {
     kind = quote(group)
     children = children
-    add (ch) = { Group grow(children ch) }
+    add (ch) = { Group children:grow(ch) }
     with_paint (f s w) = {
       loop (i n out) = {
-        if i > n { Group(out) } else { loop i + 1 n grow(out children[i].with_paint(f s w)) }
+        if i > n { Group(out) } else { loop i + 1 n out:grow(children[i].with_paint(f s w)) }
       }
-      loop 1 len(children) []
+      loop 1 children:length() []
     }
     count () = {
       loop (i n acc) = {
         if i > n { acc } else { loop i + 1 n acc + children[i].count() }
       }
-      loop 1 len(children) 0
+      loop 1 children:length() 0
     }
     area () = {
       loop (i n acc) = {
         if i > n { acc } else { loop i + 1 n acc + children[i].area() }
       }
-      loop 1 len(children) 0
+      loop 1 children:length() 0
     }
     bounds () = {
       loop (i n bb) = {
         if i > n { bb } else { loop i + 1 n bb.union(children[i].bounds()) }
       }
-      if len(children) == 0 { BBox(0 0 0 0) } else { loop 2 len(children) children[1].bounds() }
+      if children:length() == 0 { BBox(0 0 0 0) } else { loop 2 children:length() children[1].bounds() }
     }
     transform (m) = {
       loop (i n out) = {
-        if i > n { Group(out) } else { loop i + 1 n grow(out children[i].transform(m)) }
+        if i > n { Group(out) } else { loop i + 1 n out:grow(children[i].transform(m)) }
       }
-      loop 1 len(children) []
+      loop 1 children:length() []
     }
     to_svg () = {
       loop (i n acc) = {
-        if i > n { str("<g>" acc "</g>") } else { loop i + 1 n str(acc children[i].to_svg()) }
+        if i > n { string("<g>" acc "</g>") } else { loop i + 1 n string(acc children[i].to_svg()) }
       }
-      loop 1 len(children) ""
+      loop 1 children:length() ""
     }
 }
 
@@ -194,21 +194,21 @@ bb = world.bounds()
 
 ; --- 4. Cedric's Device (`activity`): HTML + CSS + SVG Report DSL ---
 activity report_page (title) {
-  style_tag (rules) = { str "<style>" rules "</style>" }
-  rule (sel decls) = { str sel " { " decls " } " }
-  prop (k v) = { str k ":" v ";" }
-  h1 (txt) = { str "<h1>" txt "</h1>" }
-  metric (label val) = { str "<div class=\"metric\"><b>" label ":</b> " val "</div>" }
+  style_tag (rules) = { string "<style>" rules "</style>" }
+  rule (sel decls) = { string sel " { " decls " } " }
+  prop (k v) = { string k ":" v ";" }
+  h1 (txt) = { string "<h1>" txt "</h1>" }
+  metric (label val) = { string "<div class=\"metric\"><b>" label ":</b> " val "</div>" }
   svg_canvas (w h inner) = {
-    str "<svg width=\"" w "\" height=\"" h "\">" inner "</svg>"
+    string "<svg width=\"" w "\" height=\"" h "\">" inner "</svg>"
   }
 }
 
 build_report (scene box) = {
   report_page "COSL Scene Report" {
-    str(
-      style_tag(str(
-        rule("body" str(prop("background" "#0b132b") prop("color" "#e0e1dd")))
+    string(
+      style_tag(string(
+        rule("body" string(prop("background" "#0b132b") prop("color" "#e0e1dd")))
         rule(".metric" prop("margin" "4px 0"))
       ))
       h1(title)
@@ -228,4 +228,4 @@ print "curried paint stages:" [GoldBase.fill GoldDark.stroke SunStyle.width]
 print "scene leaf count:" world.count()
 print "scene total area:" world.area()
 print "scene bounds [x0 y0 x1 y1 w h]:" [bb.x0 bb.y0 bb.x1 bb.y1 bb.width() bb.height()]
-print "rendered svg+html bytes:" len(html_out)
+print "rendered svg+html bytes:" html_out:length()

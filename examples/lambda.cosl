@@ -1,0 +1,115 @@
+; lambda.cosl — the lambda calculus, and four ways to run it (the first Futamura projection)
+;
+; The lambda calculus has three forms, and nothing else:
+;   x                       a variable
+;   (lambda (x) body)       a function of one argument x
+;   (f a)                   a call: f applied to a
+; Numbers, booleans, data: all of it can be built from functions (see "Church numerals" below).
+;
+; Futamura's observation: specializing an interpreter on one program *is* compiling that
+; program. An interpreter does two kinds of work: work that depends only on the program (what
+; form is this? which name?) and work that depends on runtime values. Do the first kind once,
+; ahead of time, and what is left is the compiled program. Below, the same program runs:
+;   1. interpreted        evaluate looks at the program again at every step
+;   2. compiled to closures  the program-only work done once, by hand: compile_term
+;   3. promoted           the plain interpreter, with promote() telling COSL's JIT that the
+;                         program is a constant, so the JIT specializes it by itself
+;   4. compiled to COSL   a macro turns the program into COSL code at compile time; COSL's own
+;                         compiler and JIT make that machine code
+;
+; What it shows: hoisting the program-only work (2, 4) is what pays, and 4 is fastest: the
+; residual is ordinary COSL, so the JIT compiles it like any code (its calls to functions
+; passed around go through inline caches; see "Inline caches" in COSL.md). promote (3) is built for
+; interpreters shaped like a loop (a bytecode VM stepping a pc: see lpeg_vm.cosl); this one is a
+; tree walk that recurses, so there is no loop for the JIT to fuse the promoted program into.
+; For tree-walking interpreters, compiling to closures (2) is the specialization, which is
+; also how Truffle-style AST interpreters work.
+
+; ---- 1. The interpreter (after William Byrd, "The Most Beautiful Program Ever Written")
+; The environment is a function from a name to its value, so extending it is a closure:
+; "if you ask for my name, here is my argument; otherwise ask the environment I extend".
+evaluate (expression environment) = {
+  choose {
+    type(expression) == "symbol"  environment(expression)
+    expression:head() == quote(lambda) {
+      name = expression[2]:head()
+      body = expression[3]
+      (argument) = { body:evaluate(environment:extend(name argument)) }
+    }
+    evaluate(expression[1] environment)(evaluate(expression[2] environment))
+  }
+}
+extend (environment name value) = { (other) = { if other == name { value } { environment(other) } } }
+empty_environment (name) = { fail "unbound variable " name }
+
+; ---- 2. Compiled to closures: the same three cases, decided once per form instead of once per step
+; compile_term reads the program and returns a function waiting only for the environment.
+compile_term (expression) = {
+  choose {
+    type(expression) == "symbol"  { (environment) = { environment(expression) } }
+    expression:head() == quote(lambda) {
+      name = expression[2]:head()
+      body = expression[3]:compile_term()
+      (environment) = { (argument) = { body(environment:extend(name argument)) } }
+    }
+    {
+      function = expression[1]:compile_term()
+      argument = expression[2]:compile_term()
+      (environment) = { function(environment)(argument(environment)) }
+    }
+  }
+}
+
+; ---- 3. Promoted: the interpreter of part 1, plus one line
+evaluate_promoted (expression environment) = {
+  program = promote(expression)  ; from here on the JIT treats the program as a constant
+  choose {
+    type(program) == "symbol"  environment(program)
+    program:head() == quote(lambda) {
+      name = program[2]:head()
+      body = program[3]
+      (argument) = { body:evaluate_promoted(environment:extend(name argument)) }
+    }
+    evaluate_promoted(program[1] environment)(evaluate_promoted(program[2] environment))
+  }
+}
+
+; ---- 4. Compiled to COSL: the residual is written as COSL code, and COSL compiles it
+; (lambda (x) body) becomes (x) = body, and (f a) becomes f(a): the lambda calculus is
+; already COSL, minus the sugar. A macro runs at compile time, so the program must be known then.
+to_cosl (expression) = {
+  choose {
+    type(expression) == "symbol"  expression
+    expression:head() == quote(lambda)  list(quote(=) expression[2] expression[3]:to_cosl())
+    list(expression[1]:to_cosl() expression[2]:to_cosl())
+  }
+}
+lambda_program (quote(expression)) = { expression:with_library():to_cosl() }
+
+; ---- Church numerals: the number n is "apply f, n times"
+;   0 = (lambda (f) (lambda (x) x))      2 = (lambda (f) (lambda (x) (f (f x))))
+church (n) = { list(quote(lambda) list(quote(f)) list(quote(lambda) list(quote(x)) n:applications(quote(x)))) }
+applications (n inner) = { if n == 0 { inner } { applications n - 1 list(quote(f) inner) } }
+; m times n: apply (n f), m times
+times = quote((lambda (m) (lambda (n) (lambda (f) (m (n f))))))
+; a Church numeral back to a COSL integer: apply "add one", n times, to 0
+to_integer (numeral) = { numeral((n) = n + 1)(0) }
+
+; the named terms a program may use
+with_library (expression) = {
+  choose {
+    expression == quote(times)    times
+    expression == quote(hundred)  church(100)
+    type(expression) == "list"    expression:map(with_library)
+    expression
+  }
+}
+
+program = quote(((times hundred) hundred)):with_library()
+native_program () = { lambda_program(((times hundred) hundred)) }
+compiled_program = program:compile_term()
+
+print "interpreted:        " program:evaluate(empty_environment):to_integer()
+print "compiled to closures:" compiled_program(empty_environment):to_integer()
+print "promoted:           " program:evaluate_promoted(empty_environment):to_integer()
+print "compiled to COSL:   " native_program():to_integer()

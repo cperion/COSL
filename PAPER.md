@@ -12,10 +12,10 @@ We present **COSL (*Cedric's Own Sugared Lisp*)**, a standalone, immutable, garb
 
 COSL demonstrates that **four minimalist architectural bets collapse the entire language-and-JIT stack into a single coherent mechanism**:
 
-1. **Everything Is a Closure; Every Program Is Homoiconic ANF**: Functions, structs/records, namespaces, OOP objects with methods, runtime type predicates (`Int`, `Float`, `Record`, `Has`), syntax transformers (`quote(param)`), DSL scopes, and C FFI bindings all share one immutable runtime representation—an ordered closure `(Fn*, env)`. Surface **C-expressions** dissolve in the reader via a 1-bit *Glue Rule* into pure S-expressions, and the JIT operates on a **single homoiconic ANF S-expression IR**—allowing fused native traces to be pretty-printed straight back as valid COSL source (`--loops`).
+1. **Everything Is a Closure; Every Program Is Homoiconic ANF**: Functions, structs/records, namespaces, OOP objects with methods, runtime type predicates (`Integer`, `Float`, `Record`, `Has`), syntax transformers (`quote(param)`), DSL scopes, and C FFI bindings all share one immutable runtime representation—an ordered closure `(Fn*, env)`. Surface **C-expressions** dissolve in the reader via a 1-bit *Glue Rule* into pure S-expressions, and the JIT operates on a **single homoiconic ANF S-expression IR**—allowing fused native traces to be pretty-printed straight back as valid COSL source (`--loops`).
 2. **Semantics-Opaque Stitching + Tarjan SCC Loop Fusion + `VObj` Virtualization**: Rather than building a trace recorder or SSA optimizer, COSL lazily versions cut-point S-expressions (`SBBV`), detects hot cyclic version subgraphs via Tarjan's SCC algorithm, and **stitches the loop back through the exact same partial evaluator (`pe_term` / `pe_rhs`)**. One pass simultaneously performs method inlining, speculative dual-stack scope elision, `VObj` closure/vector scalar replacement, `Float` unboxing, closure-based type-check elimination, and RPython-style `promote` meta-tracing.
-3. **19-Register 2-Bank Register-Direct `preserve_none` Copy-and-Patch & Zero-`libffi` FFI Stencils**: Strictly post-PE dead-code pruning and `again`-coalescing 2-bank linear-scan register allocation map live values onto **all 19 indirect-`musttail`-safe Clang `preserve_none` registers** (`11 GPRs` + `8 XMMs`), emitted via `1,458` register-direct x86-64 stencils across three categories (branchless wrapping 63-bit `Int` `lea` ALU, direct `f0..f5` SSE2 ops with RIP-relative `double` constant-pool operands, fallthrough-inverted `jcc` branches, and direct SysV x86-64 C FFI stencils keeping `S, fp, a, b` in SysV callee-saved `r12..r15` for zero save/restore cost).
-4. **GC-Free Dual-Stack Memory & Unified Packed C-Layout `Vec`s**: Pure immutability eliminates write barriers, mark-sweep GC, and stackmaps. Objects live on two alternating bump-pointer stacks (`a` scratch, `b` escaping results) with geometric tail-loop `tidy` compaction, $O(1)$ stack-tip `grow`, and unified packed typed vectors (`f64`, `i64`, `i32`, `u8`) passed zero-copy to C via `ptr` straight off the dual stacks.
+3. **19-Register 2-Bank Register-Direct `preserve_none` Copy-and-Patch & Zero-`libffi` FFI Stencils**: Strictly post-PE dead-code pruning and `again`-coalescing 2-bank linear-scan register allocation map live values onto **all 19 indirect-`musttail`-safe Clang `preserve_none` registers** (`11 GPRs` + `8 XMMs`), emitted via `1,458` register-direct x86-64 stencils across three categories (branchless wrapping 63-bit `Integer` `lea` ALU, direct `f0..f5` SSE2 ops with RIP-relative `double` constant-pool operands, fallthrough-inverted `jcc` branches, and direct SysV x86-64 C FFI stencils keeping `S, fp, a, b` in SysV callee-saved `r12..r15` for zero save/restore cost).
+4. **GC-Free Dual-Stack Memory & Unified Packed C-Layout `Vector`s**: Pure immutability eliminates write barriers, mark-sweep GC, and stackmaps. Objects live on two alternating bump-pointer stacks (`a` scratch, `b` escaping results) with geometric tail-loop `tidy` compaction, $O(1)$ stack-tip `grow`, and unified packed typed vectors (`f64`, `i64`, `i32`, `u8`) passed zero-copy to C via `ptr` straight off the dual stacks.
 
 Empirically, on COSL's 9-workload benchmark suite (50M integer loops, 40M higher-order closures, 20M allocating list reversals, 20M virtualized tuples, 30M meta-traced bytecode VM ops, 20M virtualized closure-OOP `Vec2`s, 5M stack-tip `grow`s, 20M typed XMM `FVec2`s, and 4M `libm` FFI calls), BBVBT loop fusion delivers a **`46.6x` end-to-end speedup** over non-fused SBBV (`38.18 s` $\to$ **`0.82 s`**)—running **`1.48x` faster than LuaJIT 2.1 (`1.21 s`) overall** with `13%` lower peak RSS (`87.3 MB` vs `100.4 MB`), beating LuaJIT by **`2.00x`** on `sum_to` (`0.03 s` = `0.60 ns/iter`) and `virtual_vec` (`0.02 s` = `1.0 ns/iter`), **`1.45x`** on `reduce_closure` (`0.11 s` vs `0.16 s`), **`2.61x`** on allocating `reverse` (`0.28 s` vs `0.73 s`), **matching LuaJIT 2.1 to the millisecond (`0.13 s` vs `0.130 s` at 100M iters = `1.30 ns/iter`)** on typed XMM float OOP (`0` type checks, `0` boxes), and running a full meta-traced LPeg parsing VM **`22.4x` faster** than interpretation (`0.16 s`).
 
@@ -33,7 +33,7 @@ TealC proved BBVBT on a full-featured, statically typed, mutable Lua/Teal compil
 
 | Component | File | Lines | Responsibility |
 |---|---|---:|---|
-| Language, Dual Stacks, Reader, ANF Lowerer, Interpreter, I/O & Concurrency | [cosl.c](file:///home/cedric/dev/col/cosl.c) | 6,214 | 1-word tagged `V`, `a`/`b` stacks + `tidy`, C-expr reader, 9-form expander, dual-stack ANF + `Cut` liveness, fallback interpreter, `dlopen` FFI, packed `Vec`s, Plan 9 fd/byte I/O + epoll readiness, M:N stackful tasks/channels/select/timers |
+| Language, Dual Stacks, Reader, ANF Lowerer, Interpreter, I/O & Concurrency | [cosl.c](file:///home/cedric/dev/col/cosl.c) | 6,214 | 1-word tagged `V`, `a`/`b` stacks + `tidy`, C-expr reader, 9-form expander, dual-stack ANF + `Cut` liveness, fallback interpreter, `dlopen` FFI, packed `Vector`s, Plan 9 fd/byte I/O + epoll readiness, M:N stackful tasks/channels/select/timers |
 | Homoiconic BBVBT JIT | [jit.h](file:///home/cedric/dev/col/jit.h) | 3,944 | Lazy SBBV (`KeyFacts`), `pe_term`/`pe_rhs` + `VObj` + `unbox_slot1`, Tarjan SCC fusion, `--loops` pretty-printer, post-PE `again`-coalescing 2-bank regalloc, copy-and-patch emitter & PIC dispatcher |
 | Stencil Generator | [mkstencils.lua](file:///home/cedric/dev/col/mkstencils.lua) | 933 | Pure Lua 5.4 generator compiling `1,458` register-direct `preserve_none` x86-64 stencils via Clang + `objdump -dr` into `10,701`-line [stencils.h](file:///home/cedric/dev/col/stencils.h) |
 | Embedding API | [cosl.h](file:///home/cedric/dev/col/cosl.h) | 118 | Opaque VM handle, rooted `CoslVal` values, `cosl_open/eval/register/call/global/close`, `CoslConfig` |
@@ -65,11 +65,11 @@ A COSL source file (`.cosl`) reads like a clean hybrid of Ruby, C, and Julia (`p
    - Because `else` and `also` are whitespace and braces are the unified block, the reader knows nothing about `if`; any multi-block construct or DSL gets `{ ... } else { ... }` and `{ ... } also { ... }` automatically. `=` stays a real token: it is the single unified binding form, written infix (`x = 42`, `sq (n) = { n*n }`, `f (a b) = { ... }`, `(a b) = { ... }`) and rotated to the head of the line list by the reader; `==`, `!=`, `<=`, `>=` remain comparisons.
 2. **Two Structural Lisp Rules (`glue? = false`)**:
    - A line with $\ge 2$ space-separated items `f a b` reads as `(f a b)`; a single item `x` reads as `x`.
-   - `{ ... }` reads as `(= (do ...))`; `[...]` reads as `(vec ...)`.
+   - `{ ... }` reads as `(= (do ...))`; `[...]` reads as `(vector ...)`.
 3. **One 1-Bit Glue Rule (`glue? = true`)**:
    - When a delimiter or binary operator is glued directly onto the preceding token without whitespace, it switches from prefix Lisp to postfix/infix C-expression form:
-     - `f(a b)` $\to$ `(f a b)`, `o.x` $\to$ `(. o x)`, `v[i]` $\to$ `(nth v i)`, `a+b` $\to$ `(+ a b)`, `a-b` $\to$ `(- a b)`.
-   - COSL uses **`snake_case`** universally (`io.read_line`, `ffi.open`, `load_string`, `f64_vec`), eliminating kebab-case ambiguity so `-` behaves identically to `+`, `*`, `/`, `%`, and comparisons. Lowercase names are values/functions/namespaces (`io`, `ffi`); capitalized names are checked types/constructors (`Int`, `Seq`, `Record`, `Maybe`, `Vec2`).
+     - `f(a b)` $\to$ `(f a b)`, `o.x` $\to$ `(. o x)`, `v[i]` $\to$ `(at v i)`, `a+b` $\to$ `(+ a b)`, `a-b` $\to$ `(- a b)`.
+   - COSL uses **`snake_case`** universally (`io.read_line`, `ffi.open`, `load_string`, `f64_vector`), eliminating kebab-case ambiguity so `-` behaves identically to `+`, `*`, `/`, `%`, and comparisons. Lowercase names are values/functions/namespaces (`io`, `ffi`); capitalized names are checked types/constructors (`Integer`, `Sequence`, `Record`, `Maybe`, `Vec2`).
    - There is **no operator precedence table**: at most one unparenthesized binary operator may appear per infix term; `(a+b)*c` unwraps grouping (`was_infix = 1`), while non-binary `(thunk)` / `(o.m)` remain standard Lisp 0-arg calls.
 
 ### 2.2 Nine Special Forms & Universal Closures
@@ -82,7 +82,7 @@ After expansion, the compiler handles only **9 special forms**: `quote`, `=`, `i
 | **Structs & OOP Objects** | `{ x = x ; add (o) = ... }` | Closure with interned ordered `shape_id`, `env_names[]`, `env_fn_ids[]`; default code is `(k) -> get(self k)` | `o.x` $\to$ constant-offset `s_upval` load (or `0`-alloc `VObj` scalar!) |
 | **Callable Objects** | `{ v = v ; (x) = { v+x } }` | Single `Fn*` (`compile_fn_seeded`) with seeded exported fields + callable body | Fields and call body share one flat struct layout |
 | **Syntax Macros** | `unless (quote(t) quote(b)) = { ... }` | Ordinary `Fn` with `is_macro = 1`; receives unevaluated S-expressions at compile time, still a first-class closure at runtime | Zero runtime overhead (expanded away before ANF) |
-| **Gradual Runtime Types** | `Int (v) = { type(v)=="number" }`; `Record(...)`, `Has(...)`, `T(param)` | Ordinary 1-arg predicate closures (`the(T x)` checks `T(x)` and returns `x`) | Inlined by `pe_term`; constant field lists unroll via `min_const_list`, guards fold away to **`0` checks** |
+| **Gradual Runtime Types** | `Integer (v) = { type(v)=="number" }`; `Record(...)`, `Has(...)`, `T(param)` | Ordinary 1-arg predicate closures (`the(T x)` checks `T(x)` and returns `x`) | Inlined by `pe_term`; constant field lists unroll via `min_const_list`, guards fold away to **`0` checks** |
 | **DSL Scopes (*Cedric's Device*)** | `activity (body) = { ... }` | Higher-order closure passing/accumulating immutable state | Specializes per body closure `fn_id` |
 | **C FFI Functions** | `extern libm sin (f64) f64` | `Fn` with non-null `FfiSig *ffi` (`compile_ffi_fn`) | Lowered to inline `s_ffi` stencil—direct SysV x86-64 `call` |
 
@@ -105,31 +105,31 @@ Atom   ::= SLOT(i) | INT(n) | NIL | FALSE | TRUE | EMPTY | EMPTY_VEC
 
 RHS    ::= Atom
          | (%iadd|%isub|%imul|%idiv|%imod|%ilt|...|%ine  a b [line])
-         | (%fadd|%fsub|%fmul|%fdiv|%idiv-f|%fsqrt|%itof|%ftoi|%flt|...|%fne  a [b] [line])
-         | (%box-flt|%box-flt-b|%unbox-flt  a)
+         | (%fadd|%fsub|%fmul|%fdiv|%idiv-f|%float-square-root|%integer-to-float|%float-to-integer|%flt|...|%fne  a [b] [line])
+         | (%box-float|%box-float-b|%unbox-float  a)
          | (%cons|%cons-b|%vec|%vec-b|%grow|%grow-b|%grow-f64|%grow-f64-b|%clos|%clos-b ...)
          | (%uhead|%utail|%uempty|%ufalse|%ustrlen|%uveclen|%uvecnth|%uvecnth-f64|%utype ...)
          | (%upval cl idx) | (%global cell_ptr) | (%p-ab a)
-         | (%scope-c sw res s1 s2) | (%ffi fn_id args...) | (prim line args...)
+         | (%scope-close sw res s1 s2) | (%ffi fn_id args...) | (prim line args...)
 
 Term   ::= (%= SLOT(dst) RHS Term)
          | (%guard pred atom who Term)
-         | (%scope-o sw SLOT(s1) SLOT(s2) Term)
+         | (%scope-open sw SLOT(s1) SLOT(s2) Term)
          | (if cond Term Term)
          | (%let-call SLOT(dst) sw cut_id callee (args...) cont_Term)
          | (%promote SLOT(dst) atom cut_id cont_Term)
-         | (%jump cut_id val) | (%jver ver_id (args...))
+         | (%jump cut_id val) | (%jump-version ver_id (args...))
          | (%call sw fn_id cut_id ver_id ckf_id callee (args...) (saved...) (vframes...) line)
          | (%tail ver_id callee (args...) line (vframes...))
          | (%again args...)              -- Fused loop backedge!
-         | (%ret fact_kind atom)
+         | (%return fact_kind atom)
          | (%exit ver_id (args...) (vframes...) line)
 ```
 
-Every `Fn` maintains a table of **`Cut` points** (`fn->cuts[0..ncuts-1]`, [cosl.c](file:///home/cedric/dev/col/cosl.c#L107-L114)):
+Every `Function` maintains a table of **`Cut` points** (`fn->cuts[0..ncuts-1]`, [cosl.c](file:///home/cedric/dev/col/cosl.c#L107-L114)):
 - `cut[0]` is function entry (parameters + `self_slot`, `ret_dst = -1`).
 - Every non-tail call (`%let-call`), `if` join point (`%jump`), and `promote` site (`%promote`) creates a continuation cut `cut[c]` storing its ANF continuation `node`, its incoming `ret_dst` slot, and the exact sorted array `live[0..n_live-1]` of slots live entering `node`.
-- Liveness computation (`scan_free_slots`) memoizes per-cut free-slot bitsets (`Cut.free`) to avoid exponential re-traversal across diamond `if` joins (`choose` chains), and marks raw stack-address slots saved by `%scope-o` with the sentinel name `s_scope_o` so `slot_fact()` never inspects raw pointer bits as tagged Lisp values.
+- Liveness computation (`scan_free_slots`) memoizes per-cut free-slot bitsets (`Cut.free`) to avoid exponential re-traversal across diamond `if` joins (`choose` chains), and marks raw stack-address slots saved by `%scope-open` with the sentinel name `s_scope_o` so `slot_fact()` never inspects raw pointer bits as tagged Lisp values.
 
 ### 3.2 Homoiconicity Makes `--loops` Free
 
@@ -165,23 +165,23 @@ Inside `pe_term` / `pe_rhs`, each unit slot `u` has a richer compile-time `Fact`
 When `pe_rhs` encounters a constructor (`%cons`, `%vec`, `%clos`, or `%grow` on a virtual vector of length $< 64$), it emits **zero runtime instructions** ([jit.h](file:///home/cedric/dev/col/jit.h#L557-L619)). Instead, it allocates a compile-time `VObj` holding the child atoms and their `Fact`s:
 
 - `head(v)` / `tail(v)` on a virtual `PAIR` return `fields[0]` / `fields[1]` directly.
-- `nth(v i)` on a virtual `VEC` with constant `i` returns `fields[i - 1]` directly (eliminating bounds checks and memory loads).
-- `upval(cl i)` / `o.field` on a virtual `FN` closure returns `fields[i]` directly—collapsing OOP objects (`Vec2`, `FVec2`, `Counter`) into bare scalar SSA values!
-- Only when a virtual object escapes (into a non-inlined call, loop backedge, side exit, or `%scope-c`) does `pe_mat()` emit the actual constructor on `a` or `b`—and caches it in `mat_slot1`.
+- `at(v i)` on a virtual `VEC` with constant `i` returns `fields[i - 1]` directly (eliminating bounds checks and memory loads).
+- `upvalue(cl i)` / `o.field` on a virtual `FN` closure returns `fields[i]` directly—collapsing OOP objects (`Vec2`, `FVec2`, `Counter`) into bare scalar SSA values!
+- Only when a virtual object escapes (into a non-inlined call, loop backedge, side exit, or `%scope-close`) does `pe_mat()` emit the actual constructor on `a` or `b`—and caches it in `mat_slot1`.
 
 **Subtle dual-stack soundness invariant (`VObj.depth` & `mat_first` retry)**:
-Suppose an outer scope allocates a virtual object `v` at `P.depth = 0`, then enters an inner role-swapping scope (`%scope-o`, `P.depth = 1`), and `v` is first forced to materialize *inside* that inner scope. Materializing `v` onto the inner scope's scratch stack `a` would cause `v` to be overwritten when the inner scope closes! COSL detects this cleanly in 3 lines ([jit.h](file:///home/cedric/dev/col/jit.h#L330-L335), [#L1873-L1921](file:///home/cedric/dev/col/jit.h#L1873-L1921)):
+Suppose an outer scope allocates a virtual object `v` at `P.depth = 0`, then enters an inner role-swapping scope (`%scope-open`, `P.depth = 1`), and `v` is first forced to materialize *inside* that inner scope. Materializing `v` onto the inner scope's scratch stack `a` would cause `v` to be overwritten when the inner scope closes! COSL detects this cleanly in 3 lines ([jit.h](file:///home/cedric/dev/col/jit.h#L330-L335), [#L1873-L1921](file:///home/cedric/dev/col/jit.h#L1873-L1921)):
 - Every `VObj` records `depth = P->depth` at creation.
 - If `pe_mat()` ever materializes a `VObj` with `vobj.depth < P->depth`, it sets `P->late_mat = 1`.
-- At the end of `build_version_as`, if `P.late_mat && !mat_first`, it simply **re-runs `build_version_as(..., mat_first = 1)`**, where `pe_mat_live()` eagerly materializes live outer virtuals right before every `%scope-o`. Zero extra dataflow analysis; 100% memory-safe under `-DPOISON`.
+- At the end of `build_version_as`, if `P.late_mat && !mat_first`, it simply **re-runs `build_version_as(..., mat_first = 1)`**, where `pe_mat_live()` eagerly materializes live outer virtuals right before every `%scope-open`. Zero extra dataflow analysis; 100% memory-safe under `-DPOISON`.
 
 ### 4.3 `unbox_slot1` Float Refinement & Strict No-Implicit-Mixing Arithmetic
 
-COSL supports native IEEE-754 `Float` (`f64`) alongside 63-bit tagged `Int` with strict no-implicit-mixing semantics (`/` always yields `Float`; `div` performs integer floor division; `float(x)` / `int(x)` convert explicitly).
+COSL supports native IEEE-754 `Float` (`f64`) alongside 63-bit tagged `Integer` with strict no-implicit-mixing semantics (`/` always yields `Float`; `floor_divide` performs integer floor division; `float(x)` / `integer(x)` convert explicitly).
 When a closure-based runtime type check such as `FVec2 (Float(x) Float(y)) = { ... }` executes `type(x) == "float"`, `pe_term` refines the true branch via `s_utype` ([jit.h](file:///home/cedric/dev/col/jit.h#L1318-L1339)):
 - If `x` is already `F_FLT` (e.g., from `float(i)` or a previous float op), `type(x) == "float"` folds statically to **`true`**—the guard vanishes!
-- If `x` is `F_ANY`, `pe_term` allocates a fresh `F_FLT` slot `flt_ux`, emits `(= flt_ux (%unbox-flt x))` at the top of the true branch, and stores `unbox_slot1 = flt_ux + 1` on `x`'s `Fact`—keeping `x`'s original boxed slot intact if passed to polymorphic code while letting all float arithmetic (`+`, `-`, `*`, `/`, `sqrt`, comparisons, FFI `f64`, `grow` on `f64_vec`) consume `flt_ux` directly in XMM registers!
-- At `if` joins inside an inlined expression (`inl_mode`), if one branch yields `F_FLT` and the other yields non-`F_FLT`, `pe_term` automatically inserts `%box-flt` on the float branch so downstream homes agree on register bank.
+- If `x` is `F_ANY`, `pe_term` allocates a fresh `F_FLT` slot `flt_ux`, emits `(= flt_ux (%unbox-float x))` at the top of the true branch, and stores `unbox_slot1 = flt_ux + 1` on `x`'s `Fact`—keeping `x`'s original boxed slot intact if passed to polymorphic code while letting all float arithmetic (`+`, `-`, `*`, `/`, `square_root`, comparisons, FFI `f64`, `grow` on `f64_vector`) consume `flt_ux` directly in XMM registers!
+- At `if` joins inside an inlined expression (`inl_mode`), if one branch yields `F_FLT` and the other yields non-`F_FLT`, `pe_term` automatically inserts `%box-float` on the float branch so downstream homes agree on register bank.
 
 ### 4.4 Speculative Inlining (`spec_swap`) & Type-Predicate Unrolling (`min_const_list`)
 
@@ -192,13 +192,13 @@ Inside `pe_term` ([jit.h](file:///home/cedric/dev/col/jit.h#L1448-L1515)), non-t
    - If `VObj` virtualization dissolved all allocations (as in `Vec2`, `FVec2`, `a.add(b)`, `c.dot(a)`), the speculative inline **commits** with zero stack swap and zero heap traffic!
    - If a live heap allocation or opaque call survived, COSL **rolls back** cleanly in microseconds and emits a normal role-swapping call `%call`!
 2. **Strictly-Decreasing Constant-List Recursion (`min_const_list`)**:
-   Because COSL's structural types (`Record(Int(x) Int(y))`, `Has(Int(x) Int(y))`) are ordinary recursive closures iterating over a constant list of `(field predicate)` pairs, `stitch_can_inline` allows bounded self-recursive inlining **whenever the minimum length of a constant list argument strictly decreases** (`min_cl < af->min_const_list`). Thus a `Record`/`Has` check over $k$ fields unrolls cleanly in $k$ steps into straight-line `upval` + type checks—which `VObj` and SBBV then fold away completely!
+   Because COSL's structural types (`Record(Integer(x) Integer(y))`, `Has(Integer(x) Integer(y))`) are ordinary recursive closures iterating over a constant list of `(field predicate)` pairs, `stitch_can_inline` allows bounded self-recursive inlining **whenever the minimum length of a constant list argument strictly decreases** (`min_cl < af->min_const_list`). Thus a `Record`/`Has` check over $k$ fields unrolls cleanly in $k$ steps into straight-line `upvalue` + type checks—which `VObj` and SBBV then fold away completely!
 
 ---
 
 ## 5. Tarjan SCC Hot-Loop Detection, Stitching, and Meta-Tracing
 
-Lazy SBBV alone creates a directed graph of specialized versions connected by four edge kinds (`Way`): `WAY_WITHIN` (`%jver` intra-function jump), `WAY_CALL` (non-tail call), `WAY_OVER` (return continuation), and `WAY_TAILED` (tail call).
+Lazy SBBV alone creates a directed graph of specialized versions connected by four edge kinds (`Way`): `WAY_WITHIN` (`%jump-version` intra-function jump), `WAY_CALL` (non-tail call), `WAY_OVER` (return continuation), and `WAY_TAILED` (tail call).
 
 ### 5.1 Hotness Counters & Tarjan's SCC (`tarjan_dfs` / `fuse_hot_loop`)
 
@@ -249,38 +249,38 @@ bench_oop_loop (i n acc) = {
 All 180M closure allocations, 40M `.add`/`.dot` method dispatches, and 80M `.x`/`.y` field projections dissolve into **pure register integer arithmetic (`3.0 ns/iter`, `0` heap bytes)**.
 
 #### Case 2: Typed Unboxed XMM Float OOP (`bench_float_oop`, 4 versions $\to$ 1 loop, `355x` speedup)
-Source uses closure-based runtime types `FVec2(Float(x) Float(y))`, `.add`, and `.len()` (`sqrt`):
+Source uses closure-based runtime types `FVec2(Float(x) Float(y))`, `.add`, and `.len()` (`square_root`):
 ```lisp
 ; tests/bench.cosl:88: a loop through 4 versions, i is a number, n is a number, ax is a float, ay is a float
 bench_float_oop_loop (i n ax ay) = {
   if (> i n) {
-    leave_to len:90 (= ... (ax) (ay))
+    leave_to length:90 (= ... (ax) (ay))
   } {
     v11 = (float i)
     again (+ i 1) n (+ ax (+ (* v11 0.001) 0.5)) (+ ay (+ (* v11 0.002) 0.25))
   }
 }
 ```
-Every runtime `Float(...)` check disappears; `ax` and `ay` stay unboxed in `xmm0`/`xmm1` (`2.0 ns/iter`); `FVec2(ax ay)` is materialized *once* on the cold exit `leave_to len:90`.
+Every runtime `Float(...)` check disappears; `ax` and `ay` stay unboxed in `xmm0`/`xmm1` (`2.0 ns/iter`); `FVec2(ax ay)` is materialized *once* on the cold exit `leave_to length:90`.
 
 #### Case 3: Meta-Traced Bytecode VM (`vm_run`, 9 versions $\to$ 1 loop, `73.3x` speedup)
 With just `promote(pc)` and `promote(prog[p])`, Tarjan SCC + inline Green PIC stitching compiles the 3-instruction guest loop `[ADD 7; ADD 5; JNZ -4; HALT]` into a straight-line guarded native trace (`4.0 ns / guest VM op`):
 ```lisp
 ; tests/bench.cosl:40: a loop through 9 versions, prog is a vector, pc is a number, acc is a number, cnt is a number
 vm_run_loop (prog pc acc cnt) = {
-  v4 = (nth prog 3)
+  v4 = (at prog 3)
   if (== v4 1) {
-    v5 = (nth prog 4)
+    v5 = (at prog 4)
     if (== v5 5) {
       v6 = (+ acc 5)
-      v7 = (nth prog 5)
+      v7 = (at prog 5)
       if (== v7 3) {
-        v8 = (nth prog 6)
+        v8 = (at prog 6)
         if (== v8 -4) {
           if (> cnt 1) {
-            v11 = (nth prog 1)
+            v11 = (at prog 1)
             if (== v11 1) {
-              v12 = (nth prog 2)
+              v12 = (at prog 2)
               if (== v12 7) {
                 again prog 3 (+ v6 7) (- cnt 1)
               } { leave_to vm_run:40 (promote v12) }
@@ -343,18 +343,18 @@ Register allocation (`alloc_version`, [jit.h](file:///home/cedric/dev/col/jit.h#
    - Pass 2 assigns all `F_FLT` (unboxed `double`) entry slots to `f0..f5`, then spills overflow to `fp[n_gpr_spill ..]`.
    - Because tagged GPR entries occupy `r0..r4` and the contiguous prefix `fp[0 .. n_gpr_spill-1]`, `st_tidy_chk` receives `n_gpr_entry` and scans **only tagged `V` slots**—never mistaking raw IEEE-754 `double` bits for heap pointers!
 3. **Exact Last-Use 2-Bank Linear Scan with `again` Coalescing (`mark_again_prefs`)**: Walks linearized AST intervals `(start, end)` without artificially extending dead loop-entry live ranges to `max_again`. Before scanning, `mark_again_prefs()` records each `again` argument's target entry home `eh[k]` as a register preference—so once an entry variable reaches its last use (e.g., `acc` in `acc + n`, `i` in `i + 1`, `ax` in `ax + q.x`), the newly defined value writes **directly in-place into `r0..r4` / `f0..f5`**, eliminating parallel backedge copies!
-4. **Conflict-Free Parallel Moves (`emit_pmoves`)**: At `%again`, `%jver`, `%call`, and `%tail` transitions, `pmv_dfs` topologically orders any remaining simultaneous transfers across `{r0..r4, f0..f5, fp[]}`, checking cross-bank spill slot aliasing via `home_alias(a, b)` and breaking cycles cleanly through `S->stage[48..62]` scratch slots.
+4. **Conflict-Free Parallel Moves (`emit_pmoves`)**: At `%again`, `%jump-version`, `%call`, and `%tail` transitions, `pmv_dfs` topologically orders any remaining simultaneous transfers across `{r0..r4, f0..f5, fp[]}`, checking cross-bank spill slot aliasing via `home_alias(a, b)` and breaking cycles cleanly through `S->stage[48..62]` scratch slots.
 
 ### 6.3 1,458 Register-Direct Stencils Across Three Categories & 11-Way Return PICs
 
 [mkstencils.lua](file:///home/cedric/dev/col/mkstencils.lua) compiles `1,458` tiny C functions with `clang -O2 -ffunction-sections -fno-pic -fno-plt -fno-jump-tables -fno-stack-protector -mcmodel=small`, extracts machine bytes and relocations via `objdump -dr`, performs **two zero-overhead fallthrough optimizations**—(a) stripping trailing `e9 rel32` (`jmp H_NEXT`) jumps, and (b) inverting trailing single-condition `0f 8x rel32(N); e9 rel32(J)` pairs (`op ^= 1` $\to$ `j!cc H_JUMP`) so hot branches fall straight through with zero taken jumps—and emits [stencils.h](file:///home/cedric/dev/col/stencils.h) using 10 single-character relocation hole tags (`N, J, C, V, F, #, M, X, Y, L`) with `int16_t` addends. Crucially, just like TealC's `FIXED` / `CHECK` / `CHECKED` split, hot ALU, load, and branch stencils are **register-parameterized directly over `r0..r4` and `f0..f5`** rather than forcing every operand through `x`/`y`/`fx`/`fy` shuttles:
 
 1. **Category 1 — Branchless Unchecked Operations (`FIXED` + `CHECKED`)**:
-   - **Register-Direct Wrapping 63-bit `Int` ALU**: `tbl_iadd_rrr[5][5][5]`, `tbl_isub_rrr[5][5][5]`, `tbl_imul_rrr[5][5][5]`, `tbl_iadd_rri[5][5]` (`leaq H_IMM32(%rA), %rD` — **one 7-byte instruction** handling both `+ k` and `- k`!), and `tbl_imul_rri[5][5]`. Using wrapping 63-bit two's-complement arithmetic (matching TealC, Lua 5.4, and C) eliminates all `jo` overflow traps and allows tagged `a + b` to compile to a single `add`/`lea`.
+   - **Register-Direct Wrapping 63-bit `Integer` ALU**: `tbl_iadd_rrr[5][5][5]`, `tbl_isub_rrr[5][5][5]`, `tbl_imul_rrr[5][5][5]`, `tbl_iadd_rri[5][5]` (`leaq H_IMM32(%rA), %rD` — **one 7-byte instruction** handling both `+ k` and `- k`!), and `tbl_imul_rri[5][5]`. Using wrapping 63-bit two's-complement arithmetic (matching TealC, Lua 5.4, and C) eliminates all `jo` overflow traps and allows tagged `a + b` to compile to a single `add`/`lea`.
    - **Register-Direct Unboxed XMM Float ALU & RIP-Relative Constants**: `tbl_fadd_ff[6][6]` (`4`-byte `addsd`), `tbl_fsub_ff`, `tbl_fmul_ff`, `tbl_fdiv_ff`, `tbl_f{mov,add,sub,mul,div}_fm[6]` (**8-byte RIP-relative memory-operand SSE2 instructions** `mulsd g_fconst[id](%rip), %xmmD` via `'M'` hole, eliminating GPR-to-XMM `movabsq + movq` domain crossings!), `tbl_f*_fx[6]`, `tbl_fsqrt_ff[6][6]`, and `tbl_itof_fr[6][5]`.
    - **Register-Direct Memory & Moves**: `tbl_head_rr[5][5]`, `tbl_tail_rr[5][5]`, `tbl_upval_rr[5][5]`, `tbl_vec_at_ci[5][5]` (67-byte hot fallthrough constant-index vector load directly into `rD`, with rare packed-vec/OOB fallback emitted out-of-line in the cold code section), `tbl_mov_rr[5][5]`, `tbl_fmov_ff[6][6]`, plus shuttle fallbacks for spills, `st_box_flt_a/b`, `st_unbox_flt`, `st_vec_at_f64`, `st_grow_f64_a/b`, and direct FFI stencils.
 2. **Category 2 — Guards & Conditional Branches (`CHECK`)**:
-   - **Register-Direct Branches**: `tbl_br_ni{lt,le,gt,ge,eq,ne}_ri[5]`, `tbl_br_ni{lt,le,gt,ge,eq,ne}_rr[5][5]`, `tbl_br_nf{lt,le,gt,ge,eq,ne}_ff[6][6]`, `tbl_br_{empty,not_empty,not_int}_r[5]`, plus shuttle guards `st_br_not_{int,flt,pair,list,vec,fn,cstr,ptr,vec_bounds}`. When SBBV/PE proves a guard holds, the Category-2 stencil is **never emitted**.
+   - **Register-Direct Branches**: `tbl_br_ni{lt,le,gt,ge,eq,ne}_ri[5]`, `tbl_br_ni{lt,le,gt,ge,eq,ne}_rr[5][5]`, `tbl_br_nf{lt,le,gt,ge,eq,ne}_ff[6][6]`, `tbl_br_{empty,not_empty,not_int}_r[5]`, plus shuttle guards `st_br_not_{integer,flt,pair,list,vector,fn,cstr,ptr,vec_bounds}`. When SBBV/PE proves a guard holds, the Category-2 stencil is **never emitted**.
 3. **Category 3 — Control, Dual-Stack Scopes, Calls, Returns, & Exits**:
    - `st_hot_tick`, `st_tidy_chk`, `st_scope_open_same/swap`, `st_scope_close_same/swap`, `st_promote_ab`, `st_known_call_same/swap`, `st_known_tail`, `st_exit`, and **11-way Return PIC dispatch**:
      - Every non-tail call allocates a `void *ret_row[KINDS]` table (`KINDS = 11`, [jit.h](file:///home/cedric/dev/col/jit.h#L2601-L2611)) initialized to cold `EX_RET` stubs.
@@ -368,7 +368,7 @@ Most dynamic languages pay 40–150 ns per C call through `libffi` trampoline ta
 
 - **Direct-Shuttle Fast Stencils** (`st_ffi_d_d`, `st_ffi_d_dd`, `st_ffi_i64_i`, `st_ffi_i64_ii`, `st_ffi_i32_i`, `st_ffi_i32_ii`): For common 1- and 2-argument C signatures (like `sin(f64)->f64`, `pow(f64 f64)->f64`, `c_inc(i64)->i64`), the emitter bypasses `S->stage` entirely! The stencil saves live `r0..r4` / `f0..f5` into `S->r` / `S->f`, calls the patched `int64_t`/`double` function pointer `hole_imm64()` directly from `x`/`y` or `fx`/`fy`, and restores `r0..r4` / `f0..f5`—while `S, fp, a, b` sit untouched in SysV callee-saved `r12..r15`.
 - **General 14-Arg Stencils** (`st_ffi_call_i`, `st_ffi_call_d`): Any other signature stages its unboxed GPR args into `S->stage[0..5]` and XMM args into `S->stage[8..15]` and invokes one of two general C-compiled stencils that load all 6 SysV GPRs (`rdi..r9`) + 8 XMMs (`xmm0..xmm7`) and perform a direct native `call *fn`.
-- **PE Integration**: Because `s_ffi` is a first-class ANF RHS, PE elides argument type guards (`int?`, `flt?`, `cstr?`, `ptr?`), keeps `f64` arguments and return values completely unboxed in XMM registers, and marks `F_INT`/`F_FLT`/`F_NIL` return facts directly for downstream fusion!
+- **PE Integration**: Because `s_ffi` is a first-class ANF RHS, PE elides argument type guards (`int?`, `float?`, `cstr?`, `ptr?`), keeps `f64` arguments and return values completely unboxed in XMM registers, and marks `F_INT`/`F_FLT`/`F_NIL` return facts directly for downstream fusion!
 
 ### 6.5 Zero-`PROT_EXEC` 1:1 Threaded-Stencil BBVBT JIT (`--threaded`, iOS / AArch64, & WebAssembly!)
 
@@ -384,7 +384,7 @@ Because 90%+ of BBVBT's speedup comes from **IR-level partial evaluation before 
 
 ---
 
-## 7. Zero-GC Dual-Stack Memory Model & Unified Packed `Vec`s
+## 7. Zero-GC Dual-Stack Memory Model & Unified Packed `Vector`s
 
 ### 7.1 1-Word Tagged Values (`V`) — Zero NaN-Boxing
 
@@ -392,10 +392,10 @@ Every COSL value fits in one 64-bit word `V` ([cosl.c](file:///home/cedric/dev/c
 
 | Low Bits of `V` | Representation | Payload |
 |---|---|---|
-| `...1` | **63-bit Signed `Int`** | `(n << 1) | 1` — direct `add`/`sub` without untagging (`+` is `x + y - 1`) |
+| `...1` | **63-bit Signed `Integer`** | `(n << 1) | 1` — direct `add`/`sub` without untagging (`+` is `x + y - 1`) |
 | `..010` | **Immediates** | `NIL = 2`, `FALSE = 10`, `TRUE = 18`, `EMPTY = 26` |
 | `.0100` | **File Handle** | `(file_idx << 4) | 4` |
-| `.1100` | **Fat-Slice `Vec`** | `(len << 34) | (arena_word_off << 4) | 12` — **30-bit length + 30-bit arena offset in 1 word!** |
+| `.1100` | **Fat-Slice `Vector`** | `(length << 34) | (arena_word_off << 4) | 12` — **30-bit length + 30-bit arena offset in 1 word!** |
 | `..110` | **IR Slot (Compile-Time)** | `(slot_id << 3) | 6` — exists only in ANF S-expressions |
 | `..000` | **8-Byte Heap Pointer** | Points to `[HDR_EX(kind, sub, n), payload...]` on stack `a`, stack `b`, or `perm` (`PAIR=0, STR=1, FN=2, SYM=3, VEC=4, FLT=5, PTR=6`) |
 
@@ -424,28 +424,28 @@ flowchart LR
 
 - **Role-Swapping Scopes (`sw = 1`)**: Entering a non-tail call or allocating `{ ... }` block swaps the roles of `a` and `b` in 3 instructions (`st_scope_open_swap`). The callee allocates its result directly onto its `b` (which is the caller's `a`!) and its scratch temporaries onto its `a`. On exit, `st_scope_close_swap` rewinds the callee's entire scratch arena in $O(1)$!
 - **Stack Promotion (`promote_ab`)**: If an expression's return value landed on scratch `a` inside `[fp[BASE], a)` instead of `b`, a single range check (`st_promote_ab`) copies only the reachable live subgraph to `b` via Cheney-style forwarding (and restores headers via a tiny undo log so shared outer references remain valid).
-- **Tail-Loop Geometric Compaction (`tidy`)**: Long-running allocating tail loops (like `reverse` on 50k lists) check `if (UNLIKELY(a > P(fp[LIMIT])))` at each backedge (`st_tidy_chk`). When `a` exceeds `LIMIT`, `tidy()` ([cosl.c](file:///home/cedric/dev/col/cosl.c#L528-L561)) copies live objects reachable from `fp[SELF]`, `r0..r4`, and tagged `fp[]` spill slots onto `b`, relocates internal pointers in-place by `mark - b`, `memcpy`s them back to `fp[MARK]`, and grows `LIMIT = mark + max(3 * len, CHUNK)`—giving amortized $O(1)$ compaction with **zero global pause and zero mark-sweep collector**.
+- **Tail-Loop Geometric Compaction (`tidy`)**: Long-running allocating tail loops (like `reverse` on 50k lists) check `if (UNLIKELY(a > P(fp[LIMIT])))` at each backedge (`st_tidy_chk`). When `a` exceeds `LIMIT`, `tidy()` ([cosl.c](file:///home/cedric/dev/col/cosl.c#L528-L561)) copies live objects reachable from `fp[SELF]`, `r0..r4`, and tagged `fp[]` spill slots onto `b`, relocates internal pointers in-place by `mark - b`, `memcpy`s them back to `fp[MARK]`, and grows `LIMIT = mark + max(3 * length, CHUNK)`—giving amortized $O(1)$ compaction with **zero global pause and zero mark-sweep collector**.
 - **Poisoned-Slab Verification (`-DPOISON`)**: Building `cosl_poison` overwrites every reclaimed stack region with `0xdeadbeefdeadbeefULL` on every scope exit and `tidy`, catching any dangling pointer or premature rewind immediately across all 6 test modes.
 
-### 7.3 $O(1)$ Stack-Tip `grow` & Unified Packed C-Layout `Vec`s
+### 7.3 $O(1)$ Stack-Tip `grow` & Unified Packed C-Layout `Vector`s
 
-Every vector value `v` is a 1-word fat slice `(len << 34) | (word_off << 4) | 12` pointing into `g_vm.arena`. Because `v` carries its *own* immutable length `len`, appending via **`grow(v x)`** is completely **referentially transparent** yet **$O(1)$ in-place** whenever `v`'s backing buffer sits right at the active bump pointer (`end == a` or `end == b`):
-- It writes `x` at the stack tip, bumps the header length and stack pointer by 1 element, and returns a new fat slice with `len + 1`.
-- Any earlier reference `v_old` still carries its old `len`—and if `v_old` is ever grown later, `end != tip`, so `grow` automatically copies `v_old` cleanly to the tip!
-- Even across a role-swapping scope boundary (the *Dynamic Goose* case), `move_obj` and `st_promote_ab` check where a `Vec` **ends** (`hp + vec_data_words(...) >= BASE`) rather than where it starts, preserving soundness when a vector grows across `BASE`.
+Every vector value `v` is a 1-word fat slice `(length << 34) | (word_off << 4) | 12` pointing into `g_vm.arena`. Because `v` carries its *own* immutable length `length`, appending via **`grow(v x)`** is completely **referentially transparent** yet **$O(1)$ in-place** whenever `v`'s backing buffer sits right at the active bump pointer (`end == a` or `end == b`):
+- It writes `x` at the stack tip, bumps the header length and stack pointer by 1 element, and returns a new fat slice with `length + 1`.
+- Any earlier reference `v_old` still carries its old `length`—and if `v_old` is ever grown later, `end != tip`, so `grow` automatically copies `v_old` cleanly to the tip!
+- Even across a role-swapping scope boundary (the *Dynamic Goose* case), `move_obj` and `st_promote_ab` check where a `Vector` **ends** (`hp + vec_data_words(...) >= BASE`) rather than where it starts, preserving soundness when a vector grows across `BASE`.
 
-**Unified Packed C-Layout `Vec`s (`HDR_EX` Bits `7..4`)**:
+**Unified Packed C-Layout `Vector`s (`HDR_EX` Bits `7..4`)**:
 Object headers use bits `0` (tag `1`), `3..1` (`kind`), and `63..8` (`length`), leaving **4 completely free bits `7..4`**. COSL uses those 4 bits (`VEC_SUB_HDR`) to encode 5 vector element layouts under the **single `VEC` type**:
 
 | Subtype | Bits `7..4` | Constructor | Element Size | Payload Layout | JIT / FFI Behavior |
 |---|---:|---|---|---|
-| `VEC_ANY` | `0` | `[1 2 3]`, `vec_of(...)` | 8 bytes (`V`) | Tagged Lisp values | `tidy` / `promote_ab` scans elements |
-| `VEC_F64` | `1` | `f64_vec(...)`, `vec_zeros("f64" n)` | 8 bytes (`double`) | Raw packed C `double[]` | **0 `FLT` boxes**, unboxed `st_grow_f64_a/b` & `st_vec_at_f64`, **zero-copy `ptr` to C**, opaque to `tidy`! |
-| `VEC_I64` | `2` | `i64_vec(...)`, `vec_zeros("i64" n)` | 8 bytes (`int64_t`) | Raw packed C `int64_t[]` | Zero-copy `ptr` to C, opaque to `tidy` |
-| `VEC_I32` | `3` | `i32_vec(...)`, `vec_zeros("i32" n)` | 4 bytes (`int32_t`) | Raw packed C `int32_t[]` | Zero-copy `ptr` to C, opaque to `tidy` |
-| `VEC_U8` | `4` | `u8_vec(...)`, `vec_zeros("u8" n)` | 1 byte (`uint8_t`) | Raw packed C `uint8_t[]` | Zero-copy `ptr` to C, opaque to `tidy` |
+| `VEC_ANY` | `0` | `[1 2 3]`, `vector_of(...)` | 8 bytes (`V`) | Tagged Lisp values | `tidy` / `promote_ab` scans elements |
+| `VEC_F64` | `1` | `f64_vector(...)`, `vector_zeros("f64" n)` | 8 bytes (`double`) | Raw packed C `double[]` | **0 `FLT` boxes**, unboxed `st_grow_f64_a/b` & `st_vec_at_f64`, **zero-copy `ptr` to C**, opaque to `tidy`! |
+| `VEC_I64` | `2` | `i64_vector(...)`, `vector_zeros("i64" n)` | 8 bytes (`int64_t`) | Raw packed C `int64_t[]` | Zero-copy `ptr` to C, opaque to `tidy` |
+| `VEC_I32` | `3` | `i32_vector(...)`, `vector_zeros("i32" n)` | 4 bytes (`int32_t`) | Raw packed C `int32_t[]` | Zero-copy `ptr` to C, opaque to `tidy` |
+| `VEC_U8` | `4` | `u8_vector(...)`, `vector_zeros("u8" n)` | 1 byte (`uint8_t`) | Raw packed C `uint8_t[]` | Zero-copy `ptr` to C, opaque to `tidy` |
 
-Because packed vectors hold raw C arrays directly on the dual stacks right after word `0` (`HDR_EX`), passing a 5M-element `f64_vec` (`40 MB`) to a C `extern` function taking `ptr` passes `(double *)(hp + 1)` with **zero copying, zero `malloc`, and zero `free`**—and the entire `40 MB` buffer reclaims in $O(1)$ when its lexical scope exits!
+Because packed vectors hold raw C arrays directly on the dual stacks right after word `0` (`HDR_EX`), passing a 5M-element `f64_vector` (`40 MB`) to a C `extern` function taking `ptr` passes `(double *)(hp + 1)` with **zero copying, zero `malloc`, and zero `free`**—and the entire `40 MB` buffer reclaims in $O(1)$ when its lexical scope exits!
 
 ### 7.4 Zero-GC Multi-Threaded Closure Actors (`Thread` $\times$ `Vm` State Space)
 
@@ -456,7 +456,7 @@ Extending *"Closures Are All You Need"* to multi-core parallelism requires **zer
 2. **Hewitt `become(next_fn)` & $O(1)$ Ping-Pong State Compaction**:
    Because COSL records and objects (`Vec2(3 4)`) are themselves `FN` closures, state transitions are wrapped explicitly in `become(next_fn)` (`g_become_tag_fn`), allowing actors to return closures/records cleanly as final values to `join(a)`. When a message turn returns `become(next_fn)`, `move_obj` compacts only the live state graph `next_fn` into `state_bank[1 - bank]`, and *both* the previous `state_bank[bank]` and the turn's `stack_a`/`stack_b` reset in $O(1)$ (`0` GC, `0` unbounded growth across millions of messages, verified under `-DPOISON`).
 3. **2-Pass `MsgSlab` Isolation & Per-Thread `_Thread_local` BBVBT JIT**:
-   Calling `a(x y ...)` runs a 2-pass Cheney `slab_pack` that passes immediates, symbols, actor handles, and shared `perm` objects (`< g_shared_perm_limit`) **zero-copy** while deep-copying dynamic subgraphs (including packed `Vec`s via slab-relative tag `14` and dynamic capturing closures) into an off-heap `MsgSlab` unpacked onto the receiver's `stack_a`. All mutable JIT state (`g_fn_jit`, `g_vers`, `g_exits`, `g_code`) is `_Thread_local` (backed by `.bss`-resident 64KB-aligned `g_actor_codes[128]` within `±460 MB` of `cl_jit_rt` so x86-64 `rel32` calls need zero trampolines), giving every actor thread 100% lock-free SBBV, `VObj` scalar replacement, and Tarjan SCC loop fusion. On single-threaded WebAssembly MVP (`cosl.wasm`), `join(a)` drives pending actor mailboxes cooperatively with identical bit-exact semantics.
+   Calling `a(x y ...)` runs a 2-pass Cheney `slab_pack` that passes immediates, symbols, actor handles, and shared `perm` objects (`< g_shared_perm_limit`) **zero-copy** while deep-copying dynamic subgraphs (including packed `Vector`s via slab-relative tag `14` and dynamic capturing closures) into an off-heap `MsgSlab` unpacked onto the receiver's `stack_a`. All mutable JIT state (`g_fn_jit`, `g_vers`, `g_exits`, `g_code`) is `_Thread_local` (backed by `.bss`-resident 64KB-aligned `g_actor_codes[128]` within `±460 MB` of `cl_jit_rt` so x86-64 `rel32` calls need zero trampolines), giving every actor thread 100% lock-free SBBV, `VObj` scalar replacement, and Tarjan SCC loop fusion. On single-threaded WebAssembly MVP (`cosl.wasm`), `join(a)` drives pending actor mailboxes cooperatively with identical bit-exact semantics.
 
 ---
 
@@ -466,7 +466,7 @@ Extending *"Closures Are All You Need"* to multi-core parallelism requires **zer
 
 All measurements were collected on an **AMD Ryzen 7 PRO 8840HS** (Linux x86-64), compiled with **`clang 22.1.8`** (`-std=gnu11 -O2 -Wall -Wextra -Werror`, binary size **`593 KB`**), compared head-to-head against **`LuaJIT 2.1.1785763465`** running an exact 1-to-1 idiomatic LuaJIT translation (metatable `Vec2`/`FVec2`, mutable table append for `grow`, and `ffi.C.sin`/`cos` for `libm` — all 9 outputs verified bit-exact).
 
-Every test in COSL's 21-section correctness suite ([tests/test.cosl](file:///home/cedric/dev/col/tests/test.cosl) — covering C-expressions, `=` infix binding, `snake_case`, syntax closures, OOP/callable closures, gradual runtime types `Record`/`Has`, `Float` edge cases, dual-stack `tidy` & Dynamic Goose `grow`, meta-tracing, `extern` C FFI including 14-arg `(6 GPR + 8 XMM)` calls, packed `Vec` zero-copy C interop, and multi-threaded `actor`/`become`/`join`/`self`/`spawn`/`promise` closure pipelines) is verified **bit-identical** across **10 execution modes** (`make test && make test-wasm`):
+Every test in COSL's 21-section correctness suite ([tests/test.cosl](file:///home/cedric/dev/col/tests/test.cosl) — covering C-expressions, `=` infix binding, `snake_case`, syntax closures, OOP/callable closures, gradual runtime types `Record`/`Has`, `Float` edge cases, dual-stack `tidy` & Dynamic Goose `grow`, meta-tracing, `extern` C FFI including 14-arg `(6 GPR + 8 XMM)` calls, packed `Vector` zero-copy C interop, and multi-threaded `actor`/`become`/`join`/`self`/`spawn`/`promise` closure pipelines) is verified **bit-identical** across **10 execution modes** (`make test && make test-wasm`):
 1. `--no-jit` (ANF tree interpreter)
 2. `--no-loops` (Lazy SBBV + Copy-and-Patch without Tarjan SCC fusion)
 3. Default JIT (`--hot 300`, full BBVBT Copy-and-Patch fusion)
@@ -484,14 +484,14 @@ Table 1 reports wall-clock times for each of the 9 workloads in [tests/bench.cos
 
 | # | Workload | Scale | COSL `--no-loops` | **COSL BBVBT JIT** | **LuaJIT 2.1** | **COSL vs LuaJIT** | Per-Op / Per-Iter |
 |---|---|---|---:|---:|---:|---:|---:|
-| 1 | **`sum_to`** *(pure `Int` loop)* | 50M iters | 0.13 s | **0.03 s** | 0.06 s | **2.00x faster** | **0.60 ns / iter** |
+| 1 | **`sum_to`** *(pure `Integer` loop)* | 50M iters | 0.13 s | **0.03 s** | 0.06 s | **2.00x faster** | **0.60 ns / iter** |
 | 2 | **`reduce_closure`** *(capturing lambda)* | 40M calls | 0.34 s | **0.11 s** | 0.16 s | **1.45x faster** | **2.75 ns / call** |
 | 3 | **`reverse_alloc`** *(dual-stack `cons` + `tidy`)* | 20M pairs | 0.37 s | **0.28 s** | 0.73 s | **2.61x faster** | **14.0 ns / pair** |
 | 4 | **`virtual_vec`** *(`[i i*2 i+3]` tuple)* | 20M iters | 0.08 s | **0.02 s** | 0.04 s | **2.00x faster** | **1.00 ns / iter** |
 | 5 | `metatraced_vm` *(`promote` bytecode VM)* | 30M ops | 8.80 s | **0.10 s** | 0.07 s | 1.43x slower | **3.33 ns / VM op** |
 | 6 | `virtual_ns_oop` *(`Vec2` `.add`/`.dot`, 180M objs)* | 20M iters | 12.07 s | **0.06 s** | 0.03 s | 2.00x slower | **3.00 ns / iter** |
 | 7 | `stack_tip_grow` *(5M-elem `grow`)* | 5M elems | 0.11 s | **0.09 s** | 0.05 s | 1.80x slower | **18.0 ns / elem** |
-| 8 | **`virtual_float_xmm`** *(typed `FVec2` + `sqrt`)* | 20M (100M) | 14.19 s | **0.02 s** *(0.13 s)* | 0.02 s *(0.130 s)* | **1.00x (tie!)** | **1.30 ns / iter** |
+| 8 | **`virtual_float_xmm`** *(typed `FVec2` + `square_root`)* | 20M (100M) | 14.19 s | **0.02 s** *(0.13 s)* | 0.02 s *(0.130 s)* | **1.00x (tie!)** | **1.30 ns / iter** |
 | 9 | `ffi_libm_trig` *(`libm` `sin` + `cos`)* | 4M calls | 0.06 s | **0.05 s** | 0.04 s | 1.25x slower | **12.5 ns / call** |
 | **All** | **Combined Suite (`bench.cosl`)** | **9 workloads** | **38.18 s** | **0.82 s** | **1.21 s** | **1.48x faster** | **`46.6x` fusion speedup!** |
 
@@ -518,7 +518,7 @@ Four findings jump out from Table 1:
 | [lpeg_vm.cosl](file:///home/cedric/dev/col/examples/lpeg_vm.cosl) | 167-word PEG bytecode matching `931 KB` stream (`40,000` records, real COSL string input) | 3.59 s | 0.18 s | **0.16 s** | **`22.4x`** | `202` vers, `5` fused loops, `4` tidies, `19.9 MB` RSS |
 | [scene_svg.cosl](file:///home/cedric/dev/col/examples/scene_svg.cosl) | Curried SVG scene graph (`425` leaves, `39.4 KB` HTML/SVG output) | 0.01 s | — | **0.01 s** | `1.0x` | `199` vers, `10` tidies, `101 KB` code (instant startup!) |
 | Custom C `.so` FFI | 20M raw `int64_t c_inc(int64_t)` calls | — | — | **0.12 s** | — | **`6.0 ns / C call`** (`166M` calls/s, `0` `libffi`) |
-| Packed `f64_vec` + C FFI | Grow `5M` `f64`s (`40 MB`) + COSL XMM sum + C `-O2` `c_sum_f64` | — | — | **0.11 s** | — | **`0` `FLT` boxes**, **`0`-copy `ptr` to C**, bit-exact |
+| Packed `f64_vector` + C FFI | Grow `5M` `f64`s (`40 MB`) + COSL XMM sum + C `-O2` `c_sum_f64` | — | — | **0.11 s** | — | **`0` `FLT` boxes**, **`0`-copy `ptr` to C**, bit-exact |
 
 Notice [lpeg_vm.cosl](file:///home/cedric/dev/col/examples/lpeg_vm.cosl): a complete bytecode-compiled PEG parsing VM written in pure COSL parses **~5.8 MB/s** of structured records in **`0.16 s`** (`22.4x` faster than interpretation, only `4` loop tidies across `931 KB` of input!), while [scene_svg.cosl](file:///home/cedric/dev/col/examples/scene_svg.cosl) compiles 199 versions and finishes in **`10 ms`** total—demonstrating near-zero copy-and-patch compilation latency.
 
@@ -575,14 +575,14 @@ COSL builds directly upon five foundational lines of language and compiler resea
 - **Basic Block Versioning**: Chevalier-Boisvert & Feeley (ECOOP 2015, ECOOP 2024) established lazy and static BBV for dynamic type specialization. COSL couples lazy SBBV with Tarjan SCC loop fusion, `VObj` scalar replacement, and Red/Green `promote` buckets inside one ANF S-expression evaluator.
 - **Meta-Tracing & Partial Evaluation**: RPython (Bolz et al., ICOOOLPS 2009), LuaJIT 2 (Pall), and Truffle/Graal (Würthinger et al., OOPSLA 2013 / PLDI 2017) demonstrated guest-VM specialization via `promote` and partial evaluation. COSL achieves `88x` meta-traced VM speedups (`3.33 ns/op`) and `22.4x` LPeg VM speedups without a trace recorder, SSA graph, or heavy multi-tier IR.
 - **Copy-and-Patch & `preserve_none` Dispatch**: Xu & Kjolstad (OOPSLA 2021) and Deegen (Xu, OOPSLA 2024) pioneered fast stencil patching and `preserve_none` register pinning. COSL extends this to a **unified 1:1 multi-target backend** (`1,458` stencils compiling to native x86-64 Copy-and-Patch, zero-`PROT_EXEC` `preserve_none` threaded handlers for iOS/AArch64/W^X, and a single-function `br_table` SSA WebAssembly dispatcher) plus **zero-`libffi` C FFI stencils**.
-- **Dual-Stack & Destination-Passing Memory**: Inspired by region-based memory management, destination-passing style (Shaikhha et al., FHPC 2017), and Goose's dual-stack arenas, COSL shows that pure immutability + role-swapping `a`/`b` stacks + fat-slice stack-tip `grow` + packed `Vec`s eliminate the garbage collector entirely while beating LuaJIT 2.1's GC by `2.61x` on real allocating functional code and supporting zero-copy C FFI.
+- **Dual-Stack & Destination-Passing Memory**: Inspired by region-based memory management, destination-passing style (Shaikhha et al., FHPC 2017), and Goose's dual-stack arenas, COSL shows that pure immutability + role-swapping `a`/`b` stacks + fat-slice stack-tip `grow` + packed `Vector`s eliminate the garbage collector entirely while beating LuaJIT 2.1's GC by `2.61x` on real allocating functional code and supporting zero-copy C FFI.
 - **Hewitt Actors & Isolated Per-Actor Heaps**: Hewitt, Bishop, & Steiger (IJCAI 1973) and Agha (1986) formulated `become` behavior replacement; Erlang/BEAM isolated per-actor heaps to avoid global stop-the-world GC but still requires per-process tracing GC. COSL unifies actors directly with first-class closures running on `(pthread, Vm)` + `_Thread_local` BBVBT JIT state spaces, replacing per-actor GC with $O(1)$ ping-pong `state_bank[0/1]` compaction on `become(next_fn)`.
 
 ---
 
 ## 10. Conclusion
 
-COSL demonstrates that a high-performance, meta-tracing, OOP-devirtualizing, unboxed-XMM, C-FFI-capable, multi-core actor JIT compiler—that **retains full JIT optimization on W^X / iOS platforms (`--threaded`) and inside a `359 KB` baseline WebAssembly binary (`cosl.wasm`)**—does not require a garbage collector or a sprawling multi-pass compiler infrastructure. When a language unifies functions, records, objects, gradual types, macros, FFI, and concurrent actors into **one immutable ordered closure**, places memory on **two GC-free alternating stacks with packed `Vec`s and ping-pong actor state banks**, and runs **Basic Block Versioning-Based Tracing over a single homoiconic ANF S-expression IR** feeding **1,458 unified 1:1 stencils**, the entire system fits in **~11,200 lines of code** while delivering a **`46.6x`** suite-wide fusion speedup—**beating LuaJIT 2.1 (`0.82 s` vs `1.21 s`, `1.48x` faster)** with `13%` lower peak RSS, beating **`luajit -joff` by `11.6x` (`3.71 s` vs `43.13 s`) in zero-`PROT_EXEC` `--threaded` mode**, scaling **`6.05x` across 8 actor threads in `8.6 MB` total RSS**, and printing its own fused native loops straight back as readable Lisp.
+COSL demonstrates that a high-performance, meta-tracing, OOP-devirtualizing, unboxed-XMM, C-FFI-capable, multi-core actor JIT compiler—that **retains full JIT optimization on W^X / iOS platforms (`--threaded`) and inside a `359 KB` baseline WebAssembly binary (`cosl.wasm`)**—does not require a garbage collector or a sprawling multi-pass compiler infrastructure. When a language unifies functions, records, objects, gradual types, macros, FFI, and concurrent actors into **one immutable ordered closure**, places memory on **two GC-free alternating stacks with packed `Vector`s and ping-pong actor state banks**, and runs **Basic Block Versioning-Based Tracing over a single homoiconic ANF S-expression IR** feeding **1,458 unified 1:1 stencils**, the entire system fits in **~11,200 lines of code** while delivering a **`46.6x`** suite-wide fusion speedup—**beating LuaJIT 2.1 (`0.82 s` vs `1.21 s`, `1.48x` faster)** with `13%` lower peak RSS, beating **`luajit -joff` by `11.6x` (`3.71 s` vs `43.13 s`) in zero-`PROT_EXEC` `--threaded` mode**, scaling **`6.05x` across 8 actor threads in `8.6 MB` total RSS**, and printing its own fused native loops straight back as readable Lisp.
 
 ---
 

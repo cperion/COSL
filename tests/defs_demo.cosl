@@ -1,0 +1,12 @@
+helper (n) = { n * 2 }
+total (items) = {
+  sum = 0
+  doubled = helper(items)
+  doubled + sum
+}
+later () = { helper(3) + forward() }
+forward () = { 1 }
+v = import "mods/vec"
+use = v.add([1 2] [3 4])
+direct = .mods.vec.dot([1 2] [3 4])
+p (x) = { x + 1 }

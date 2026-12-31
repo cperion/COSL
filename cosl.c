@@ -52,6 +52,7 @@
 #include <signal.h>
 #include <sys/mman.h>
 #include <sys/resource.h>
+#include <sys/time.h>
 #include <sys/wait.h>
 #endif
 
@@ -160,7 +161,7 @@ enum {
 
 struct Fn;
 struct Version;
-typedef struct Cell { V value, sym; int macro, prelude; } Cell;
+typedef struct Cell { V value, sym; int macro, prelude; V lazy; int early; } Cell;  /* lazy, early: see force_value */
 typedef struct { V hdr; Cell *cell; int prim; unsigned hash; char text[]; } Sym;
 typedef struct { V first, last; } List;
 #define S_SYM(v) ((Sym *)(uintptr_t)(v))
@@ -202,6 +203,10 @@ typedef struct Fn {
   FfiSig *ffi;
   CoslHostFn host_cb;   /* non-NULL: C host function (cosl_register); body is `%host-call` */
   void *host_ud;
+  struct Cell **reads;  /* while checking: the globals this function reads ... */
+  struct Fn **inner;    /* ... and the functions it makes closures of (see force_reachable) */
+  int nreads, ninner;
+  uint32_t walked;
 } Fn;
 
 typedef struct Vm {
@@ -218,8 +223,6 @@ typedef struct Vm {
   char io_err[256];
   char *buf;
   size_t blen, bcap;
-  char **loaded;
-  size_t nloaded;
   const char *file;
   int line, number_lines, busy;
   V type_names[11];
@@ -233,6 +236,7 @@ typedef struct Vm {
 typedef struct {
   uint64_t moved_words, tidies;     /* --stats: dual-stack traffic */
   unsigned nversions, nfused;       /* JIT version ids (index g_vers) and fused loops */
+  unsigned aot_hits;                /* versions running C compiled ahead of time (aot.h) */
   size_t native_bytes, rare_bytes;  /* fill of this thread's hot / cold code buffer */
 } ThreadStats;
 
@@ -488,6 +492,14 @@ static void fail_trace(char *buf, size_t cap, size_t *off, V *fp) {
 static SLOW void fail_at(const char *file, int line, V *fp, const char *fmt, ...) {
   char msg[1200];
   size_t off = 0; msg[0] = 0;
+  if (file && !strcmp(file, "?")) {  /* raised in the prelude: say where the program called it */
+    file = g_vm.file; line = g_vm.line;  /* the statement running, unless a frame knows better */
+    for (V *f = fp; f && f[RFP]; f = P(f[RFP])) {
+      uint16_t fid = (uint16_t)((f[SWAP] >> 16) & 0xffff);
+      Fn *caller = (fid && fid <= atomic_load_explicit(&g_nfns, memory_order_acquire)) ? g_fns[fid] : 0;
+      if (caller && caller->file && strcmp(caller->file, "?") && (f[SWAP] >> 32)) { file = caller->file; line = (int)(f[SWAP] >> 32); break; }
+    }
+  }
   if (file) {
     buf_appendf(msg, sizeof msg, &off, "%s:", file);
     if (line) buf_appendf(msg, sizeof msg, &off, "%d:", line);
@@ -583,7 +595,7 @@ static Cell *cell_of(V name) {
   Sym *y = S_SYM(name);
   if (!y->cell) {
     y->cell = (Cell *)(uintptr_t)perm_alloc((sizeof(Cell) + 7) / 8);
-    *y->cell = (Cell){ 0, name, 0, 0 };
+    *y->cell = (Cell){ 0, name, 0, 0, 0, 0 };
   }
   return y->cell;
 }
@@ -823,6 +835,7 @@ static V s_flt, s_fle, s_fgt, s_fge, s_feq, s_fne, s_box_flt, s_box_flt_b, s_unb
 static V s_uhead, s_utail, s_uempty, s_ufalse, s_ustrlen, s_uveclen, s_uvecnth, s_uvecnth_f64, s_utype, s_ustrnth;
 static V s_do_raw, s_cons_chk, s_cons_chk_b, s_neg, s_apply_many, s_defer_push, s_defer_pop;
 static V s_g_int, s_g_flt, s_g_cstr, s_g_ptr, s_g_list, s_g_vec;
+static V s_sugar_vec, s_sugar_nth, s_sugar_get;  /* what [..], v[i], o.x read as: never shadowed (lower_anf) */
 static V s_nth, s_get, s_the, s_fail, s_type, s_not, s_p_grow, s_p_sub, s_actor_send, s_c_fn, s_host_call, s_cat;
 
 enum { P_LIST = 0, P_VEC, P_CONS, P_GROW, P_FOLD, P_PLAIN, P_MANY, P_PROMOTE };
@@ -842,27 +855,27 @@ enum {
   PR_CAT
 };
 static const struct { const char *name; int8_t args, kind; uint8_t flags, ret_fact; } g_prims[] = {
-  [PR_LIST] = { "list", 0, P_LIST, PF_ALLOC|PF_MAY_A, F_LIST },   [PR_VEC]       = { "vec",       0, P_VEC,   PF_ALLOC|PF_MAY_A, F_VEC  },
+  [PR_LIST] = { "list", 0, P_LIST, PF_ALLOC|PF_MAY_A, F_LIST },   [PR_VEC]       = { "vector",       0, P_VEC,   PF_ALLOC|PF_MAY_A, F_VEC  },
   [PR_CONS] = { "cons", 2, P_CONS, PF_ALLOC|PF_MAY_A, F_FULL },   [PR_GROW]      = { "grow",      2, P_GROW,  PF_ALLOC|PF_MAY_A, F_VEC  },
-  [PR_VEC_OF] = { "vec_of", 0, P_MANY, PF_ALLOC|PF_MAY_A, F_VEC },[PR_VEC_ZEROS] = { "vec_zeros", 2, P_PLAIN, PF_ALLOC|PF_MAY_A, F_VEC  },
+  [PR_VEC_OF] = { "vector_of", 0, P_MANY, PF_ALLOC|PF_MAY_A, F_VEC },[PR_VEC_ZEROS] = { "vector_zeros", 2, P_PLAIN, PF_ALLOC|PF_MAY_A, F_VEC  },
   [PR_APPEND] = { "%append", 2, P_PLAIN, PF_ALLOC|PF_MAY_A, F_ANY  },
   [PR_ADD]  = { "+",    2, P_FOLD,  0, F_ANY  }, [PR_SUB]   = { "-",     2, P_FOLD,  0, F_ANY  },
   [PR_MUL]  = { "*",    2, P_FOLD,  0, F_ANY  }, [PR_DIV_F] = { "/",     2, P_FOLD,  0, F_FLT  },
-  [PR_MOD]  = { "%",    2, P_FOLD,  0, F_INT  }, [PR_DIV]   = { "div",   2, P_PLAIN, 0, F_INT  },
-  [PR_FLOAT]= { "float",1, P_PLAIN, PF_ALLOC|PF_MAY_A, F_FLT }, [PR_INT] = { "int", 1, P_PLAIN, 0, F_INT },
-  [PR_SQRT] = { "sqrt", 1, P_PLAIN, PF_ALLOC|PF_MAY_A, F_FLT },
+  [PR_MOD]  = { "%",    2, P_FOLD,  0, F_INT  }, [PR_DIV]   = { "floor_divide",   2, P_PLAIN, 0, F_INT  },
+  [PR_FLOAT]= { "float",1, P_PLAIN, PF_ALLOC|PF_MAY_A, F_FLT }, [PR_INT] = { "integer", 1, P_PLAIN, 0, F_INT },
+  [PR_SQRT] = { "square_root", 1, P_PLAIN, PF_ALLOC|PF_MAY_A, F_FLT },
   [PR_LT]   = { "<",    2, P_PLAIN, 0, F_BOOL }, [PR_GT]    = { ">",     2, P_PLAIN, 0, F_BOOL },
   [PR_LE]   = { "<=",   2, P_PLAIN, 0, F_BOOL }, [PR_GE]    = { ">=",    2, P_PLAIN, 0, F_BOOL },
   [PR_EQ]   = { "==",   2, P_PLAIN, 0, F_BOOL }, [PR_NE]    = { "!=",    2, P_PLAIN, 0, F_BOOL },
   [PR_NOT]  = { "not",  1, P_PLAIN, 0, F_BOOL }, [PR_EMPTY_P]={ "empty?",1, P_PLAIN, 0, F_BOOL },
   [PR_HEAD] = { "head", 1, P_PLAIN, PF_ALLOC|PF_MAY_A, F_ANY }, [PR_TAIL] = { "tail", 1, P_PLAIN, PF_ALLOC|PF_MAY_A, F_ANY },
-  [PR_LEN]  = { "len",  1, P_PLAIN, 0,                 F_INT }, [PR_NTH]  = { "nth",  2, P_PLAIN, PF_ALLOC|PF_MAY_A, F_ANY },
-  [PR_GET]  = { "get",  2, P_PLAIN, PF_MAY_A, F_ANY  }, [PR_KEYS] = { "keys", 1, P_PLAIN, 0,        F_LIST },
+  [PR_LEN]  = { "length",  1, P_PLAIN, 0,                 F_INT }, [PR_NTH]  = { "at",  2, P_PLAIN, PF_ALLOC|PF_MAY_A, F_ANY },
+  [PR_GET]  = { "%get", 2, P_PLAIN, PF_MAY_A, F_ANY  }, [PR_KEYS] = { "keys", 1, P_PLAIN, 0,        F_LIST },
   [PR_TYPE] = { "type", 1, P_PLAIN, 0,        F_STR  }, [PR_PROMOTE]={ "promote", 1, P_PROMOTE, 0, F_ANY },
   [PR_SYMBOL]  = { "symbol",  1, P_PLAIN, 0,                 F_ANY },
   [PR_LIKE]    = { "%like",   2, P_PLAIN, PF_ALLOC|PF_MAY_A, F_ANY },
   [PR_WRITE]   = { "write",   2, P_PLAIN, PF_OPAQUE|PF_EFFECT, F_ANY },
-  [PR_STR]     = { "str",     0, P_MANY,  PF_ALLOC|PF_MAY_A, F_STR },
+  [PR_STR]     = { "string",     0, P_MANY,  PF_ALLOC|PF_MAY_A, F_STR },
   [PR_FAIL]    = { "fail",    0, P_MANY,  PF_EFFECT,         F_ANY },
   [PR_OPEN]    = { "open",    2, P_PLAIN, PF_OPAQUE|PF_EFFECT, F_ANY },
   [PR_CLOSE]   = { "close",   1, P_PLAIN, PF_OPAQUE|PF_EFFECT, F_ANY },
@@ -870,16 +883,16 @@ static const struct { const char *name; int8_t args, kind; uint8_t flags, ret_fa
   [PR_READ_ALL]= { "read_all",1, P_PLAIN, PF_ALLOC|PF_MAY_A|PF_EFFECT, F_ANY },
   [PR_READ_LINE]={ "%read_line_raw", 1, P_PLAIN, PF_ALLOC|PF_MAY_A|PF_EFFECT, F_ANY },
   [PR_SEEK]    = { "seek",    3, P_PLAIN, PF_OPAQUE|PF_EFFECT, F_ANY },
-  [PR_STAT]    = { "stat",    1, P_PLAIN, PF_ALLOC|PF_MAY_A|PF_OPAQUE|PF_EFFECT, F_ANY },
-  [PR_READ_DIR]= { "read_dir",1, P_PLAIN, PF_ALLOC|PF_MAY_A|PF_OPAQUE|PF_EFFECT, F_ANY },
-  [PR_ERR]     = { "err",     0, P_PLAIN, PF_ALLOC|PF_MAY_A, F_STR  },
-  [PR_C_OPEN]  = { "%c_open",  1, P_PLAIN, PF_OPAQUE|PF_EFFECT, F_ANY }, [PR_C_FN] = { "%c_fn", 4, P_PLAIN, PF_OPAQUE|PF_EFFECT, F_FN },
+  [PR_STAT]    = { "file_info",    1, P_PLAIN, PF_ALLOC|PF_MAY_A|PF_OPAQUE|PF_EFFECT, F_ANY },
+  [PR_READ_DIR]= { "read_directory",1, P_PLAIN, PF_ALLOC|PF_MAY_A|PF_OPAQUE|PF_EFFECT, F_ANY },
+  [PR_ERR]     = { "last_error",     0, P_PLAIN, PF_ALLOC|PF_MAY_A, F_STR  },
+  [PR_C_OPEN]  = { "%c_open",  1, P_PLAIN, PF_OPAQUE|PF_EFFECT, F_ANY }, [PR_C_FN] = { "%c_function", 4, P_PLAIN, PF_OPAQUE|PF_EFFECT, F_FN },
   [PR_ACTOR]   = { "actor",   1, P_PLAIN, PF_EFFECT,           F_FN  }, [PR_BECOME]={ "become",1, P_PLAIN, PF_ALLOC|PF_MAY_A, F_FN },
   [PR_JOIN]    = { "join",    1, P_PLAIN, PF_ALLOC|PF_MAY_A|PF_EFFECT, F_ANY }, [PR_SELF] = { "self", 0, P_PLAIN, 0, F_ANY },
   [PR_AWAIT]   = { "await",    1, P_PLAIN, PF_ALLOC|PF_MAY_A|PF_EFFECT, F_ANY },
   [PR_SPAWN]   = { "spawn",    1, P_PLAIN, PF_EFFECT, F_FN },
-  [PR_CHAN]    = { "chan",     0, P_PLAIN, PF_EFFECT, F_FN },
-  [PR_RECV]    = { "recv",     1, P_PLAIN, PF_ALLOC|PF_MAY_A|PF_EFFECT, F_ANY },
+  [PR_CHAN]    = { "channel",     0, P_PLAIN, PF_EFFECT, F_FN },
+  [PR_RECV]    = { "receive",     1, P_PLAIN, PF_ALLOC|PF_MAY_A|PF_EFFECT, F_ANY },
   [PR_SELECT]  = { "select",   0, P_MANY,  PF_ALLOC|PF_MAY_A|PF_EFFECT, F_ANY },
   [PR_SLEEP]   = { "sleep",    1, P_PLAIN, PF_EFFECT, F_NIL },
   [PR_PIPE]    = { "pipe",     0, P_PLAIN, PF_ALLOC|PF_MAY_A|PF_OPAQUE|PF_EFFECT, F_ANY },
@@ -887,8 +900,8 @@ static const struct { const char *name; int8_t args, kind; uint8_t flags, ret_fa
   [PR_LOAD_STRING]  = { "load_string",  1, P_PLAIN, PF_ALLOC,          F_ANY  },
   [PR_LOAD_STRINGS] = { "load_strings", 1, P_PLAIN, PF_ALLOC,          F_LIST },
   [PR_SHOW]     = { "show",     0, P_MANY,  PF_ALLOC|PF_MAY_A, F_STR  },
-  [PR_ANALYZE]  = { "analyze",  3, P_PLAIN, PF_ALLOC,          F_LIST },
-  [PR_STR_FROM_BYTES] = { "str_from_bytes", 1, P_PLAIN, PF_ALLOC|PF_MAY_A, F_STR },
+  [PR_ANALYZE]  = { "analyze",  4, P_PLAIN, PF_ALLOC,          F_LIST },
+  [PR_STR_FROM_BYTES] = { "string_from_bytes", 1, P_PLAIN, PF_ALLOC|PF_MAY_A, F_STR },
   [PR_FIND]     = { "find",     0, P_MANY,  0,                 F_ANY  },
   [PR_SLICE]    = { "slice",    3, P_PLAIN, PF_ALLOC|PF_MAY_A, F_ANY  },
   [PR_CAT]      = { "..",       2, P_PLAIN, PF_ALLOC|PF_MAY_A, F_ANY  },
@@ -936,6 +949,18 @@ typedef struct { Cell *cell; V name; const char *file; int line; } GlobalRef;
 static GlobalRef *g_refs;
 static size_t g_nrefs, g_cap_refs;
 static int g_checking;
+/* What reading a global without a value says. */
+static const char *undefined_message(Cell *c) {
+  static char msg[300];
+  if (c->lazy) snprintf(msg, sizeof msg, "'%s' is computed only when the program runs (computing it needs an effect, or fails)", S_SYM(c->sym)->text);
+  else snprintf(msg, sizeof msg, "undefined name '%s'", S_SYM(c->sym)->text);
+  return msg;
+}
+static void fn_note_read(Fn *fn, Cell *cell) {
+  for (int i = 0; i < fn->nreads; i++) if (fn->reads[i] == cell) return;
+  fn->reads = realloc(fn->reads, (size_t)(fn->nreads + 1) * sizeof *fn->reads);
+  fn->reads[fn->nreads++] = cell;
+}
 static void note_global_ref(Cell *cell, V name) {
   if (g_nrefs == g_cap_refs) { g_cap_refs = g_cap_refs ? 2 * g_cap_refs : 256; g_refs = realloc(g_refs, g_cap_refs * sizeof *g_refs); }
   g_refs[g_nrefs++] = (GlobalRef){ cell, name, g_vm.file, g_vm.line };
@@ -946,14 +971,16 @@ static V list_at(V l, int i) { while (i--) l = TAIL(l); return HEAD(l); }
 static inline int in_set(char c, const char *set) { return c != 0 && strchr(set, c) != 0; }
 
 /* Rules:
- *   1. Spaced = Lisp: a line is (...), { ... } is (do ...), else / also separate adjacent blocks, [...] is (vec ...).
+ *   1. Spaced = Lisp: a line is (...), { ... } is (do ...), else / also separate adjacent blocks, [...] is (%vector ...).
  *      An else / also that starts a line continues the previous line when that line ends in `}`,
  *      so `}` + newline + `else {` still reads as one `if`. A bare `{` on a new line stays its own line.
+ *      Likewise a line starting with `:f(..)` continues the previous one: a pipeline can go one step a line.
  *   The output has the input's length, byte for byte, so reader offsets are source offsets (spans).
  *   A folded line break becomes SOFT_NL: skip_ws counts it as a line but it does not end a line.
- *   2. Glued (no space) = Infix/Postfix: o.x is (. o x), f(a b) is (f a b), v[i] is (nth v i), a+b is (+ a b),
+ *   2. Glued (no space) = Infix/Postfix: o.x is (. o x), f(a b) is (f a b), v[i] is (%at v i), a+b is (+ a b),
  *      and parenthesized glued infix (a+b)*c groups (+ a b) as a value rather than a 0-arg call.              */
 #define SOFT_NL '\v'  /* literal \v in source is read as a plain space */
+static inline int is_dot_field_char(char c);
 static char *alias_blocks(const char *in, size_t n, size_t *out_n) {
   char *out = malloc(n + 1);
   size_t o = 0, i = 0;
@@ -981,6 +1008,9 @@ static char *alias_blocks(const char *in, size_t n, size_t *out_n) {
       out[o++] = c == SOFT_NL ? ' ' : c; i++;
       code = 0;
     } else if (in_set(c, "()[]{}.:")) {
+      if (c == ':' && i + 1 < n && is_dot_field_char(in[i + 1]) &&
+          code_end && memchr(out + code_end, '\n', o - code_end))  /* `:f(..)` starting a line continues the one before */
+        for (size_t t = code_end; t < o; t++) out[t] = out[t] == '\n' ? SOFT_NL : ' ';
       out[o++] = in[i++];
       if (qdep > 0) {
         if (c == '(' || c == '[' || c == '{') qdep++;
@@ -1015,6 +1045,9 @@ static char *alias_blocks(const char *in, size_t n, size_t *out_n) {
           if (prev == '(' && (j >= n || in[j] != '(')) qdep = 1;
           else qwait = 1;
           prev = 0; i = j; code_end = o; continue;
+        }
+        if (in[i] == '\'' && wl == 1) {  /* '(...) quotes like quote(...): the bracket that follows */
+          out[o++] = in[i++]; qwait = 1; prev = 0; code_end = o; continue;
         }
       }
       memcpy(out + o, in + i, wl); o += wl;
@@ -1108,6 +1141,7 @@ static size_t peek_infix_op(const char *p, const char *end, size_t *out_oplen, i
 
 static V read_block(char stop);
 static V read_expr(void);
+static V read_argument(uint32_t es);
 static V read_expr_ex(int *was_infix);
 
 static V read_base_expr(int *out_kind) { /* *out_kind: 0 = expr/num/str, 1 = sym, 2 = block */
@@ -1127,7 +1161,7 @@ static V read_base_expr(int *out_kind) { /* *out_kind: 0 = expr/num/str, 1 = sym
   if (c == '(' || c == '[') {
     char cl = (c == '(') ? ')' : ']';
     List l = { EMPTY, EMPTY };
-    if (c == '[') { plist_add(&l, s_vec); span_put(l.last, s0, s0 + 1); }
+    if (c == '[') { plist_add(&l, s_sugar_vec); span_put(l.last, s0, s0 + 1); }
     int count = 0, first_inf = 0;
     for (g_src++;;) {
       skip_ws(1);
@@ -1217,6 +1251,26 @@ static V read_base_expr(int *out_kind) { /* *out_kind: 0 = expr/num/str, 1 = sym
   return intern(s, n);
 }
 
+/* A glued name after `.` or `:`. */
+static V read_field_name(void) {
+  const char *fs = g_src;
+  while (g_src < g_end && is_dot_field_char(*g_src)) {
+    if (g_src > fs && infix_op_at(g_src, g_end)) break;
+    g_src++;
+  }
+  return intern(fs, (size_t)(g_src - fs));
+}
+/* A call's arguments, from the `(` at offset `open` to its `)`, added to `cl`. */
+static void read_arguments(List *cl, uint32_t open) {
+  int pstart = g_vm.line;
+  for (g_src++;;) {
+    skip_ws(1);
+    if (g_src == g_end) { g_vm.line = pstart; g_src = g_src_base + open; FAIL("unclosed '('"); }
+    if (*g_src == ')') { g_src++; return; }
+    uint32_t es = src_off();
+    plist_add(cl, read_argument(es)); span_put(cl->last, es, src_off());
+  }
+}
 static V read_postfix_expr(int *out_kind, int *was_unary, int start) {
   skip_ws(1);
   uint32_t s0 = src_off();
@@ -1230,10 +1284,22 @@ static V read_postfix_expr(int *out_kind, int *was_unary, int start) {
     span_cells(r, 2, (uint32_t[]){ s0, s0 + 1, s0 + 1, src_off() });
     return r;
   }
-  V e = read_base_expr(out_kind);
-  if (*out_kind == 2) return e;
+  if (g_src + 1 < g_end && g_src[0] == '\'' && !in_set(g_src[1], " \t\r\f\v\n)]}")) {  /* 'E is quote(E) */
+    g_src++;
+    int sk = 0, su = 0;
+    V quoted = read_postfix_expr(&sk, &su, start);
+    *out_kind = 0;
+    *was_unary = 1;  /* a value, even '+ */
+    V r = with_line(plist2(s_quote, quoted), start);
+    span_cells(r, 2, (uint32_t[]){ s0, s0 + 1, s0 + 1, src_off() });
+    return r;
+  }
+  V e = read_base_expr(out_kind);  /* a block too: { .a .b }.a, { ... }:f() */
   for (;;) {
     uint32_t at = src_off();  /* `e` spans [s0, at) */
+    const char *p = g_src; int folded = 0;  /* a pipeline step on the next line (see alias_blocks) */
+    while (p < g_end && (*p == ' ' || *p == '\t' || *p == '\r' || *p == SOFT_NL)) folded += *p++ == SOFT_NL;
+    if (folded && p + 1 < g_end && p[0] == ':' && is_dot_field_char(p[1])) { g_vm.line += folded; g_src = p; }
     if (g_src + 1 < g_end && g_src[0] == '.' && is_dot_field_char(g_src[1])) {
       g_src++;
       const char *fs = g_src;
@@ -1245,52 +1311,42 @@ static V read_postfix_expr(int *out_kind, int *was_unary, int start) {
       span_cells(e, 3, (uint32_t[]){ at, at + 1, s0, at, at + 1, src_off() });
       *out_kind = 1;
     } else if (g_src + 1 < g_end && g_src[0] == ':' && is_dot_field_char(g_src[1])) {
-      g_src++;
-      const char *ms = g_src;
-      while (g_src < g_end && is_dot_field_char(*g_src)) {
-        if (g_src > ms && infix_op_at(g_src, g_end)) break;
-        g_src++;
-      }
-      V cal = intern(ms, (size_t)(g_src - ms));
-      uint32_t cs = at + 1;
-      while (g_src + 1 < g_end && g_src[0] == '.' && is_dot_field_char(g_src[1])) {
-        uint32_t d = src_off();
-        g_src++;
-        const char *fs = g_src;
-        while (g_src < g_end && is_dot_field_char(*g_src)) {
-          if (g_src > fs && infix_op_at(g_src, g_end)) break;
-          g_src++;
-        }
-        cal = with_line(plist3(s_dot, cal, intern(fs, (size_t)(g_src - fs))), start);
-        span_cells(cal, 3, (uint32_t[]){ d, d + 1, cs, d, d + 1, src_off() });
-      }
-      uint32_t ce = src_off();
-      if (g_src >= g_end || *g_src != '(')
-        FAIL("expected '(' after ':' method name (write obj:fn(...))");
+      /* x:E(args) is E(x args) for any callee E: a name, then any fields and calls; only the
+       * last (args) are the pipe's, so x:Maybe(String)() is Maybe(String)(x). Fields after them
+       * apply to the result (x:f().y), so they are read again by this loop. */
       int pstart = g_vm.line;
-      List cl = { EMPTY, EMPTY };
-      plist_add(&cl, cal); span_put(cl.last, cs, ce);
-      plist_add(&cl, e);   span_put(cl.last, s0, at);
-      for (g_src++;;) {
-        skip_ws(1);
-        if (g_src == g_end) { g_vm.line = pstart; g_src = g_src_base + ce; FAIL("unclosed '('"); }
-        if (*g_src == ')') { g_src++; break; }
-        uint32_t es = src_off();
-        plist_add(&cl, read_expr()); span_put(cl.last, es, src_off());
+      g_src++;
+      uint32_t cs = src_off();
+      V callee = read_field_name(), call = 0;
+      const char *after = 0; int after_line = 0;
+      for (;;) {
+        uint32_t d = src_off();
+        if (g_src + 1 < g_end && g_src[0] == '.' && is_dot_field_char(g_src[1])) {
+          g_src++;
+          callee = with_line(plist3(s_dot, callee, read_field_name()), pstart);
+          span_cells(callee, 3, (uint32_t[]){ d, d + 1, cs, d, d + 1, src_off() });
+        } else if (g_src < g_end && *g_src == '(') {
+          List cl = { EMPTY, EMPTY };
+          plist_add(&cl, callee); span_put(cl.last, cs, d);
+          read_arguments(&cl, d);
+          call = callee = with_line(cl.first, pstart);
+          after = g_src; after_line = g_vm.line;
+        } else break;
       }
-      e = with_line(cl.first, start);
+      if (!call) FAIL("expected '(' after ':' and the function (write x:f(...))");
+      g_src = after; g_vm.line = after_line;
+      List pl = { EMPTY, EMPTY };  /* the last call, with x as its first argument */
+      uint32_t s, se;
+      for (V l = call; l != EMPTY; l = TAIL(l)) {
+        plist_add(&pl, HEAD(l)); if (span_get(l, &s, &se)) span_put(pl.last, s, se);
+        if (l == call) { plist_add(&pl, e); span_put(pl.last, s0, at); }
+      }
+      e = with_line(pl.first, pstart);  /* a pipeline step is on its own line */
       *out_kind = 0;
     } else if (g_src < g_end && *g_src == '(') {
-      int pstart = g_vm.line;
       List cl = { EMPTY, EMPTY };
       plist_add(&cl, e); span_put(cl.last, s0, at);
-      for (g_src++;;) {
-        skip_ws(1);
-        if (g_src == g_end) { g_vm.line = pstart; g_src = g_src_base + at; FAIL("unclosed '('"); }
-        if (*g_src == ')') { g_src++; break; }
-        uint32_t es = src_off();
-        plist_add(&cl, read_expr()); span_put(cl.last, es, src_off());
-      }
+      read_arguments(&cl, at);
       e = with_line(cl.first, start);
       *out_kind = 0;
     } else if (g_src < g_end && *g_src == '[') {
@@ -1305,7 +1361,7 @@ static V read_postfix_expr(int *out_kind, int *was_unary, int start) {
       skip_ws(1);
       if (g_src == g_end || *g_src != ']') { g_vm.line = bstart; g_src = g_src_base + at; FAIL("unclosed '['"); }
       g_src++;
-      e = with_line(plist3(s_nth, e, idx), start);
+      e = with_line(plist3(s_sugar_nth, e, idx), start);
       span_cells(e, 3, (uint32_t[]){ at, at + 1, s0, at, is, ie });
       *out_kind = 0;
     } else break;
@@ -1348,6 +1404,26 @@ static V read_expr_ex(int *was_infix) {
 }
 
 static V read_expr(void) { int wi = 0; return read_expr_ex(&wi); }
+
+/* One argument of a call, starting at `es`: an expression, or an anonymous function
+ * `(x) = body` / `() = body`, the line-level `=` rule applied to one argument. */
+static V read_argument(uint32_t es) {
+  V e = read_expr();
+  uint32_t pe = src_off();
+  const char *after = g_src; int line = g_vm.line;
+  skip_ws(1);
+  if (!(g_src + 1 < g_end && g_src[0] == '=' && g_src[1] != '=' && (IS(e, PAIR) || e == EMPTY))) {
+    g_src = after; g_vm.line = line;
+    return e;
+  }
+  uint32_t qs = src_off();
+  g_src++;
+  skip_ws(1);
+  uint32_t bs = src_off();
+  V f = with_line(plist3(s_let, e, read_expr()), g_vm.line);
+  span_cells(f, 3, (uint32_t[]){ qs, qs + 1, es, pe, bs, src_off() });
+  return f;
+}
 
 /* Infix binding sugar at line level: `x = 42`, `f (a b) = ...`, `(a b) = ...`
  * rotate the first lone `=` token to the head of the line list (`(= x 42)` etc).
@@ -1414,9 +1490,177 @@ typedef struct AScope {
   int self_slot;
   V names[256], macros[256];
   int slots[256], n;
+  int decls[256];  /* while analyzing: each name's declaration id (see NameFact) */
   V caps[256];
   int ncaps;
 } AScope;
+
+/* ---- What the compiler knows about each source name (only while analyzing: g_spans on) ----
+ * The lowerer records, on the cells it compiles, what each name *is* (a local, captured from an
+ * outer function, a global, a macro, a primitive, a special form, a definition, a parameter, a
+ * module path, a field) and which declaration it means. The editor's answers (definition,
+ * references, rename, coloring, completion) are lookups here: exactly the compiler's own
+ * resolution, after macro expansion, with nothing re-derived. */
+enum { NAME_LOCAL = 1, NAME_CAPTURED, NAME_SELF, NAME_GLOBAL, NAME_MACRO, NAME_PRIMITIVE,
+       NAME_SPECIAL, NAME_DEFINITION, NAME_PARAMETER, NAME_MODULE, NAME_FIELD };
+typedef struct {
+  V cell; uint8_t kind, call; int decl; Cell *global; uint16_t fn_id; V base, module;
+  /* a definition that re-binds a name it also uses (`.x` in a block is x = x): what it uses */
+  uint8_t of_kind; int of_decl; Cell *of_global; uint16_t of_fn_id;
+} NameFact;
+static NameFact *g_facts;
+static size_t g_facts_cap, g_nfacts;
+static V *g_decl_cells;            /* declaration id -> the cell that declares it */
+static int g_ndecls, g_cap_decls;
+static V g_form_stack[4096];       /* the forms being lowered, innermost last */
+static int g_form_depth;
+static V g_naming_cell;            /* the name cell of the function definition being compiled */
+static V *g_fn_cells;              /* function id -> the cell naming it (self references) */
+
+static size_t fact_slot(V cell, size_t cap) { return (size_t)((cell >> 3) * 0x9E3779B97F4A7C15ULL >> 21) & (cap - 1); }
+static NameFact *fact_get(V cell) {
+  if (!g_facts_cap) return 0;
+  for (size_t i = fact_slot(cell, g_facts_cap); g_facts[i].cell; i = (i + 1) & (g_facts_cap - 1))
+    if (g_facts[i].cell == cell) return &g_facts[i];
+  return 0;
+}
+static int is_use_of_binding(int kind) {
+  return kind == NAME_LOCAL || kind == NAME_CAPTURED || kind == NAME_SELF || kind == NAME_GLOBAL;
+}
+static void fact_put(NameFact f) {
+  uint32_t s, e;
+  if (!g_spans || !span_get(f.cell, &s, &e)) return;  /* only cells that come from the source */
+  NameFact *old = fact_get(f.cell);
+  if (old) {  /* one cell, two facts: `.x` in a block both defines x and uses the x around it */
+    V module = old->module;  /* `.mods.parity` binds parity from a module path: keep the path */
+    int old_defines = old->kind == NAME_DEFINITION || old->kind == NAME_PARAMETER;
+    int new_defines = f.kind == NAME_DEFINITION || f.kind == NAME_PARAMETER;
+    NameFact use = old_defines ? f : *old;
+    if (!old_defines) *old = f;
+    if (old_defines != new_defines && is_use_of_binding(use.kind)) {  /* the definition keeps what it uses */
+      old->of_kind = use.kind; old->of_decl = use.decl; old->of_global = use.global; old->of_fn_id = use.fn_id;
+    }
+    if (!old->module) old->module = module ? module : f.module;
+    return;
+  }
+  if (2 * (g_nfacts + 1) > g_facts_cap) {
+    NameFact *o = g_facts; size_t oc = g_facts_cap;
+    g_facts_cap = oc ? 2 * oc : 4096; g_facts = calloc(g_facts_cap, sizeof *g_facts); g_nfacts = 0;
+    for (size_t k = 0; k < oc; k++) if (o[k].cell) { size_t i = fact_slot(o[k].cell, g_facts_cap); while (g_facts[i].cell) i = (i + 1) & (g_facts_cap - 1); g_facts[i] = o[k]; g_nfacts++; }
+    free(o);
+  }
+  size_t i = fact_slot(f.cell, g_facts_cap);
+  while (g_facts[i].cell) i = (i + 1) & (g_facts_cap - 1);
+  g_facts[i] = f; g_nfacts++;
+}
+static int new_decl(V cell) {
+  if (!g_spans) return 0;
+  if (g_ndecls == g_cap_decls) { g_cap_decls = g_cap_decls ? 2 * g_cap_decls : 1024; g_decl_cells = realloc(g_decl_cells, (size_t)g_cap_decls * sizeof(V)); }
+  g_decl_cells[g_ndecls] = cell;
+  fact_put((NameFact){ .cell = cell, .kind = NAME_DEFINITION, .decl = g_ndecls });
+  return g_ndecls++;
+}
+static int64_t g_complete_at = -1;    /* completion: the cursor, and the scope seen nearest before it */
+static uint32_t g_scope_seen_at;
+static V g_scope_names;
+static void note_scope(AScope *s, uint32_t start) {
+  if (g_complete_at < 0 || start > g_complete_at || (g_scope_names && start < g_scope_seen_at)) return;
+  List names = { EMPTY, EMPTY };
+  for (; s; s = s->up) for (int i = s->n - 1; i >= 0; i--) plist_add(&names, s->names[i]);
+  g_scope_names = names.first ? names.first : EMPTY; g_scope_seen_at = start;
+}
+/* A use of `name`: the cells holding it in the innermost form being lowered that comes from the
+ * source. Forms the lowerer builds itself (o.x becomes (%get o 'x)) have no spans, so the search
+ * goes outward to the source form they were built from. */
+static V g_dot_path;  /* while compiling what `.x` stands for: the path, whose cell holds the uses */
+static void note_use(AScope *scope, V name, NameFact f) {
+  if (!g_spans) return;
+  uint32_t s, e;
+  for (int d = g_form_depth - 1; d >= 0; d--) {
+    V form = g_form_stack[d];
+    int found = 0;
+    for (V c = form; IS(c, PAIR); c = TAIL(c))
+      if ((HEAD(c) == name || (g_dot_path && HEAD(c) == g_dot_path)) && span_get(c, &s, &e)) {
+        f.cell = c; f.call = (c == form); fact_put(f); found = 1;
+        if (scope) note_scope(scope, s);
+      }
+    if (found) return;
+  }
+}
+static int decl_of(AScope *s, V name) {
+  for (; s; s = s->up) {
+    for (int i = s->n - 1; i >= 0; i--) if (s->names[i] == name) return s->decls[i];
+    if (s->self == name) return -1;
+  }
+  return -1;
+}
+
+/* ---- what each primitive does, for hover (see hover_doc): its use, then a sentence or two ---- */
+static SOME_BUILDS const char *const g_prim_docs[NPRIMS] = {
+  [PR_LIST] = "list(a b ...)\nA list of the arguments: `list(1 2 3)`. `list()` is the empty list.",
+  [PR_VEC] = "vector(a b ...)   [a b ...]\nA vector of the arguments; `[1 2 3]` is the same.",
+  [PR_CONS] = "cons(x xs)\nThe list `xs` with `x` in front: `cons(1 list(2 3))` is `(1 2 3)`.",
+  [PR_GROW] = "v:grow(x)\nThe vector `v` with `x` added at the end (a new value; `v` is unchanged).",
+  [PR_VEC_OF] = "vector_of(quote(u8) a b ...)\nA packed vector of one numeric kind: u8, i32, i64 or f64.",
+  [PR_VEC_ZEROS] = "vector_zeros(quote(f64) n)\nA packed vector of `n` zeros of one numeric kind.",
+  [PR_ADD] = "a + b\nSum of two numbers (integers stay integers; with a float, a float).",
+  [PR_SUB] = "a - b   -a\nDifference, or negation.",
+  [PR_MUL] = "a * b\nProduct.",
+  [PR_DIV_F] = "a / b\nQuotient, as a float: `7 / 2` is `3.5`. For integers see `floor_divide`.",
+  [PR_MOD] = "a % b\nRemainder of integer division.",
+  [PR_DIV] = "floor_divide(a b)\nInteger quotient, rounded down: `floor_divide(7 2)` is `3`.",
+  [PR_FLOAT] = "float(n)\nThe number `n` as a float.",
+  [PR_INT] = "integer(x)\nThe float `x` as an integer, rounded toward zero.",
+  [PR_SQRT] = "square_root(x)\nThe square root, as a float.",
+  [PR_LT] = "a < b\nTrue when `a` is less than `b` (numbers or strings).",
+  [PR_GT] = "a > b\nTrue when `a` is greater than `b`.",
+  [PR_LE] = "a <= b\nTrue when `a` is at most `b`.",
+  [PR_GE] = "a >= b\nTrue when `a` is at least `b`.",
+  [PR_EQ] = "a == b\nStructural equality: lists, vectors and strings compare by content.",
+  [PR_NE] = "a != b\nNot equal (structurally): `not(a == b)`.",
+  [PR_NOT] = "not(x)\nTrue when `x` is `nil` or `false`.",
+  [PR_EMPTY_P] = "xs:empty?()\nTrue for an empty list, vector or string.",
+  [PR_HEAD] = "xs:head()\nThe first element of a list.",
+  [PR_TAIL] = "xs:tail()\nThe list without its first element.",
+  [PR_LEN] = "xs:length()\nThe number of elements of a list or vector, or of bytes of a string.",
+  [PR_NTH] = "xs[i]   at(xs i)   o[quote(x)]\nElement `i` of a list, vector or string, counting from 1; or field `x` of a namespace.",
+  [PR_KEYS] = "o:keys()\nThe field names of a namespace (or closure), in order.",
+  [PR_TYPE] = "type(x)\nThe kind of value, as a string: \"number\", \"float\", \"string\", \"symbol\", \"list\", \"vector\", \"function\", \"boolean\", \"nil\", \"file\".",
+  [PR_PROMOTE] = "promote(x)\nTell the JIT to specialize what follows on the run-time value of `x` (for interpreters written in COSL: their program counter, their code).",
+  [PR_SYMBOL] = "symbol(s)\nThe symbol named by the string `s`: `symbol(\"a_\" .. string(3))` is `a_3`. For a literal symbol, write `quote(a)` or `'a`.",
+  [PR_WRITE] = "f:write(data)\nWrite a string or u8 vector to file `f`; the number of bytes written, or nil and `last_error()`.",
+  [PR_STR] = "string(a b ...)\nThe arguments as text, joined: `string(1 \"a\" 2.5)` is `\"1a2.5\"`.",
+  [PR_FAIL] = "fail(\"message\" values ...)\nStop with an error (and a traceback): for bugs. A task's failure comes back to `await` as nil and `last_error()`.",
+  [PR_OPEN] = "open(path mode)\nOpen a file: mode \"r\", \"w\", \"a\", \"rw\", \"w+\" or \"a+\". The file, or nil and `last_error()`: `open(p \"r\"):or_fail(\"open\")`.",
+  [PR_CLOSE] = "f:close()\nClose a file.",
+  [PR_READ] = "f:read(n)\nUp to `n` bytes as a string; \"\" at end of file; nil and `last_error()` on an error.",
+  [PR_READ_ALL] = "f:read_all()\nThe rest of the file as a string; \"\" at end of file.",
+  [PR_SEEK] = "f:seek(offset quote(set))\nMove in a file: from its start (set), the current position (cur) or its end (end).",
+  [PR_STAT] = "file_info(path)\nA namespace `{ name size dir? }` about a file, or nil and `last_error()`.",
+  [PR_READ_DIR] = "read_directory(path)\nThe names in a directory, sorted.",
+  [PR_ERR] = "last_error()\nThe message of the last condition (a failed open, read, await...), or \"\" when nothing went wrong.",
+  [PR_ACTOR] = "actor(handler)\nAn actor on its own thread: `a(message)` sends it a message, which `handler(message)` handles.",
+  [PR_BECOME] = "become(next_handler)\nInside an actor: handle the next messages with `next_handler`.",
+  [PR_JOIN] = "join(actor)\nWait until the actor finishes; its last value, or nil and `last_error()` if it failed.",
+  [PR_SELF] = "self()\nThe actor or task running this code.",
+  [PR_AWAIT] = "await(task)\nWait for a task or promise; its value, or nil and `last_error()` if it failed.",
+  [PR_SPAWN] = "spawn(() = work)\nRun a function as a task on the worker pool; `await` its result.",
+  [PR_CHAN] = "channel()\nA FIFO channel: `ch(value)` sends, `receive(ch)` takes (waiting if empty).",
+  [PR_RECV] = "receive(ch)\nTake the next value from a channel, waiting if there is none.",
+  [PR_SELECT] = "select(a b ...)\nWait for the first of several tasks, promises or channels: `[winner value]`.",
+  [PR_SLEEP] = "sleep(ms)\nPause this task for `ms` milliseconds.",
+  [PR_PIPE] = "pipe()\nAn OS pipe: `[read_end write_end]`.",
+  [PR_LOAD_STRING] = "s:load_string()\nThe data written in `s` (numbers, strings, symbols, lists, vectors): `\"(1 2)\":load_string()`.",
+  [PR_LOAD_STRINGS] = "s:load_strings()\nAll the data written in `s`, as a list.",
+  [PR_SHOW] = "show(x)\nThe text that `load_string` reads back as `x`: strings quoted, symbols escaped when needed.",
+  [PR_ANALYZE] = "analyze(text path at fuel)\nWhat the editor asks: diagnostics, symbols, hover, definition, references, completions and colors for `text`, checked as the file `path`, spending at most `fuel` milliseconds of CPU (see tools/lsp.cosl).",
+  [PR_STR_FROM_BYTES] = "bytes:string_from_bytes()\nThe string of a u8 vector's bytes.",
+  [PR_FIND] = "s:find(part)\nThe position (from 1) of `part` in string `s`, or nil.",
+  [PR_SLICE] = "s:slice(start count)\n`count` bytes of string `s` from position `start` (from 1): `\"hello\":slice(2 3)` is `\"ell\"`.",
+  [PR_CAT] = "a .. b\nTwo strings joined; or two namespaces merged (the right one wins).",
+  [PR_C_OPEN] = "ffi.open(\"libm.so.6\")\nLoad a C library, for `extern` or `ffi.function`.",
+  [PR_C_FN] = "ffi.function(library \"name\" (argument_types) return_type)\nA COSL function that calls a C function directly (types f64, i64, i32, ptr, cstr, void).",
+};
 
 static V make_closed_fn(V name, V params, V body);
 
@@ -1456,11 +1700,16 @@ static V deferred(V e) {
   return n == 2 ? SECOND(e) : TAIL(e);
 }
 
-static void ascope_declare(AScope *s, V name, int slot, V macro) {
+static void ascope_declare(AScope *s, V name, int slot, V macro, V cell) {
   if (s->n == 256) FAIL("too many names in one function");
   s->names[s->n] = name;
   s->slots[s->n] = slot;
   s->macros[s->n] = macro;
+  uint32_t sp0, sp1;
+  int inherited = -1;  /* a synthetic rebinding (typed parameters: x = the(Float x)) keeps the source one */
+  if (g_spans && cell && !span_get(cell, &sp0, &sp1))
+    for (int i = s->n - 1; i >= 0 && inherited < 0; i--) if (s->names[i] == name) inherited = s->decls[i];
+  s->decls[s->n] = inherited >= 0 ? inherited : cell ? new_decl(cell) : -1;
   s->n++;
 }
 
@@ -1656,6 +1905,7 @@ static Fn *compile_fn_seeded(AScope *up, V name, V params, V body,
                              V *out_caps, int *out_ncaps);
 static Fn *compile_fn(AScope *up, V name, V params, V body, V *out_caps, int *out_ncaps);
 static V g_prim_wrappers[NPRIMS];
+static V g_prim_sym[NPRIMS];  /* each primitive's own name, e.g. `vec` for both `vec(..)` and `[..]` */
 
 static V prim_wrapper(int p) {
   if (g_prim_wrappers[p]) return g_prim_wrappers[p];
@@ -1679,7 +1929,7 @@ static V prim_wrapper(int p) {
   return g_prim_wrappers[p] = w;
 }
 
-/* 0 = global, 1 = local slot, 2 = captured upval, 3 = local macro, 4 = self */
+/* 0 = global, 1 = local slot, 2 = captured upvalue, 3 = local macro, 4 = self */
 static int resolve_ref(AScope *s, V name, int *out_idx, V *out_macro) {
   if (!s) return 0;
   for (int i = s->n - 1; i >= 0; i--) {
@@ -1716,10 +1966,63 @@ static V macro_for(AScope *s, V head) {
   return (gc && gc->macro) ? gc->value : 0;
 }
 
+/* --check compiles `x = expr` without running it: x is lazy, its compiled expr kept in
+ * cell->lazy. Macros run while compiling, though, and may use such values, so before a macro
+ * runs, the lazy values its code can reach (through the globals it reads, the functions it
+ * makes, the closures it holds) are computed, needs first, each once, with effects forbidden
+ * (see force_value). Nothing else runs. */
+static uint32_t g_walk;
+static V permanent(V val);
+static void walk_value(V v);
+static void force_value(Cell *c);
+
+/* Compile time computes a value (for a macro, or for --emit-c) by running its code with effects
+ * forbidden: a primitive marked PF_EFFECT (writes, fail, actors, channels, ...), an FFI call or
+ * a host call stops it, and so does any error, and the value is left to the run. It runs
+ * interpreted, where every effect goes through rt_prim, rt_ffi_call or rt_host_call.
+ * cell->early: 0 not tried yet, 1 being computed, 2 left to the run. */
+static int g_effects_forbidden;
+#ifndef __wasm__  /* --check and --emit-c only */
+static int try_body(void (*body)(void *), void *arg, int report);
+static void compute_early(void *p) { Cell *c = p; c->value = permanent(run_closure(c->lazy, EMPTY, 1)); }
+#endif
+static void force_value(Cell *c) {
+  if (c->early) return;
+  c->early = 1;
+  walk_value(c->lazy);  /* what it needs, first */
+  int line = g_vm.line, jit = g_vm.use_jit, forbidden = g_effects_forbidden;
+  g_effects_forbidden = 1; g_vm.use_jit = 0;
+#ifndef __wasm__
+  int computed = try_body(compute_early, c, 0);
+#else
+  int computed = 0;
+#endif
+  g_effects_forbidden = forbidden; g_vm.use_jit = jit; g_vm.line = line;
+  if (computed) c->lazy = 0; else { c->value = 0; c->early = 2; }
+}
+static void walk_fn(Fn *f) {
+  if (f->walked == g_walk) return;
+  f->walked = g_walk;
+  for (int i = 0; i < f->nreads; i++) {
+    if (f->reads[i]->lazy) force_value(f->reads[i]);
+    walk_value(f->reads[i]->value);
+  }
+  for (int i = 0; i < f->ninner; i++) walk_fn(f->inner[i]);
+}
+static void walk_value(V v) {
+  if (!IS(v, FN)) return;
+  Fn *f = FN_OF(v);
+  int walked = f->walked == g_walk;
+  walk_fn(f);
+  if (!walked) for (size_t i = 0; i < LEN(v); i++) walk_value(UPVAL(v, i));
+}
+static void force_reachable(V macro) { g_walk++; walk_value(macro); }
+
 static V expand_form(AScope *s, V e) {
   for (V m; IS(e, PAIR) && (m = macro_for(s, HEAD(e)));) {
     if (LEN(e)) g_vm.line = (int)LEN(e);
     int here = g_vm.line;
+    if (UNLIKELY(g_checking)) force_reachable(m);
     g_vm.busy++;
     e = run_closure(m, TAIL(e), 1);
     g_vm.busy--;
@@ -1759,12 +2062,13 @@ static inline V quoted_macro_of(V val) {
          ? SECOND(val) : 0;
 }
 
-/* Binding sugar: `.x` => `x = x` (self-export / lexical alias): the prefix `.`
- * already names the field, so it stands in for the whole binding. */
+/* Binding sugar: `.x` => `x = .x` (self-export / lexical alias, or import when `x` is a module
+ * next to this file): the prefix `.` already names the field, so it stands in for the binding. */
 static inline V let_self_sugar(V st) {
   if (!is_dot_name(st)) return st;
-  V plain = intern(S_SYM(st)->text + 1, LEN(st) - 1);
-  V f = plist3(s_let, plain, plain);
+  const char *last = strrchr(S_SYM(st)->text, '.') + 1;  /* `.mods.vec` binds `vec` */
+  V plain = intern(last, strlen(last));
+  V f = plist3(s_let, plain, st);  /* the right side is the path itself: see dot_path_expr */
   if (LEN(st)) f = with_line(f, (int)LEN(st));
   return f;
 }
@@ -1808,15 +2112,19 @@ static V lower_stmts(AScope *s, Anf *A, V items, int dest) {
       V nm, ps, bd;
       if (lk == ST_LET_VAL) nm = check_name(SECOND(st));
       else split_fn_form(st, &nm, &ps, &bd);
+      V name_cell = is_dot_name(HEAD(l)) ? l : TAIL(st);
+      if (g_spans && is_dot_name(HEAD(l))) g_form_stack[g_form_depth++] = l;  /* `.x` uses the outer x */
+      if (lk == ST_LET_FN) g_naming_cell = name_cell;
       V val = lower_anf(s, A, lk == ST_LET_VAL ? let_val_rhs(st) : st, ON_A);
+      if (g_spans && is_dot_name(HEAD(l))) g_form_depth--;
       V mval = quoted_macro_of(val);
       if (mval) {
-        ascope_declare(s, nm, -1, mval);
+        ascope_declare(s, nm, -1, mval, name_cell);
         if (last) return deliver_anf(fn, A, val, dest, 0);
       } else {
         int sl = IS_SLOT(val) ? SLOT_ID(val) : SLOT_ID(anf_bind(fn, A, val, nm));
         if (!fn->slot_names[sl]) fn->slot_names[sl] = nm;
-        ascope_declare(s, nm, sl, 0);
+        ascope_declare(s, nm, sl, 0, name_cell);
         if (last) return deliver_anf(fn, A, SLOT(sl), dest, 1);
       }
     } else if (sh == s_defer) {
@@ -1838,17 +2146,91 @@ static V lower_stmts(AScope *s, Anf *A, V items, int dest) {
   return deliver_anf(fn, A, NIL, dest, 0);
 }
 
+static V import_module_named(const char *name, int required);
+static int module_directory_exists(const char *name, const char *from);
+
+/* `.a.b.c` in an expression means "the a.b.c visible from here":
+ *   1. if `a` is bound here (this block, this file, the prelude), it is `a.b.c`: so `.x` is just `x`;
+ *   2. else the first module found walking `a`, `a/b`, `a/b/c` (the same search as `import`),
+ *      with the remaining segments as its fields: `.mods.vec.add` is field `add` of mods/vec.cosl;
+ *   3. else a plain late-bound global `a.b.c` (an error only if nothing ever defines `a`).
+ * Modules load here, when the enclosing statement compiles, and become constants. */
+static V dot_path_expr(AScope *s, V path) {
+  const char *t = S_SYM(path)->text + 1;
+  const char *seg[64]; size_t len[64]; int n = 0;
+  for (const char *p = t;; p++)
+    if (!*p || *p == '.') { if (n == 64) FAIL("path too long: %s", S_SYM(path)->text); seg[n] = t; len[n++] = (size_t)(p - t); t = p + 1; if (!*p) break; }
+  V first = intern(seg[0], len[0]), expr = 0;
+  int idx = 0, k = 1; V mac = 0;
+  int visible = resolve_ref(s, first, &idx, &mac) != 0 || S_SYM(first)->prim >= 0 ||
+                (S_SYM(first)->cell && (S_SYM(first)->cell->value || S_SYM(first)->cell->lazy));
+  if (visible) expr = first;
+  else {
+    char name[1024]; size_t o = 0; name[0] = 0;
+    for (k = 1; k <= n && !expr; k++) {
+      buf_appendf(name, sizeof name, &o, "%s%.*s", k > 1 ? "/" : "", (int)len[k - 1], seg[k - 1]);
+      expr = import_module_named(name, 0);
+    }
+    if (expr && g_spans) note_use(s, path, (NameFact){ .kind = NAME_MODULE, .decl = -1, .module = perm_str(name, strlen(name)) });
+    k--;
+    if (!expr) {
+      if (module_directory_exists(name, g_vm.file) || (n > 1 && module_directory_exists(S_SYM(first)->text, g_vm.file)))
+        FAIL("'%s': no module %s; '%s' is a directory, so name a module inside it", S_SYM(path)->text, name, S_SYM(first)->text);
+      expr = first; k = 1;
+    }
+  }
+  for (; k < n; k++) expr = plist3(s_dot, expr, intern(seg[k], len[k]));
+  return expr;
+}
+
+static V lower_form(AScope *s, Anf *A, V e, int dest);
+/* Lowers one form. While analyzing, keeps the stack of forms being lowered (a name's use is
+ * found among the cells of the innermost one) and records macro calls and special forms. */
 static V lower_anf(AScope *s, Anf *A, V e, int dest) {
+  if (!g_spans || !IS(e, PAIR)) return lower_form(s, A, e, dest);
+  V head = HEAD(e);
+  if (IS(head, SYM) && head != s_let && head != s_dot) {
+    if (is_reserved(head)) fact_put((NameFact){ .cell = e, .kind = NAME_SPECIAL, .call = 1, .decl = -1 });  /* its head is its first cell */
+    else if (macro_for(s, head)) { g_form_stack[g_form_depth++] = e; note_use(s, head, (NameFact){ .kind = NAME_MACRO, .decl = -1 }); g_form_depth--; }
+    else {  /* a primitive call lowers straight to its op: record it here */
+      int idx = 0; V mac = 0;
+      if (S_SYM(head)->prim >= 0 && !S_SYM(head)->cell && !resolve_ref(s, head, &idx, &mac))
+        fact_put((NameFact){ .cell = e, .kind = NAME_PRIMITIVE, .call = 1, .decl = -1 });
+    }
+  }
+  if (g_form_depth == (int)(sizeof g_form_stack / sizeof *g_form_stack)) return lower_form(s, A, e, dest);
+  g_form_stack[g_form_depth++] = e;
+  V r = lower_form(s, A, e, dest);
+  g_form_depth--;
+  return r;
+}
+
+static V lower_form(AScope *s, Anf *A, V e, int dest) {
   Fn *fn = s->fn;
   e = expand_form(s, e);
   if (!IS(e, PAIR)) {
     if (e == EMPTY) FAIL("empty call ()");
     if (IS(e, SYM)) {
       if (is_reserved(e)) FAIL("'%s' is reserved", S_SYM(e)->text);
+      if (is_dot_name(e)) {  /* .x, .mods.vec: compiled as what it stands for, its uses on its own cell */
+        V meaning = dot_path_expr(s, e), outer = g_dot_path;
+        g_dot_path = e;
+        V r = lower_anf(s, A, meaning, dest);
+        g_dot_path = outer;
+        return r;
+      }
       const char *t = S_SYM(e)->text; t += (*t == '-');
       if (*t >= '0' && *t <= '9') FAIL("malformed number: %s", S_SYM(e)->text);
       int idx = 0; V mac = 0;
       int rk = resolve_ref(s, e, &idx, &mac);
+      if (g_spans) {
+        int pr0 = S_SYM(e)->prim;
+        Cell *gc = rk == 0 && !(pr0 >= 0 && !S_SYM(e)->cell) ? cell_of(e) : 0;
+        uint8_t kind = rk == 1 ? NAME_LOCAL : rk == 2 ? NAME_CAPTURED : rk == 3 ? NAME_MACRO : (rk == 4 || rk == 5) ? NAME_SELF
+                     : (pr0 >= 0 && !S_SYM(e)->cell) ? NAME_PRIMITIVE : (gc && gc->macro) ? NAME_MACRO : NAME_GLOBAL;
+        note_use(s, e, (NameFact){ .kind = kind, .decl = (rk == 1 || rk == 2 || rk == 3) ? decl_of(s, e) : -1, .global = gc,
+                                   .fn_id = (rk == 4 || rk == 5) ? s->fn->id : 0 });
+      }
       if (rk == 3) return deliver_anf(fn, A, wrap_const(mac), dest, 0);
       if (rk == 5) {
         AScope *top = s; while (top->up) top = top->up;
@@ -1865,7 +2247,7 @@ static V lower_anf(AScope *s, Anf *A, V e, int dest) {
       if (pr >= 0 && !S_SYM(e)->cell) return deliver_anf(fn, A, wrap_const(prim_wrapper(pr)), dest, 0);
       Cell *c = cell_of(e);
       if (c->macro && c->value) return deliver_anf(fn, A, wrap_const(c->value), dest, 0);
-      if (UNLIKELY(g_checking)) note_global_ref(c, e);
+      if (UNLIKELY(g_checking)) { note_global_ref(c, e); fn_note_read(fn, c); }
       V g = anf_bind(fn, A, plist3(s_global, INT((int64_t)(uintptr_t)c), INT(g_vm.line)), e);
       return deliver_anf(fn, A, g, dest, 0);
     }
@@ -1882,7 +2264,8 @@ static V lower_anf(AScope *s, Anf *A, V e, int dest) {
   }
   if (h == s_dot) {
     if (list_len(e) != 3 || !IS(THIRD(e), SYM)) FAIL("usage: obj.field or (. obj field)");
-    return lower_anf(s, A, plist3(s_get, SECOND(e), plist2(s_quote, THIRD(e))), dest);
+    if (g_spans) fact_put((NameFact){ .cell = TAIL(TAIL(e)), .kind = NAME_FIELD, .decl = -1, .base = TAIL(e) });
+    return lower_anf(s, A, plist3(s_sugar_get, SECOND(e), plist2(s_quote, THIRD(e))), dest);
   }
   if (h == s_defer)
     FAIL("'%s' only works as a statement in a block", S_SYM(h)->text);
@@ -2032,7 +2415,10 @@ static V lower_anf(AScope *s, Anf *A, V e, int dest) {
         V nm, ps, bd;
         if (lk == ST_LET_VAL) nm = check_name(SECOND(st));
         else split_fn_form(st, &nm, &ps, &bd);
+        if (g_spans && is_dot_name(HEAD(l))) g_form_stack[g_form_depth++] = l;
+        if (lk == ST_LET_FN) g_naming_cell = TAIL(st);
         V val = lower_anf(s, A, lk == ST_LET_VAL ? let_val_rhs(st) : st, sub_d);
+        if (g_spans && is_dot_name(HEAD(l))) g_form_depth--;
         uint16_t fid = (IS(val, PAIR) && HEAD(val) == s_quote && IS(SECOND(val), FN)) ? FN_OF(SECOND(val))->id : 0;
         if (!fid && IS_SLOT(val)) {
           for (V b = A->binds.first; b != EMPTY; b = TAIL(b))
@@ -2042,7 +2428,7 @@ static V lower_anf(AScope *s, Anf *A, V e, int dest) {
         }
         int sl = IS_SLOT(val) ? SLOT_ID(val) : SLOT_ID(anf_bind(fn, A, val, nm));
         if (!fn->slot_names[sl]) fn->slot_names[sl] = nm;
-        ascope_declare(s, nm, sl, quoted_macro_of(val));
+        ascope_declare(s, nm, sl, quoted_macro_of(val), is_dot_name(HEAD(l)) ? l : TAIL(st));
         exp_names[nexp] = nm; exp_atoms[nexp] = SLOT(sl); exp_fids[nexp++] = fid;
       } else if (st != NIL || items != plist1(body)) {
         if (sh == s_defer) FAIL("'defer' cannot be used inside a namespace '{ ... }' block");
@@ -2095,12 +2481,15 @@ static V lower_anf(AScope *s, Anf *A, V e, int dest) {
 
   if (list_len(e) > 255) FAIL("too many items in one call or vector (at most 254)");
 
-  /* Builtin primitive call (unless shadowed locally!) */
+  /* Builtin primitive call, unless shadowed by a local or global of that name. What the sugar reads
+   * as ([..] -> %vector, v[i] -> %at, o.x -> %get) is never shadowed: it always means the primitive. */
   int shadow_idx = 0; V shadow_mac = 0;
-  if (IS(h, SYM) && S_SYM(h)->prim >= 0 && !resolve_ref(s, h, &shadow_idx, &shadow_mac) && !S_SYM(h)->cell) {
+  int sugar = (h == s_sugar_vec || h == s_sugar_nth || h == s_sugar_get);
+  if (IS(h, SYM) && S_SYM(h)->prim >= 0 && (sugar || (!resolve_ref(s, h, &shadow_idx, &shadow_mac) && !S_SYM(h)->cell))) {
     int p = S_SYM(h)->prim, k = g_prims[p].kind, na = list_len(e) - 1;
     V args = TAIL(e);
     const char *nm = g_prims[p].name;
+    h = g_prim_sym[p];  /* sugar (%vector, %at, %get) lowers as the primitive itself */
 
     if (k == P_PROMOTE) {
       if (na != 1) FAIL("promote expects 1 argument(s), got %d", na);
@@ -2297,6 +2686,11 @@ static Fn *compile_fn_seeded(AScope *up, V name, V params, V body,
                              const V *seed_names, const uint16_t *seed_fids, int nseed,
                              V *out_caps, int *out_ncaps) {
   Fn *fn = calloc(1, sizeof(Fn));
+  if (UNLIKELY(g_checking) && up && up->fn) {
+    Fn *outer = up->fn;
+    outer->inner = realloc(outer->inner, (size_t)(outer->ninner + 1) * sizeof *outer->inner);
+    outer->inner[outer->ninner++] = fn;
+  }
   register_fn(fn);
   fn->name = name; fn->params = params;
   fn->file = g_vm.number_lines ? g_vm.file : "?";
@@ -2317,6 +2711,10 @@ static Fn *compile_fn_seeded(AScope *up, V name, V params, V body,
 
   AScope sc; memset(&sc, 0, sizeof sc);
   sc.up = up; sc.fn = fn; sc.self = name;
+  if (g_spans && g_naming_cell) {  /* self references point at the definition's name */
+    if (!g_fn_cells) g_fn_cells = calloc(MAX_FNS, sizeof *g_fn_cells);
+    g_fn_cells[fn->id] = g_naming_cell; g_naming_cell = 0;
+  }
   if (nseed > 0) {
     memcpy(sc.caps, seed_names, (size_t)nseed * sizeof(V));
     sc.ncaps = nseed;
@@ -2328,6 +2726,7 @@ static Fn *compile_fn_seeded(AScope *up, V name, V params, V body,
       V rn;
       if (fn->is_macro) is_quote_param(SECOND(p), &rn);
       else rn = check_name(SECOND(p));
+      sc.decls[sc.n] = g_spans ? new_decl(TAIL(p)) : -1;
       sc.names[sc.n] = rn; sc.slots[sc.n++] = fn_new_slot(fn, rn);
       break;
     }
@@ -2348,6 +2747,12 @@ static Fn *compile_fn_seeded(AScope *up, V name, V params, V body,
     } else {
       pn = check_name(hp);
     }
+    if (g_spans) {  /* the parameter's own cell: x, or the x inside T(x) / quote(x) */
+      V pc = p;
+      if (IS(hp, PAIR)) for (pc = hp; TAIL(pc) != EMPTY; pc = TAIL(pc)) {}
+      sc.decls[sc.n] = new_decl(pc);
+      NameFact *pf = fact_get(pc); if (pf) pf->kind = NAME_PARAMETER;
+    } else sc.decls[sc.n] = -1;
     sc.names[sc.n] = pn; sc.slots[sc.n++] = fn_new_slot(fn, pn);
     fn->arity++;
   }
@@ -2456,13 +2861,14 @@ static V compile_ffi_fn(V name_str, FfiSig sig, const char *file, int ln) {
 static V rt_ffi_call(const Fn *cfn, const V *av, const char *f, int ln, V *fp) {
   const FfiSig *sig = cfn->ffi;
   const char *who = cfn->name ? S_SYM(cfn->name)->text : "c_fn";
+  if (UNLIKELY(g_effects_forbidden)) BAD("%s: a C call, while compiling", who);
   uint64_t g[6] = {0}; double d[8] = {0};
   int gi = 0, di = 0;
   for (int i = 0; i < sig->nargs; i++) {
     V v = av[i];
     switch (sig->args[i]) {
       case FFI_I32: case FFI_I64:
-        NEED(IS_INT(v), "%s expects int for arg %d, got %s", who, i + 1, shown(v));
+        NEED(IS_INT(v), "%s expects an integer for arg %d, got %s", who, i + 1, shown(v));
         g[gi++] = (uint64_t)NUM(v);
         break;
       case FFI_F64:
@@ -2479,7 +2885,7 @@ static V rt_ffi_call(const Fn *cfn, const V *av, const char *f, int ln, V *fp) {
         else if (IS(v, PTR)) g[gi++] = (uint64_t)(uintptr_t)ptr_val(v);
         else if (IS_VEC(v) && vec_sub(v) != VEC_ANY)
           g[gi++] = VEC_LEN(v) ? (uint64_t)(uintptr_t)(VEC_PTR(v) + 1) : 0;
-        else BAD("%s expects ptr, packed vec, or nil for arg %d, got %s", who, i + 1, shown(v));
+        else BAD("%s expects ptr, packed vector, or nil for arg %d, got %s", who, i + 1, shown(v));
         break;
     }
   }
@@ -2595,7 +3001,7 @@ static void vec_write_elem(V *p, int sub, size_t idx, V item, const char *f, int
     NEED(IS(item, FLT), "f64 vector expects a float, got %s", shown(item));
     double d = flt_val(item); memcpy(p + 1 + idx, &d, 8); return;
   }
-  NEED(IS_INT(item), "packed int vector expects an int, got %s", shown(item));
+  NEED(IS_INT(item), "packed int vector expects an integer, got %s", shown(item));
   int64_t iv = NUM(item);
   if (sub == VEC_I64) { memcpy(p + 1 + idx, &iv, 8); return; }
   if (sub == VEC_I32) {
@@ -3074,6 +3480,15 @@ static V dr_datum(DReader *r, const char *f, int ln, V *fp) {
 static V rt_analyze(const V *a, const char *f, int ln, V *fp);
 
 /* ---- small helpers that keep each primitive down to its own logic ---- */
+/* The field `key` of namespace `ns`: `o.x`, `o[quote(x)]`, `o[k]` (the last binding wins). */
+static V namespace_field(V ns, V key, const char *f, int ln, V *fp) {
+  NEED(IS(key, SYM), "at: a namespace's fields have names, like o[quote(x)]; got %s", shown(key));
+  NEED(IS(ns, FN), "can't take field '%s' of %s", S_SYM(key)->text, shown(ns));
+  Fn *ofn = FN_OF(ns);
+  for (int i = ofn->n_fields - 1; i >= 0; i--) if (ofn->env_names[i] == key) return UPVAL(ns, i);
+  BAD("%s has no field '%s'", shown(ns), S_SYM(key)->text);
+  return NIL;
+}
 /* Fresh `cnt`-element vector of kind `sub` on the a-stack; the caller fills in the data. */
 static inline V *vec_new_a(int sub, size_t cnt) {
   size_t w = vec_total_words(sub, cnt);
@@ -3109,6 +3524,7 @@ static V rt_prim(V op, const V *a, int n, const char *f, int ln, V *fp) {
     BAD("- expects a number, got %s", shown(a[0]));
   }
   int pr = S_SYM(op)->prim;
+  if (UNLIKELY(g_effects_forbidden) && pr >= 0 && (g_prims[pr].flags & PF_EFFECT)) BAD("%s: an effect, while compiling", nm);
   switch (pr) {
     case PR_ADD: case PR_SUB: case PR_MUL: case PR_DIV_F:
       if (IS(a[0], FLT) && IS(a[1], FLT)) {
@@ -3121,10 +3537,10 @@ static V rt_prim(V op, const V *a, int n, const char *f, int ln, V *fp) {
         if (pr == PR_SUB)   return (V)((uint64_t)a[0] - (uint64_t)a[1] + 1ULL);
         return (V)((uint64_t)((int64_t)a[0] >> 1) * ((uint64_t)a[1] - 1ULL) + 1ULL);
       }
-      BAD("%s expects two ints or two floats, got %s and %s", nm, shown(a[0]), shown(a[1]));
+      BAD("%s expects two integers or two floats, got %s and %s", nm, shown(a[0]), shown(a[1]));
     case PR_DIV: case PR_MOD: {
       if (!IS_INT(a[0]) || !IS_INT(a[1]))
-        BAD("%s expects two ints, got %s and %s", nm, shown(a[0]), shown(a[1]));
+        BAD("%s expects two integers, got %s and %s", nm, shown(a[0]), shown(a[1]));
       int64_t x = NUM(a[0]), y = NUM(a[1]), r = 0;
       NEED(y, "division by zero");
       if (pr == PR_DIV) r = (x == -(1LL<<62) && y == -1) ? -(1LL<<62) : (x / y - (x % y && (x < 0) != (y < 0)));
@@ -3139,12 +3555,12 @@ static V rt_prim(V op, const V *a, int n, const char *f, int ln, V *fp) {
       if (IS_INT(a[0])) return a[0];
       if (IS(a[0], FLT)) {
         double d = flt_val(a[0]);
-        NEED(flt_fits_i63(d), "float out of int range: %s", shown(a[0]));
+        NEED(flt_fits_i63(d), "float out of integer range: %s", shown(a[0]));
         return INT((int64_t)d);
       }
-      BAD("int expects a number, got %s", shown(a[0]));
+      BAD("integer expects a number, got %s", shown(a[0]));
     case PR_SQRT:
-      NEED(IS(a[0], FLT), "sqrt expects a float, got %s", shown(a[0]));
+      NEED(IS(a[0], FLT), "square_root expects a float, got %s", shown(a[0]));
       return flt_a(cl_sqrt(flt_val(a[0])));
     case PR_LT: case PR_LE: case PR_GT: case PR_GE: {
       if (IS(a[0], FLT) && IS(a[1], FLT)) {
@@ -3157,7 +3573,7 @@ static V rt_prim(V op, const V *a, int n, const char *f, int ln, V *fp) {
         size_t m = LEN(a[0]) < LEN(a[1]) ? LEN(a[0]) : LEN(a[1]);
         c = memcmp(TEXT(a[0]), TEXT(a[1]), m);
         if (!c) c = (LEN(a[0]) > LEN(a[1])) - (LEN(a[0]) < LEN(a[1]));
-      } else BAD("%s expects two ints, two floats or two strings, got %s and %s", nm, shown(a[0]), shown(a[1]));
+      } else BAD("%s expects two integers, two floats or two strings, got %s and %s", nm, shown(a[0]), shown(a[1]));
       return BOOL(pr == PR_LT ? c < 0 : pr == PR_LE ? c <= 0 : pr == PR_GT ? c > 0 : c >= 0);
     }
     case PR_EQ: return BOOL(equal_val(a[0], a[1]));
@@ -3189,13 +3605,13 @@ static V rt_prim(V op, const V *a, int n, const char *f, int ln, V *fp) {
     case PR_LEN: {
       if (IS_VEC(a[0]))  return INT((int64_t)VEC_LEN(a[0]));
       if (IS(a[0], STR)) return INT((int64_t)LEN(a[0]));
-      NEED(is_list(a[0]), "len expects a list, vector or string, got %s", shown(a[0]));
+      NEED(is_list(a[0]), "length expects a list, vector or string, got %s", shown(a[0]));
       int64_t c = 0; for (V l = a[0]; l != EMPTY; l = TAIL(l)) c++; return INT(c);
     }
     case PR_VEC_OF: {
-      if (n < 1) BAD("vec_of expects a type symbol (any/f64/i64/i32/u8)");
+      if (n < 1) BAD("vector_of expects a type symbol (any/f64/i64/i32/u8)");
       int sub = parse_vec_sub(a[0]);
-      if (sub < 0) BAD("vec_of unknown element type %s (expected any/f64/i64/i32/u8)", shown(a[0]));
+      if (sub < 0) BAD("vector_of unknown element type %s (expected any/f64/i64/i32/u8)", shown(a[0]));
       size_t cnt = (size_t)(n - 1);
       if (cnt == 0) return EMPTY_VEC_SUB(sub);
       V *dst = vec_new_a(sub, cnt);
@@ -3204,8 +3620,8 @@ static V rt_prim(V op, const V *a, int n, const char *f, int ln, V *fp) {
     }
     case PR_VEC_ZEROS: {
       int sub = parse_vec_sub(a[0]);
-      if (sub < 0) BAD("vec_zeros unknown element type %s (expected any/f64/i64/i32/u8)", shown(a[0]));
-      if (!IS_INT(a[1]) || NUM(a[1]) < 0) BAD("vec_zeros expects a non-negative int length, got %s", shown(a[1]));
+      if (sub < 0) BAD("vector_zeros unknown element type %s (expected any/f64/i64/i32/u8)", shown(a[0]));
+      if (!IS_INT(a[1]) || NUM(a[1]) < 0) BAD("vector_zeros expects a non-negative integer length, got %s", shown(a[1]));
       size_t cnt = (size_t)NUM(a[1]);
       if (cnt == 0) return EMPTY_VEC_SUB(sub);
       V *dst = vec_new_a(sub, cnt);
@@ -3213,12 +3629,13 @@ static V rt_prim(V op, const V *a, int n, const char *f, int ln, V *fp) {
       else memset(dst + 1, 0, vec_data_words(sub, cnt) * sizeof(V));
       return MAKE_VEC(dst, cnt);
     }
-    case PR_NTH: {
-      NEED(IS_INT(a[1]), "nth expects an int, got %s", shown(a[1]));
+    case PR_NTH: {  /* at(container key): a position in a sequence, or a name in a namespace */
+      if (IS(a[1], SYM) || IS(a[0], FN)) return namespace_field(a[0], a[1], f, ln, fp);
+      NEED(IS_INT(a[1]), "at expects an integer, got %s", shown(a[1]));
       int64_t i = NUM(a[1]);
       if (IS_VEC(a[0])) return (i >= 1 && (size_t)i <= VEC_LEN(a[0])) ? vec_read_elem(a[0], (size_t)(i - 1)) : NIL;
       if (IS(a[0], STR)) return (i >= 1 && (size_t)i <= LEN(a[0])) ? INT((int64_t)(unsigned char)TEXT(a[0])[i - 1]) : NIL;
-      NEED(is_list(a[0]), "nth expects a list, vector or string, got %s", shown(a[0]));
+      NEED(is_list(a[0]), "at expects a list, vector or string, got %s", shown(a[0]));
       if (i < 1) return NIL;
       V l = a[0]; while (l != EMPTY && --i > 0) l = TAIL(l);
       return l == EMPTY ? NIL : HEAD(l);
@@ -3261,13 +3678,7 @@ static V rt_prim(V op, const V *a, int n, const char *f, int ln, V *fp) {
       BAD("slice expects a string, vector or list, got %s", shown(a[0]));
       return NIL;
     }
-    case PR_GET: {
-      NEED(IS(a[1], SYM), "get expects a symbol key, got %s", shown(a[1]));
-      if (!IS(a[0], FN))  BAD("get expects a function, got %s", shown(a[0]));
-      Fn *ofn = FN_OF(a[0]);
-      for (int i = ofn->n_fields - 1; i >= 0; i--) if (ofn->env_names[i] == a[1]) return UPVAL(a[0], i);
-      BAD("%s has no field '%s'", shown(a[0]), S_SYM(a[1])->text);
-    }
+    case PR_GET: return namespace_field(a[0], a[1], f, ln, fp);  /* o.x, and at() with a name key */
     case PR_KEYS:
       NEED(IS(a[0], FN), "keys expects a function, got %s", shown(a[0]));
       return FN_OF(a[0])->keys_list_perm;
@@ -3494,7 +3905,7 @@ static V rt_prim(V op, const V *a, int n, const char *f, int ln, V *fp) {
       if (!*base) base = path;
       V name = str_a(base, strlen(base));
       if (!g_stat_desc) {
-        V sn[3] = { sym("name"), sym("size"), sym("is_dir") };
+        V sn[3] = { sym("name"), sym("size"), sym("dir?") };
         uint16_t sf[3] = { 0, 0, 0 };
         g_stat_desc = make_ns_desc_runtime(sn, sf, 3);
       }
@@ -3667,14 +4078,14 @@ static V rt_prim(V op, const V *a, int n, const char *f, int ln, V *fp) {
     case PR_ANALYZE: return rt_analyze(a, f, ln, fp);
     case PR_STR_FROM_BYTES: {  /* the inverse of `bytes`: a u8 vector (or an empty vector) to a string */
       NEED(IS_VEC(a[0]) && (VEC_LEN(a[0]) == 0 || vec_sub(a[0]) == VEC_U8),
-           "str_from_bytes expects a u8 vector, got %s", shown(a[0]));
+           "string_from_bytes expects a u8 vector, got %s", shown(a[0]));
       size_t len = VEC_LEN(a[0]);
       return str_a(len ? (const char *)(VEC_PTR(a[0]) + 1) : "", len);
     }
     case PR_FIND: {  /* find(s sub [start]): 1-based index of the first `sub` at or after `start`, or nil */
       NEED(n == 2 || n == 3, "find expects (s sub) or (s sub start), got %d arguments", n);
       NEED(IS(a[0], STR) && IS(a[1], STR), "find expects two strings, got %s and %s", shown(a[0]), shown(a[1]));
-      NEED(n == 2 || IS_INT(a[2]), "find expects an int start, got %s", shown(a[2]));
+      NEED(n == 2 || IS_INT(a[2]), "find expects an integer start, got %s", shown(a[2]));
       int64_t st = n == 3 ? NUM(a[2]) : 1;
       size_t hl = LEN(a[0]), nl = LEN(a[1]);
       if (st < 1) st = 1;
@@ -3715,6 +4126,7 @@ static V eval_atom(const V *env, V a) {
 
 static V rt_host_call(Fn *hf, V xs, V *fp, int room) {
   if (!hf || !hf->host_cb) fail_at(hf ? hf->file : 0, hf ? hf->line : 0, fp, "invalid host function");
+  if (UNLIKELY(g_effects_forbidden)) fail_at(hf->file, hf->line, fp, "a host function, while compiling");
   V av[256]; int n = 0;
   for (V l = xs; l != EMPTY; l = TAIL(l)) {
     if (n == 256) fail_at(hf->file, hf->line, fp, "too many arguments to host function");
@@ -3764,7 +4176,7 @@ static V eval_rhs(Fn *fn, V *fp, V *env, V rhs) {
   if (h == s_upval) return UPVAL(eval_atom(env, SECOND(rhs)), NUM(THIRD(rhs)));
   if (h == s_global) {
     Cell *c = (Cell *)(uintptr_t)NUM(SECOND(rhs));
-    if (!c->value || c->macro) fail_at(fn->file, (int)NUM(THIRD(rhs)), fp, "undefined name '%s'", S_SYM(c->sym)->text);
+    if (!c->value || c->macro) fail_at(fn->file, (int)NUM(THIRD(rhs)), fp, "%s", undefined_message(c));
     return c->value;
   }
   if (h == s_cons || h == s_cons_b) {
@@ -3938,6 +4350,9 @@ static V interp_call(V closure, const V *init_args, int nargs, V *caller_fp, int
 }
 
 #include "jit.h"
+#if !defined(__wasm__) && CL_HAS_JIT
+#include "aot.h"
+#endif
 
 /* ------------------------------------------------------------- Zero-GC Closure Actors (Thread x Vm State Space) */
 typedef struct {
@@ -4390,8 +4805,7 @@ static Actor *actor_new_shell(void) {
 }
 
 /* ---- One task lifecycle, shared by worker threads, inline runs on main, and wasm ---- */
-/* First run: take a slot, bind its stacks and the spawner's fd snapshot, unpack the thunk.
- * Each task gets its own import registry (sharing the caller's would dangle on realloc). */
+/* First run: take a slot, bind its stacks and the spawner's fd snapshot, unpack the thunk. */
 static ActorSlot *task_slot_start(Actor *ac) {
   ac->slot_idx = acquire_actor_slot();
   actor_bind_vm(ac);
@@ -4400,7 +4814,6 @@ static ActorSlot *task_slot_start(Actor *ac) {
   ActorSlot *sl = &g_actor_slots[ac->slot_idx];
   g_vm.a = sl->stack_a; g_vm.b = sl->stack_b;
   g_vm.buf = 0; g_vm.blen = g_vm.bcap = 0;
-  g_vm.loaded = 0; g_vm.nloaded = 0;
   slab_unpack(ac->init_slab, &ac->cur_fn, &g_vm.a);
   slab_free(ac->init_slab); ac->init_slab = 0;
   ac->failed = 0; ac->err = 0;
@@ -4416,8 +4829,6 @@ static void task_slot_finish(Actor *ac) {
   g_vm.fds = 0; g_vm.nfds = g_vm.cap_fds = 0;
   sl->fds = 0; sl->nfds = sl->cap_fds = 0; sl->io_err[0] = 0; sl->has_vm = 0;
   free(g_vm.buf); g_vm.buf = 0;
-  for (size_t i = 0; i < g_vm.nloaded; i++) free(g_vm.loaded[i]);
-  free(g_vm.loaded); g_vm.loaded = 0; g_vm.nloaded = 0;
   int si = ac->slot_idx; ac->slot_idx = -1; release_actor_slot(si);
 }
 /* Mark done and wake everyone awaiting it: parked tasks via wait queues, threads via g_task_cv. */
@@ -4753,7 +5164,7 @@ static V rt_await_actor(V act_v, const char *who, const char *f, int ln, V *fp) 
   io_clear();
   Actor *ac = actor_of_val(act_v, who, f, ln, fp);
   if (ac->id == g_cur_actor_id) BAD("%s cannot await itself", who);
-  if (ac->is_channel) BAD("%s cannot await a channel (use recv/select)", who);
+  if (ac->is_channel) BAD("%s cannot await a channel (use receive/select)", who);
 #if CL_HAS_THREADS
   if (g_current_task) {
     task_wait_on(ac);
@@ -4866,7 +5277,7 @@ static V rt_chan_create(const char *f, int ln, V *fp) {
 static V rt_chan_recv(V ch, const char *f, int ln, V *fp) {
   io_clear();
   Actor *ac = actor_of_val(ch, "recv", f, ln, fp);
-  NEED(ac->is_channel, "recv expects a channel, got %s", shown(ch));
+  NEED(ac->is_channel, "receive expects a channel, got %s", shown(ch));
 #if CL_HAS_THREADS
   if (g_current_task) {
     Actor *self = g_current_task;
@@ -4900,7 +5311,7 @@ static V rt_chan_recv(V ch, const char *f, int ln, V *fp) {
   return rv;
 #else
   mu_lock(&ac->mu);
-  if (!ac->q_head) { mu_unlock(&ac->mu); BAD("recv would block on single-threaded Wasm"); }
+  if (!ac->q_head) { mu_unlock(&ac->mu); BAD("receive would block on single-threaded Wasm"); }
   Msg *m = ac->q_head; ac->q_head = m->next; if (!ac->q_head) ac->q_tail = 0;
   mu_unlock(&ac->mu);
   V rv = NIL; slab_unpack(m->slab, &rv, &g_vm.a);
@@ -5230,7 +5641,18 @@ static V run_closure(V f, V args, int keep) {
   return r;
 }
 
-static void define_global(V name, V val, int macro, int prel) {
+static List *g_mod_defs;  /* while a module runs: the names it defines, in order */
+static V g_mod_value;     /* ... and the value of its last statement, if that is an expression */
+static Cell **g_prelude_cells;  /* each symbol's cell right after the prelude (by g_syms slot) */
+typedef struct { char *key, *path; V value; int loading; } Module;
+static Module *g_mods;          /* every imported (or running) file, by realpath or loader name */
+static size_t g_nmods, g_cap_mods;
+static char **g_load_path;      /* COSL_PATH, then cosl_add_path directories */
+static size_t g_nload_path;
+static V module_namespace(V names_list);
+
+/* `val`, moved where it lives as long as the program (globals outlive every stack). */
+static V permanent(V val) {
   V *hp = heap_ptr(val);
   if (hp && hp >= g_shared_perm_limit) {
     size_t log_cap = (size_t)(g_vm.top_b - g_vm.stack_b) * 2 + 64;
@@ -5241,12 +5663,17 @@ static void define_global(V name, V val, int macro, int prel) {
     free(lbuf);
     g_vm.perm = m.to;
   }
+  return val;
+}
+static void define_global(V name, V val, int macro, int prel) {
+  val = permanent(val);
   Cell *c = cell_of(name);
-  if (c->value) {
+  if (c->value || c->lazy) {
     if (!c->prelude) FAIL("'%s' is already defined", S_SYM(name)->text);
     S_SYM(name)->cell = 0; c = cell_of(name);
   }
   c->value = val; c->macro = macro; c->prelude = prel;
+  if (g_mod_defs && !prel) plist_add(g_mod_defs, name);
 }
 
 static char *slurp_file(const char *path, size_t *n) {
@@ -5259,43 +5686,39 @@ static char *slurp_file(const char *path, size_t *n) {
   return t;
 }
 
-static int first_time_loaded(const char *path) {
-#ifdef __wasm__
-  char *real = strdup(path);
-#else
-  char *real = realpath(path, 0);
-#endif
-  if (!real) return 1;
-  for (size_t i = 0; i < g_vm.nloaded; i++)
-    if (!strcmp(g_vm.loaded[i], real)) { free(real); return 0; }
-  g_vm.loaded = realloc(g_vm.loaded, (g_vm.nloaded + 1) * sizeof(char *));
-  g_vm.loaded[g_vm.nloaded++] = real;
-  return 1;
-}
-
 static void load_source(const char *text, size_t n, int prel);
-static void import_file(V e) {
-  if (list_len(e) != 2 || !IS(SECOND(e), STR)) FAIL("usage: import \"file.cosl\"");
-  const char *rel = TEXT(SECOND(e)), *slash = g_vm.file ? strrchr(g_vm.file, '/') : 0;
-  char path[4096];
-  if (rel[0] != '/' && slash) snprintf(path, sizeof path, "%.*s/%s", (int)(slash - g_vm.file), g_vm.file, rel);
-  else snprintf(path, sizeof path, "%s", rel);
-  if (!first_time_loaded(path)) return;
-  size_t n; char *text = slurp_file(path, &n);
-  if (!text) FAIL("can't open %s: %s", path, strerror(errno));
-  const char *of = g_vm.file; int ol = g_vm.line;
-  g_vm.file = strdup(path);
-  load_source(text, n, 0);
-  free(text); g_vm.file = of; g_vm.line = ol;
+static V import_module(V form);
+static V import_module_named(const char *name, int required);
+static void import_splice(V ns);
+static int module_root(const char *path);
+static V root_perm(V v);
+static inline int is_import_form(V e) { return IS(e, PAIR) && HEAD(e) == s_import; }
+/* A file's top-level definitions are visible in the whole file, before them too, as with any
+ * global: a top-level `length (x) = ...` makes every `length` in the file yours, the primitive
+ * included (which stays `%length`). So each name a statement defines gets the file's own cell
+ * before anything compiles (a prelude name too: the prelude's stays the prelude's). */
+static void declare_global(V name) {
+  if (!IS(name, SYM)) return;
+  Cell *c = S_SYM(name)->cell;
+  if (c && !c->prelude) return;
+  S_SYM(name)->cell = 0;
+  cell_of(name);
 }
-
+static void declare_statement(V st) {
+  if (IS(st, PAIR) && HEAD(st) == s_let && TAIL(st) != EMPTY && IS(SECOND(st), SYM)) declare_global(SECOND(st));
+}
 static void exec_top(V prog, int prel) {
+  for (V l = TAIL(prog); l != EMPTY; l = TAIL(l)) declare_statement(HEAD(l));
   for (V l = TAIL(prog); l != EMPTY; l = TAIL(l)) {
-    V e = expand_form(0, HEAD(l));
+    V e = let_self_sugar(expand_form(0, HEAD(l)));
     V h = IS(e, PAIR) ? HEAD(e) : 0;
     if (h && LEN(e)) g_vm.line = (int)LEN(e);
     int lk = classify_let_stmt(e, 0);
-    if (lk == ST_LET_VAL) {
+    if (lk == ST_LET_VAL && is_import_form(let_val_rhs(e))) {   /* v = import "name" */
+      V nm = check_name(SECOND(e)); int ln = g_vm.line;
+      V v = import_module(let_val_rhs(e));
+      g_vm.line = ln; define_global(nm, v, 0, prel);
+    } else if (lk == ST_LET_VAL) {
       V nm = check_name(SECOND(e)); int ln = g_vm.line;
       V v = run_closure(make_closed_fn(0, EMPTY, let_val_rhs(e)), EMPTY, 1);
       g_vm.line = ln; define_global(nm, v, IS(v, FN) && FN_OF(v)->is_macro, prel);
@@ -5303,10 +5726,13 @@ static void exec_top(V prog, int prel) {
       V nm, ps, bd; split_fn_form(e, &nm, &ps, &bd); int ln = g_vm.line;
       V f = make_closed_fn(nm, ps, bd);
       g_vm.line = ln; define_global(nm, f, FN_OF(f)->is_macro, prel);
-    } else if (h == s_import) {
-      import_file(e);
+    } else if (h == s_import) {                                   /* import "name": splice it in */
+      import_splice(import_module(e));
     } else if (h == s_defer) {
       g_vm.defers[g_vm.ndefers++] = make_closed_fn(0, EMPTY, deferred(e));
+    } else if (TAIL(l) == EMPTY && g_mod_defs) {  /* a module's last expression is its value; (do e): */
+      /* a function whose body is a namespace block *is* that namespace, so wrap `{ .a .b }` in a value block */
+      g_mod_value = root_perm(run_closure(make_closed_fn(0, EMPTY, plist2(s_do, e)), EMPTY, 1));
     } else {
       run_closure(make_closed_fn(0, EMPTY, e), EMPTY, 0);
     }
@@ -5330,15 +5756,20 @@ static void load_source(const char *text, size_t n, int prel) {
 /* ------------------------------------------------------------- Static check (`--check`, language server)
  * Reads, macro-expands and compiles a file without running any of it: `x = expr` compiles `expr`
  * and binds `x` to that unrun closure. Reader errors resync at the next line starting in column 0.
- * The result is COSL data: (diagnostics symbols hover) with
+ * The result is COSL data: (diagnostics symbols hover definition references completions tokens) with
  *   diagnostic = (start end line "message" "file")  byte range in the checked file; 0 0 elsewhere
  *   symbol     = ("name" start end kind)            top-level bindings; kind is function/variable
- *   hover      = the desugared S-expression at byte offset `at` as a string, or nil;
- *                on the head of a form (operator, `.`, `[`, called name) it is the whole form */
-static Cell **g_prelude_cells;  /* each symbol's global cell right after the prelude (by g_syms slot) */
+ *   definition = ("file" start end) of the name at `at`, or nil;  references = ((start end) ...)
+ *   completions = (("label" kind) ...) for the text just before `at` (see completion_answer)
+ *   tokens     = ((start end role) ...), for coloring by role (see semantic_tokens)
+ *   hover      = the desugared S-expression at byte offset `at` as a string, or nil (on the head
+ *                of a form, the whole form), with its residual once the file has run (see hover_answer)
+ * Every answer but hover reads the facts the compiler recorded while lowering (see NameFact). */
 static const char *g_check_text, *g_check_path;
 static size_t g_check_len;
 static List g_diags, g_syms_out;
+static List g_main_stmts;  /* the checked file's top-level statements; each holder cell's span covers one */
+static V g_last_statement; /* the last top-level statement check_text read (a module's value, statically) */
 
 static int is_name_char(char ch) { return isalnum((unsigned char)ch) || (ch && strchr("_?!%", ch)); }
 /* Byte range of line `line` (1-based) of the checked file, or of `name` as a whole word on it. */
@@ -5370,48 +5801,80 @@ static void diag_from_catch(const TaskCatch *tc) {
   }
   add_diag(s, e, tc->line, tc->msg, file);
 }
-/* Runs `body(arg)`; a `fail` inside becomes a diagnostic. Returns 0 if it failed. */
-static int check_try(void (*body)(void *), void *arg) {
+/* Runs `body(arg)`; a `fail` inside becomes a diagnostic if `report`. Returns 0 if it failed. */
+static int try_body(void (*body)(void *), void *arg, int report) {
   TaskCatch tc, *outer = g_task_catch;
   tc.err[0] = tc.msg[0] = 0; tc.file = 0; tc.line = 0; tc.off = -1;
   g_task_catch = &tc;
-  if (setjmp(tc.jb)) { g_task_catch = outer; g_reading = 0; diag_from_catch(&tc); return 0; }
+  if (setjmp(tc.jb)) { g_task_catch = outer; g_reading = 0; if (report) diag_from_catch(&tc); return 0; }
   body(arg);
   g_task_catch = outer;
   return 1;
 }
+static int check_try(void (*body)(void *), void *arg) { return try_body(body, arg, 1); }
 
 static void check_text(const char *text, size_t n, const char *path, int is_main);
 typedef struct { V stmt; uint32_t end; } ReadStmt;
 static void read_stmt_body(void *p) { ReadStmt *r = p; g_reading = 1; r->stmt = read_stmt(0, &r->end); g_reading = 0; }
 /* One top-level statement, compiled but never run (exec_top's twin). */
+static struct { Cell *global; V name_cell; } *g_global_defs;  /* where each top-level name is born */
+static size_t g_nglobal_defs;
+static V global_definition(Cell *c) {
+  for (size_t i = 0; i < g_nglobal_defs; i++) if (g_global_defs[i].global == c) return g_global_defs[i].name_cell;
+  return 0;
+}
+static void note_global_definition(V nm, V name_cell) {
+  if (!g_spans) return;
+  g_global_defs = realloc(g_global_defs, (g_nglobal_defs + 1) * sizeof *g_global_defs);
+  g_global_defs[g_nglobal_defs++].global = cell_of(nm); g_global_defs[g_nglobal_defs - 1].name_cell = name_cell;
+  new_decl(name_cell);
+}
+/* Ahead-of-time compilation: the top-level statements, compiled as --check compiles them (not
+ * run), are the roots of the version graph; see aot_compile_graph. */
+static int g_aot;
+static V *g_aot_roots;
+static size_t g_naot_roots;
+static void aot_root(V closure) {
+  if (!g_aot) return;
+  g_aot_roots = realloc(g_aot_roots, (g_naot_roots + 1) * sizeof *g_aot_roots);
+  g_aot_roots[g_naot_roots++] = closure;
+}
+/* `p` is the holder cell of a top-level statement (its span covers the statement). */
 static void check_stmt_body(void *p) {
-  V e = expand_form(0, *(V *)p);
+  V holder = *(V *)p, source = HEAD(holder);
+  V name_cell = is_dot_name(source) ? holder : (IS(source, PAIR) && TAIL(source) != EMPTY) ? TAIL(source) : 0;
+  int depth = g_form_depth;
+  if (g_spans) { g_form_stack[g_form_depth++] = holder; if (IS(source, PAIR)) g_form_stack[g_form_depth++] = source; }
+  V e = let_self_sugar(expand_form(0, source));
   V h = IS(e, PAIR) ? HEAD(e) : 0;
   if (h && LEN(e)) g_vm.line = (int)LEN(e);
   int lk = classify_let_stmt(e, 0);
-  if (lk == ST_LET_VAL) {
+  if (lk == ST_LET_VAL && is_import_form(let_val_rhs(e))) {
+    V nm = check_name(SECOND(e)); int ln = g_vm.line;
+    fact_put((NameFact){ .cell = let_val_rhs(e), .kind = NAME_SPECIAL, .call = 1, .decl = -1 });
+    V v = import_module(let_val_rhs(e));
+    g_vm.line = ln; define_global(nm, v, 0, 0);
+    if (name_cell) note_global_definition(nm, name_cell);
+  } else if (lk == ST_LET_VAL) {
     V nm = check_name(SECOND(e)); int ln = g_vm.line;
     V f = make_closed_fn(0, EMPTY, let_val_rhs(e));
+    aot_root(f);
     g_vm.line = ln; define_global(nm, f, 0, 0);
+    Cell *cell = S_SYM(nm)->cell;
+    cell->lazy = cell->value; cell->value = 0;  /* computed only if compile-time code needs it (see force_reachable) */
+    if (name_cell) note_global_definition(nm, name_cell);
   } else if (lk == ST_LET_FN) {
     V nm, ps, bd; split_fn_form(e, &nm, &ps, &bd); int ln = g_vm.line;
+    g_naming_cell = name_cell;
     V f = make_closed_fn(nm, ps, bd);
     g_vm.line = ln; define_global(nm, f, FN_OF(f)->is_macro, 0);
+    if (name_cell) note_global_definition(nm, name_cell);
   } else if (h == s_import) {
-    if (list_len(e) != 2 || !IS(SECOND(e), STR)) FAIL("usage: import \"file.cosl\"");
-    const char *rel = TEXT(SECOND(e)), *slash = strrchr(g_vm.file, '/');
-    char path[4096];
-    if (rel[0] != '/' && slash) snprintf(path, sizeof path, "%.*s/%s", (int)(slash - g_vm.file), g_vm.file, rel);
-    else snprintf(path, sizeof path, "%s", rel);
-    if (!first_time_loaded(path)) return;
-    size_t n; char *text = slurp_file(path, &n);
-    if (!text) FAIL("can't open %s: %s", path, strerror(errno));
-    check_text(text, n, strdup(path), 0);
-    free(text);
+    import_splice(import_module(e));
   } else {
-    make_closed_fn(0, EMPTY, h == s_defer ? deferred(e) : e);
+    aot_root(make_closed_fn(0, EMPTY, h == s_defer ? deferred(e) : e));
   }
+  g_form_depth = depth;
 }
 /* Byte offset of the next line after `from` that starts a new top-level statement. */
 static const char *resync_point(const char *from) {
@@ -5421,9 +5884,20 @@ static const char *resync_point(const char *from) {
 }
 static void check_text(const char *text, size_t n, const char *path, int is_main) {
   const char *os = g_src, *oe = g_end, *ob = g_src_base, *of = g_vm.file;
+  int form_depth = g_form_depth; V naming_cell = g_naming_cell;  /* an import checks its module mid-statement */
   int ol = g_vm.line, osp = g_spans;
   size_t an = 0; char *al = alias_blocks(text, n, &an);
   g_src = g_src_base = al; g_end = al + an; g_vm.line = 1; g_vm.file = path; g_spans = is_main;
+  g_last_statement = 0;
+  g_spans = 0;  /* a first read, for the names the file defines (see declare_global) */
+  for (;;) {
+    skip_ws(1);
+    if (g_src >= g_end) break;
+    const char *start = g_src;
+    ReadStmt r = { 0, src_off() };
+    if (try_body(read_stmt_body, &r, 0)) declare_statement(r.stmt); else g_src = resync_point(start);
+  }
+  g_src = al; g_vm.line = 1; g_spans = is_main;
   for (;;) {
     skip_ws(1);
     if (g_src >= g_end) break;
@@ -5435,31 +5909,693 @@ static void check_text(const char *text, size_t n, const char *path, int is_main
       g_vm.line = 1; for (const char *p = g_src_base; p < g_src; p++) if (*p == '\n' || *p == SOFT_NL) g_vm.line++;
       continue;
     }
-    if (is_main && IS(r.stmt, PAIR) && HEAD(r.stmt) == s_let && TAIL(r.stmt) != EMPTY && IS(SECOND(r.stmt), SYM)) {
-      int lk = classify_let_stmt(r.stmt, 0);
-      if (lk == ST_LET_VAL || lk == ST_LET_FN) {
-        V nm = SECOND(r.stmt);
-        V sy[4] = { perm_str(S_SYM(nm)->text, LEN(nm)), INT(ss), INT(r.end), sym(lk == ST_LET_FN ? "function" : "variable") };
-        plist_add(&g_syms_out, plist_arr(sy, 4));
+    List one = { EMPTY, EMPTY };  /* `.a .b .c` on one line: one statement each, as read_block does */
+    int all_dots = IS(r.stmt, PAIR);
+    for (V l = r.stmt; all_dots && l != EMPTY; l = TAIL(l)) all_dots = is_dot_name(HEAD(l));
+    if (all_dots) for (V l = r.stmt; l != EMPTY; l = TAIL(l)) {
+      uint32_t s, e; plist_add(&one, HEAD(l)); if (span_get(l, &s, &e)) span_put(one.last, s, e);
+    } else { plist_add(&one, r.stmt); span_put(one.last, ss, r.end); }
+    for (V h = one.first; h != EMPTY; h = TAIL(h)) {
+      V st = HEAD(h);
+      g_last_statement = st;
+      uint32_t s = ss, e = r.end; span_get(h, &s, &e);
+      if (is_main) {
+        plist_add(&g_main_stmts, st); span_put(g_main_stmts.last, s, e);
+        if (IS(st, PAIR) && HEAD(st) == s_let && TAIL(st) != EMPTY && IS(SECOND(st), SYM)) {
+          int lk = classify_let_stmt(st, 0);
+          if (lk == ST_LET_VAL || lk == ST_LET_FN) {
+            V nm = SECOND(st);
+            V sy[4] = { perm_str(S_SYM(nm)->text, LEN(nm)), INT(s), INT(e), sym(lk == ST_LET_FN ? "function" : "variable") };
+            plist_add(&g_syms_out, plist_arr(sy, 4));
+          }
+        }
       }
+      int ln = g_vm.line;
+      g_form_depth = form_depth; g_naming_cell = 0;  /* a failed statement leaves nothing behind */
+      check_try(check_stmt_body, &h);
+      g_vm.line = ln;
     }
-    int ln = g_vm.line;
-    check_try(check_stmt_body, &r.stmt);
-    g_vm.line = ln;
   }
   free(al);
   g_src = os; g_end = oe; g_src_base = ob; g_vm.file = of; g_vm.line = ol; g_spans = osp;
+  g_form_depth = form_depth; g_naming_cell = naming_cell;
 }
+/* The name a top-level statement binds, used to read a module's public fields statically. */
+static V last_segment(V path_sym) { const char *t = strrchr(S_SYM(path_sym)->text, '.') + 1; return intern(t, strlen(t)); }
+/* The cell holding the name a statement binds, or 0: `x = ..`, `f (..) = ..`, `.x`. */
+static V statement_binding(V holder) {
+  V st = HEAD(holder);
+  if (is_dot_name(st)) return holder;
+  if (IS(st, PAIR) && HEAD(st) == s_let && TAIL(st) != EMPTY && IS(SECOND(st), SYM) && list_len(st) >= 3) return TAIL(st);
+  return 0;
+}
+static V bound_name(V binding) { V v = HEAD(binding); return is_dot_name(v) ? last_segment(v) : v; }
+
+/* ---- The editor's answers: lookups in the compiler's NameFacts ---- */
+static char *module_source(const char *name, const char *from, size_t *n, char **key, char **path, int required);
+static V binding_of(NameFact *f) {  /* the cell that declares what `f` means, in this file, or 0 */
+  if (!f) return 0;
+  switch (f->kind) {
+    case NAME_DEFINITION: case NAME_PARAMETER: return f->cell;
+    case NAME_LOCAL: case NAME_CAPTURED: case NAME_MACRO:
+      if (f->decl >= 0 && f->decl < g_ndecls) return g_decl_cells[f->decl];
+      return f->global ? global_definition(f->global) : 0;
+    case NAME_SELF: return g_fn_cells ? g_fn_cells[f->fn_id] : 0;
+    case NAME_GLOBAL: return f->global ? global_definition(f->global) : 0;
+    default: return 0;
+  }
+}
+/* What a definition re-binds (`.x` in a block is x = x: the x around it), or 0. */
+static V of_binding(NameFact *f) {
+  if (!f || !f->of_kind) return 0;
+  NameFact use = { .kind = f->of_kind, .decl = f->of_decl, .global = f->of_global, .fn_id = f->of_fn_id };
+  return binding_of(&use);
+}
+/* Where module `name` lives, and the span of its top-level definition of `field` (if any). */
+static int module_location(const char *name, V field, char **file, uint32_t *s, uint32_t *e) {
+  size_t n = 0; char *key = 0, *path = 0;
+  char *text = module_source(name, g_check_path, &n, &key, &path, 0);
+  if (!text) return 0;
+  free(path);
+  if (!strncmp(key, "loader:", 7)) { free(text); free(key); return 0; }
+  *file = key; *s = *e = 0;
+  if (field) {
+    const char *os = g_src, *oe = g_end, *ob = g_src_base; int osp = g_spans, ol = g_vm.line;
+    size_t an = 0; char *al = alias_blocks(text, n, &an);
+    g_src = g_src_base = al; g_end = al + an; g_spans = 1;
+    for (int found = 0; !found;) {
+      skip_ws(1);
+      if (g_src >= g_end) break;
+      const char *start = g_src;
+      ReadStmt r = { 0, src_off() };
+      if (!check_try(read_stmt_body, &r)) { g_src = resync_point(start); continue; }
+      List holder = { EMPTY, EMPTY }; plist_add(&holder, r.stmt);
+      V b = statement_binding(holder.first);
+      if (b && bound_name(b) == field) {
+        if (b == holder.first) { *s = (uint32_t)(start - al); *e = r.end; } else span_get(b, s, e);
+        found = 1;
+      }
+    }
+    free(al);
+    g_src = os; g_end = oe; g_src_base = ob; g_spans = osp; g_vm.line = ol;
+  }
+  free(text);
+  return 1;
+}
+static const char *module_of_value(V v) {  /* the imported module whose value is `v` */
+  for (size_t i = 0; i < g_nmods; i++) if (g_mods[i].value == v && !g_mods[i].loading) return g_mods[i].path;
+  return 0;
+}
+/* The span of just the name in a cell: `x`, or the x of `.x` / `.mods.x`. */
+static int name_span(V cell, uint32_t *s, uint32_t *e) {
+  if (!span_get(cell, s, e)) return 0;
+  V v = HEAD(cell);
+  if (IS(v, SYM) && is_dot_name(v)) { *s = *e - (uint32_t)LEN(bound_name(cell)); }
+  return 1;
+}
+static V location(const char *file, uint32_t s, uint32_t e) {
+  V r[3] = { perm_str(file, strlen(file)), INT(s), INT(e) };
+  return plist_arr(r, 3);
+}
+/* Definition of the name at `cell`: ("file" start end), or nil. */
+static V definition_answer(V cell) {
+  NameFact *f = fact_get(cell);
+  if (!f) return NIL;
+  uint32_t s, e; char *file = 0;
+  V b = of_binding(f) ? of_binding(f) : binding_of(f);  /* `.x`: the x it exports */
+  if (b && name_span(b, &s, &e)) return location(g_check_path, s, e);
+  if (f->kind == NAME_MODULE) {
+    const char *rest = S_SYM(HEAD(cell))->text + 1 + LEN(f->module);  /* .mods.vec.add: after "mods/vec" */
+    V field = 0;
+    if (*rest == '.') { const char *q = strchr(rest + 1, '.'); field = intern(rest + 1, q ? (size_t)(q - rest - 1) : strlen(rest + 1)); }
+    if (module_location(TEXT(f->module), field, &file, &s, &e)) { V r = location(file, s, e); free(file); return r; }
+  }
+  if (f->kind == NAME_FIELD) {  /* v.field: v's value, when it is a module */
+    NameFact *base = fact_get(f->base);
+    V value = base && base->global ? base->global->value : 0;
+    const char *module = value ? module_of_value(value) : 0;
+    if (module && module_location(module, HEAD(cell), &file, &s, &e)) { V r = location(file, s, e); free(file); return r; }
+  }
+  return NIL;
+}
+/* An export `.x` among the references of the x it takes: (start end before after edit_start
+ * edit_end). start end is the name, as for any reference; a rename writes before + new name +
+ * after over edit_start..edit_end (the whole `.x`) and keeps the field named x: `x = width`.
+ * Other statements after it on the same line (`{ .x .y }`) move to a line of their own. */
+static V export_reference(V name, uint32_t name_s, uint32_t name_e, uint32_t s, uint32_t e) {
+  const char *t = g_check_text;
+  size_t ls = s; while (ls > 0 && t[ls - 1] != '\n') ls--;
+  size_t indent = ls; while (indent < s && (t[indent] == ' ' || t[indent] == '\t')) indent++;
+  size_t k = e; while (k < g_check_len && (t[k] == ' ' || t[k] == '\t')) k++;
+  int more = k < g_check_len && t[k] != '\n' && t[k] != '}' && t[k] != ';';
+  char before[256], after[256];
+  snprintf(before, sizeof before, "%s = ", S_SYM(name)->text);
+  after[0] = 0;
+  if (more) snprintf(after, sizeof after, "\n%.*s", (int)(indent - ls), t + ls);
+  V r[6] = { INT(name_s), INT(name_e), perm_str(before, strlen(before)), perm_str(after, strlen(after)),
+             INT(s), INT(more ? k : e) };
+  return plist_arr(r, 6);
+}
+/* Every place in this file that means the same declaration as `cell`: ((start end) ...), an
+ * export with how a rename rewrites it (see export_reference). */
+static V references_answer(V cell) {
+  NameFact *at = fact_get(cell);
+  V target = of_binding(at) ? of_binding(at) : binding_of(at);
+  List out = { EMPTY, EMPTY };
+  if (!target) return EMPTY;
+  for (size_t i = 0; i < g_facts_cap; i++) {
+    NameFact *f = &g_facts[i];
+    uint32_t s, e;
+    if (!f->cell || (binding_of(f) != target && of_binding(f) != target) || !name_span(f->cell, &s, &e)) continue;
+    V export_name = binding_of(f) != target ? bound_name(f->cell) : 0;
+    uint32_t ts, te;
+    if (export_name && is_dot_name(HEAD(f->cell)) && span_get(f->cell, &ts, &te)) {
+      plist_add(&out, export_reference(export_name, s, e, ts, te));
+      continue;
+    }
+    V r[2] = { INT(s), INT(e) };
+    plist_add(&out, plist_arr(r, 2));
+  }
+  return out.first;
+}
+
+/* ---- Coloring: each fact's kind as a role; literals by value; comments from the text ---- */
+static int span_text_is(V cell, const char *text) {  /* sugar ([ -> %vector, { -> =) isn't the name */
+  uint32_t s, e;
+  return span_get(cell, &s, &e) && e - s == strlen(text) && !memcmp(g_check_text + s, text, e - s);
+}
+static int is_operator_name(const char *t) { return !isalnum((unsigned char)t[0]) && t[0] != '_' && t[0] != '.'; }
+static const char *fact_role(NameFact *f) {
+  V v = HEAD(f->cell);
+  if (!IS(v, SYM) || !span_text_is(f->cell, S_SYM(v)->text)) {
+    if (f->kind == NAME_DEFINITION && IS(v, SYM) && is_dot_name(v)) return "variable";  /* `.x` binds x */
+    if (f->kind == NAME_SPECIAL && v == s_quote && span_text_is(f->cell, "'")) return "keyword";  /* 'x */
+    return 0;
+  }
+  switch (f->kind) {
+    case NAME_DEFINITION: {
+      if (g_fn_cells) for (int i = 0; i < MAX_FNS; i++) if (g_fn_cells[i] == f->cell) return "function";
+      return "variable";
+    }
+    case NAME_PARAMETER: return "parameter";
+    case NAME_CAPTURED:  return "captured";
+    case NAME_SPECIAL:   return "keyword";
+    case NAME_MACRO:     return "macro";
+    case NAME_MODULE:    return "namespace";
+    case NAME_PRIMITIVE: return is_operator_name(S_SYM(v)->text) ? "operator" : f->call ? "primitive" : 0;
+    case NAME_GLOBAL: case NAME_LOCAL: case NAME_SELF:
+      if (f->call) return "call";
+      return f->global && f->global->value && module_of_value(f->global->value) ? "namespace" : 0;
+    default: return 0;
+  }
+}
+typedef struct { uint32_t s, e; const char *role; } Token;
+static int token_order(const void *a, const void *b) { const Token *x = a, *y = b; return (x->s > y->s) - (x->s < y->s); }
+/* Every colored span: ((start end role) ...), sorted, one line each (as LSP wants). */
+static V semantic_tokens(void) {
+  size_t n = 0, cap = 1024; Token *t = malloc(cap * sizeof *t);
+#define ADD(S, E, R) do { if (n == cap) t = realloc(t, (cap *= 2) * sizeof *t); t[n++] = (Token){ (S), (E), (R) }; } while (0)
+  for (size_t i = 0; i < g_facts_cap; i++) {
+    NameFact *f = &g_facts[i]; uint32_t s, e;
+    const char *role = f->cell ? fact_role(f) : 0;
+    if (role && name_span(f->cell, &s, &e)) ADD(s, e, role);
+    uint32_t ps, pe;  /* `.mods.parity`: the module path in front of the name it binds */
+    if (role && f->kind == NAME_DEFINITION && f->module && span_get(f->cell, &ps, &pe) && s > ps + 1) ADD(ps, s - 1, "namespace");
+  }
+  for (size_t i = 0; i < g_span_cap; i++) {  /* literals: the value says what it is */
+    Span *sp = &g_span_tab[i];
+    if (!sp->cell || fact_get(sp->cell)) continue;
+    V v = HEAD(sp->cell);
+    const char *role = IS(v, STR) ? "string" : (IS_INT(v) || IS(v, FLT)) ? "number"
+                     : (v == NIL && span_text_is(sp->cell, "nil")) || (v == TRUE && span_text_is(sp->cell, "true"))
+                       || (v == FALSE && span_text_is(sp->cell, "false")) ? "constant" : 0;
+    if (role) ADD(sp->start, sp->end, role);
+  }
+  const char *x = g_check_text; size_t len = g_check_len;  /* comments: `;` to end of line, outside strings */
+  for (size_t i = 0; i < len; i++) {
+    if (x[i] == '"') { for (i++; i < len && x[i] != '"'; i++) if (x[i] == '\\') i++; continue; }
+    if (x[i] == ';') { size_t j = i; while (j < len && x[j] != '\n') j++; ADD((uint32_t)i, (uint32_t)j, "comment"); i = j; }
+  }
+#undef ADD
+  qsort(t, n, sizeof *t, token_order);
+  List out = { EMPTY, EMPTY };
+  uint32_t last_end = 0;
+  for (size_t k = 0; k < n; k++) {
+    uint32_t s = t[k].s, e = t[k].e;
+    if (s < last_end) continue;  /* never overlap */
+    last_end = e;
+    for (uint32_t i = s; i <= e; i++)
+      if (i == e || x[i] == '\n') {
+        if (i > s) { V r[3] = { INT(s), INT(i), sym(t[k].role) }; plist_add(&out, plist_arr(r, 3)); }
+        s = i + 1;
+      }
+  }
+  free(t);
+  return out.first;
+}
+
+/* ---- Completion: the scope the compiler saw at the cursor, and real values for `x.` ---- */
+static int is_path_char(char ch) { return isalnum((unsigned char)ch) || (ch && strchr("_?!.", ch)); }
+static void add_completion(List *out, const char *label, size_t n, const char *kind, const char *partial) {
+  size_t pl = strlen(partial);
+  if (!n || label[0] == '%' || n < pl || memcmp(label, partial, pl)) return;
+  for (V l = out->first; l != EMPTY; l = TAIL(l)) if (LEN(HEAD(HEAD(l))) == n && !memcmp(TEXT(HEAD(HEAD(l))), label, n)) return;
+  V item[2] = { perm_str(label, n), sym(kind) };
+  plist_add(out, plist_arr(item, 2));
+}
+static void complete_fields(List *out, V value, const char *partial) {
+  if (!IS(value, FN)) return;
+  Fn *f = FN_OF(value);
+  for (int i = 0; i < f->n_fields; i++)
+    add_completion(out, S_SYM(f->env_names[i])->text, LEN(f->env_names[i]), IS(UPVAL(value, (size_t)i), FN) ? "function" : "field", partial);
+}
+static void complete_modules(List *out, const char *sub, const char *partial) {  /* *.cosl and folders */
+#ifndef __wasm__
+  const char *slash = strrchr(g_check_path, '/');
+  char here[4096], dir[4096];
+  snprintf(here, sizeof here, "%.*s", slash ? (int)(slash - g_check_path) : 1, slash ? g_check_path : ".");
+  for (size_t d = 0; d < 1 + g_nload_path; d++) {
+    snprintf(dir, sizeof dir, "%s%s%s", d == 0 ? here : g_load_path[d - 1], *sub ? "/" : "", sub);
+    DIR *dh = opendir(dir);
+    if (!dh) continue;
+    for (struct dirent *e; (e = readdir(dh));) {
+      size_t n = strlen(e->d_name); char full[8192]; struct stat st;
+      if (e->d_name[0] == '.') continue;
+      if (n > 5 && !strcmp(e->d_name + n - 5, ".cosl")) { add_completion(out, e->d_name, n - 5, "module", partial); continue; }
+      snprintf(full, sizeof full, "%s/%s", dir, e->d_name);
+      if (stat(full, &st) == 0 && S_ISDIR(st.st_mode)) add_completion(out, e->d_name, n, "folder", partial);
+    }
+    closedir(dh);
+  }
+#else
+  (void)out; (void)sub; (void)partial;
+#endif
+}
+/* (("label" kind) ...) for the text just before `at`. */
+static V completion_answer(int64_t at) {
+  List out = { EMPTY, EMPTY };
+  const char *t = g_check_text;
+  int64_t start = at;
+  while (start > 0 && is_path_char(t[start - 1])) start--;
+  char token[1024]; size_t tn = (size_t)(at - start) < sizeof token - 1 ? (size_t)(at - start) : sizeof token - 1;
+  memcpy(token, t + start, tn); token[tn] = 0;
+  int piped = start > 0 && t[start - 1] == ':';
+  char *dot = strrchr(token, '.');
+  const char *partial = dot ? dot + 1 : token;
+  if (dot && dot != token) {                         /* base.partial: the fields of base's value */
+    *dot = 0;
+    if (token[0] == '.') {
+      char name[1024]; snprintf(name, sizeof name, "%s", token + 1);
+      for (char *p = name; *p; p++) if (*p == '.') *p = '/';
+      V ns = import_module_named(name, 0);
+      if (ns) complete_fields(&out, ns, partial); else complete_modules(&out, name, partial);
+    } else {
+      V base = intern(token, strlen(token));
+      if (S_SYM(base)->cell && S_SYM(base)->cell->value) complete_fields(&out, S_SYM(base)->cell->value, partial);
+    }
+    return out.first;
+  }
+  if (!piped) for (V l = g_scope_names ? g_scope_names : EMPTY; l != EMPTY; l = TAIL(l))
+    add_completion(&out, S_SYM(HEAD(l))->text, LEN(HEAD(l)), "variable", partial);
+  for (int i = 0; i < 65536; i++) {
+    V v = atomic_load(&g_syms[i]);
+    if (!v || !S_SYM(v)->cell || !(S_SYM(v)->cell->value || S_SYM(v)->cell->lazy)) continue;
+    int is_function = IS(S_SYM(v)->cell->value, FN);
+    if (!piped || is_function) add_completion(&out, S_SYM(v)->text, LEN(v), is_function ? "function" : "variable", partial);
+  }
+  for (int p = 0; p < NPRIMS; p++) add_completion(&out, g_prims[p].name, strlen(g_prims[p].name), "function", partial);
+  if (dot == token) complete_modules(&out, "", partial);  /* .partial: also modules next to this file */
+  return out.first;
+}
+
+/* ---- hover documentation: the name under the cursor, in words ----
+ * One source per kind of name: a function written in COSL (the prelude, a module, this file)
+ * is documented by the comment lines just above its definition; a primitive by g_prim_docs; a
+ * special form by special_doc; a local by what the compiler knows of it (see hover_doc). */
+static const char *special_doc(V head) {
+  if (head == s_let) return "name = value   name (params) = body   (params) = body\n"
+    "Binds a name: to a value, to a function, or (with no name) makes a function. In a block it is a local. "
+    "`.x` alone is `x = x` from the enclosing scope, and in a `{ }` block exports `x` as a field.";
+  if (head == s_if) return "if test { then } else { otherwise }\n"
+    "`then` when `test` is neither nil nor false, else `otherwise` (nil when there is none).";
+  if (head == s_do) return "{ statement ... }\n"
+    "A block: its statements run in order, and its value is the last one's. When it ends with bindings it is a namespace: "
+    "`{ .x .y }`, whose fields `o.x` reads.";
+  if (head == s_quote) return "quote(e)   'e\n"
+    "The code `e` itself, as data, not run: a name, a list, a whole block. A macro's parameter written `quote(p)` "
+    "receives its argument this way: this is COSL's metaprogramming.";
+  if (head == s_dot) return "o.x   .x   .mods.vec\n"
+    "Field `x` of the namespace `o` (a `{ }` block, a module, a closure). `.x` alone is the `x` the enclosing scope sees; "
+    "`.mods.vec` is the module mods/vec, found next to this file or on COSL_PATH.";
+  if (head == s_and) return "a and b\n`b`, if `a` is true (neither nil nor false); else `a`, without evaluating `b`.";
+  if (head == s_or) return "a or b\n`a`, if it is true; else `b` (evaluated only then).";
+  if (head == s_import) return "v = import \"name\"   import \"name\"\n"
+    "Loads a module once: binds its value, or puts its fields here. Found by the host's loaders, then next to this file, "
+    "then on COSL_PATH; the module's last expression is its value, else all its definitions.";
+  if (head == s_defer) return "defer expression\n"
+    "Runs `expression` when the enclosing function returns (at top level: when the program ends). For cleanup: `defer close(f)`.";
+  if (head == s_amp) return "(a & rest) = ...\nIn parameters: `rest` takes all the remaining arguments, as a list.";
+  return 0;
+}
+/* "first line\nrest": the first line as code, the rest as text. */
+static void put_usage_doc(FILE *out, const char *doc) {
+  const char *nl = strchr(doc, '\n');
+  fprintf(out, "```lisp\n%.*s\n```\n%s", (int)(nl ? nl - doc : (ptrdiff_t)strlen(doc)), doc, nl ? nl + 1 : "");
+}
+/* The comment lines just above the line at `at` in `text`, and that line: a definition's doc.
+ * In the prelude (`prelude`), the first comment line is the usage, the rest the explanation. */
+static void put_definition_doc(FILE *out, const char *text, size_t n, size_t at, int prelude) {
+  size_t ls = at; while (ls > 0 && text[ls - 1] != '\n') ls--;
+  size_t le = at; while (le < n && text[le] != '\n') le++;
+  size_t top = ls;  /* the comment block starts here */
+  for (;;) {
+    if (top == 0) break;
+    size_t ps = top - 1; while (ps > 0 && text[ps - 1] != '\n') ps--;
+    size_t k = ps; while (k < top && (text[k] == ' ' || text[k] == '\t')) k++;
+    if (k >= top - 1 || text[k] != ';') break;
+    top = ps;
+  }
+  int first = 1;
+  if (!prelude) {
+    size_t se = le;  /* the definition line, to its body */
+    for (size_t k = ls; k + 1 < le; k++) if (text[k] == ' ' && text[k + 1] == '{') { se = k; break; }
+    while (se > ls && (text[se - 1] == ' ' || text[se - 1] == '=')) se--;
+    if (se - ls > 120) se = ls + 120;
+    fprintf(out, "```lisp\n%.*s\n```\n", (int)(se - ls), text + ls);
+    first = 0;
+  }
+  for (size_t l = top; l < ls;) {
+    size_t e = l; while (e < ls && text[e] != '\n') e++;
+    size_t k = l; while (k < e && (text[k] == ' ' || text[k] == '\t')) k++;
+    k++; if (k < e && text[k] == ' ') k++;  /* past "; " */
+    if (first) { fprintf(out, "```lisp\n%.*s\n```\n", (int)(e - k), text + k); first = 0; }
+    else fprintf(out, "%.*s\n", (int)(e - k), text + k);
+    l = e + 1;
+  }
+}
+/* The doc of a prelude definition named `name`: its comment lines (0 if it has none). */
+static const char *prelude_text(void);
+static int prelude_doc(FILE *out, const char *name) {
+  const char *prelude = prelude_text();
+  size_t len = strlen(name);
+  for (const char *p = prelude; (p = strstr(p, "\n= ")); p++)
+    if (!strncmp(p + 3, name, len) && (p[3 + len] == ' ' || p[3 + len] == '(')) {
+      size_t at = (size_t)(p + 1 - prelude), above = at - 1;
+      while (above > 0 && prelude[above - 1] != '\n') above--;
+      if (prelude[above] != ';') return 0;
+      put_definition_doc(out, prelude, strlen(prelude), at, 1);
+      return 1;
+    }
+  return 0;
+}
+/* Where a name in this file is bound: "bound on line 12: `x = f(y)`". */
+static void put_binding_line(FILE *out, V decl) {
+  uint32_t s, e;
+  if (!decl || !span_get(decl, &s, &e)) return;
+  int line = 1; for (uint32_t k = 0; k < s && k < g_check_len; k++) line += g_check_text[k] == '\n';
+  size_t ls = s; while (ls > 0 && g_check_text[ls - 1] != '\n') ls--;
+  size_t le = s; while (le < g_check_len && g_check_text[le] != '\n') le++;
+  while (ls < le && (g_check_text[ls] == ' ' || g_check_text[ls] == '\t')) ls++;
+  fprintf(out, "bound on line %d: `%.*s`\n", line, (int)(le - ls > 100 ? 100 : le - ls), g_check_text + ls);
+}
+/* A doc at a ("file" start end) location: this file, or another one read from disk. */
+static int put_location_doc(FILE *out, V loc) {
+  if (!IS(loc, PAIR)) return 0;
+  const char *file = TEXT(HEAD(loc));
+  size_t at = (size_t)NUM(SECOND(loc));
+  if (!strcmp(file, g_check_path)) { put_definition_doc(out, g_check_text, g_check_len, at, 0); return 1; }
+  size_t n; char *text = slurp_file(file, &n);
+  if (!text) return 0;
+  if (at <= n) put_definition_doc(out, text, n, at, 0);
+  free(text);
+  return 1;
+}
+/* A module's doc: the comment lines its file starts with. */
+static void put_module_doc(FILE *out, V value) {
+  const char *module = value ? module_of_value(value) : 0;
+  char *file = 0; uint32_t s, e;
+  if (!module || !module_location(module, 0, &file, &s, &e)) return;
+  size_t n; char *text = slurp_file(file, &n);
+  free(file);
+  if (!text) return;
+  size_t k = 0;
+  if (k < n && text[k] == ';') fputs("\n", out);
+  while (k < n && text[k] == ';') {
+    size_t e2 = k; while (e2 < n && text[e2] != '\n') e2++;
+    size_t b = k + 1; if (b < e2 && text[b] == ' ') b++;
+    fprintf(out, "%.*s\n", (int)(e2 - b), text + b);
+    k = e2 + 1;
+  }
+  free(text);
+}
+/* What hover says about the name in `cell` (markdown, malloc'd), or 0. */
+static char *hover_doc(V cell) {
+  NameFact *f = fact_get(cell);
+  if (!f) return 0;
+  char *buf = 0; size_t len = 0;
+  FILE *out = open_memstream(&buf, &len);
+  V name = HEAD(cell);
+  const char *text = IS(name, SYM) ? S_SYM(name)->text : "";
+  int said = 1;
+  switch (f->kind) {
+    case NAME_PRIMITIVE: {
+      int p = IS(name, SYM) ? S_SYM(name)->prim : -1;
+      if (p >= 0 && g_prim_docs[p]) put_usage_doc(out, g_prim_docs[p]); else said = 0;
+      break;
+    }
+    case NAME_SPECIAL: {
+      const char *d = special_doc(name);
+      if (d) put_usage_doc(out, d); else said = 0;
+      break;
+    }
+    case NAME_PARAMETER: fprintf(out, "`%s`: a parameter of this function.\n", text); break;
+    case NAME_LOCAL: fprintf(out, "`%s`: a local of this function.\n", text); put_binding_line(out, binding_of(f)); break;
+    case NAME_CAPTURED: fprintf(out, "`%s`: captured from an outer function (closures keep what they use).\n", text); put_binding_line(out, binding_of(f)); break;
+    case NAME_SELF: fprintf(out, "`%s`: this function itself (a recursive call).\n", text); break;
+    case NAME_DEFINITION:
+      if (f->of_kind) {  /* `.x`: defines the field x, from the x around it */
+        static const char *const what[] = { [NAME_LOCAL] = "a local", [NAME_CAPTURED] = "captured from an outer function",
+                                            [NAME_SELF] = "this function", [NAME_GLOBAL] = "the top-level" };
+        V x = bound_name(cell);
+        NameFact *bound = fact_get(of_binding(f));
+        const char *it = (bound && bound->kind == NAME_PARAMETER) ? "a parameter" : what[f->of_kind];
+        fprintf(out, "`.%s`: `%s = %s`, so `%s` is a field of this block; the `%s` it takes is %s%s.\n",
+                S_SYM(x)->text, S_SYM(x)->text, S_SYM(x)->text, S_SYM(x)->text, S_SYM(x)->text,
+                it, f->of_kind == NAME_GLOBAL ? " definition" : "");
+        put_binding_line(out, of_binding(f));
+      } else if (IS(name, SYM) && global_definition(cell_of(bound_name(cell))) == cell) {
+        said = put_location_doc(out, definition_answer(cell));
+        if (said) put_module_doc(out, cell_of(bound_name(cell))->value);
+      }
+      else fprintf(out, "`%s`: a local, bound here.\n", text);
+      break;
+    default: {  /* a global, a macro, a field, a module path: wherever it is defined */
+      V loc = definition_answer(cell);
+      said = put_location_doc(out, loc);
+      if (said && f->global) put_module_doc(out, f->global->value);
+      if (!said && IS(name, SYM)) said = prelude_doc(out, text);
+      if (!said) {  /* a field of a prelude namespace (io.read_line), or a value: its function's own doc */
+        V v = 0;
+        if (f->kind == NAME_FIELD) {
+          NameFact *base = fact_get(f->base);
+          V ns = base && base->global ? base->global->value : 0;
+          if (IS(ns, FN)) for (int i = FN_OF(ns)->n_fields - 1; i >= 0 && !v; i--) if (FN_OF(ns)->env_names[i] == name) v = UPVAL(ns, i);
+        } else if (f->global) v = f->global->value;
+        if (IS(v, FN) && FN_OF(v)->name) {
+          V fn_name = FN_OF(v)->name;
+          int p = S_SYM(fn_name)->prim;
+          if (p >= 0 && g_prim_docs[p]) { put_usage_doc(out, g_prim_docs[p]); said = 1; }
+          else said = prelude_doc(out, S_SYM(fn_name)->text);
+        }
+      }
+    }
+  }
+  fclose(out);
+  if (!said || !len) { free(buf); return 0; }
+  return buf;
+}
+
+/* ---- hover: the form under the cursor, and its residual once the file has run.
+ * The file runs for real, in a fresh world, in a process of its own (stdin and stdout on
+ * /dev/null): out of fuel it stops where it is, and a crash costs only the hover.
+ * Then every subform whose names are all globals (and that has no side effect of its own) is
+ * replaced by its value; code that depends on parameters or locals stays code. */
+static void fresh_world(void) {  /* exactly the prelude's definitions; imports load anew */
+  for (int i = 0; i < 65536; i++) {
+    V v = atomic_load(&g_syms[i]);
+    if (v) S_SYM(v)->cell = g_prelude_cells ? g_prelude_cells[i] : 0;
+  }
+  g_nmods = 0;
+}
+typedef struct { const char *text; size_t n; } Source;
+static void run_source_body(void *p) { Source *s = p; load_source(s->text, s->n, 0); }
+static sigjmp_buf g_run_stopped;
+static void stop_running(int sig) { (void)sig; siglongjmp(g_run_stopped, 1); }
+/* Fuel: what the language server lets one analysis spend, in milliseconds of CPU time
+ * (ITIMER_PROF), so a busy machine gives the same answers as an idle one. Time spent waiting
+ * (sleep, receive) burns it ten times slower. An empty tank raises SIGPROF, or SIGALRM. */
+static void fill_fuel(int64_t ms) {
+  if (ms < 1) ms = 1;
+  struct itimerval t = { { 0, 0 }, { (time_t)(ms / 1000), (suseconds_t)(ms % 1000 * 1000) } };
+  setitimer(ITIMER_PROF, &t, 0);
+  alarm((unsigned)((ms * 10 + 999) / 1000));
+}
+static int64_t fuel_left(void) {
+  struct itimerval t;
+  getitimer(ITIMER_PROF, &t);
+  return (int64_t)t.it_value.tv_sec * 1000 + t.it_value.tv_usec / 1000;
+}
+static int out_of_fuel(int status) { return WIFSIGNALED(status) && (WTERMSIG(status) == SIGPROF || WTERMSIG(status) == SIGALRM); }
+static int is_known_cell(V cell);
+static int is_known_form(V form) {  /* every name in it means a global, and running it has no effect */
+  V head = HEAD(form);
+  NameFact *f = fact_get(form);
+  if (f && f->kind == NAME_PRIMITIVE && (g_prims[S_SYM(head)->prim].flags & PF_EFFECT)) return 0;
+  for (V c = form; IS(c, PAIR); c = TAIL(c)) if (!is_known_cell(c)) return 0;
+  return 1;
+}
+static int is_known_cell(V cell) {
+  V v = HEAD(cell);
+  if (IS(v, PAIR)) return is_known_form(v);
+  NameFact *f = IS(v, SYM) ? fact_get(cell) : 0;
+  if (!f) return 1;
+  int k = f->kind;
+  return k != NAME_LOCAL && k != NAME_CAPTURED && k != NAME_SELF && k != NAME_DEFINITION && k != NAME_PARAMETER;
+}
+typedef struct { V form, value; } Evaluation;
+static void evaluate_body(void *p) {
+  Evaluation *ev = p;
+  ev->value = run_closure(make_closed_fn(0, EMPTY, expand_form(0, ev->form)), EMPTY, 1);
+}
+static void show_into(FILE *out, V v) { g_vm.blen = 0; show_val(v, 1); fwrite(buf_text(), 1, g_vm.blen, out); }
+/* Writes the residual of `x` (the form or atom held by `cell`; `head` = it sits in call position). */
+static void residual(FILE *out, V x, V cell, int head) {
+  int known = IS(x, PAIR) ? is_known_form(x) : is_known_cell(cell);
+  Evaluation ev = { x, 0 };
+  if (!head && known && (IS(x, PAIR) || IS(x, SYM)) && try_body(evaluate_body, &ev, 0) && !IS(ev.value, FN)) {
+    if (IS(ev.value, SYM) || IS(ev.value, PAIR)) fputc('\'', out);  /* data, not code */
+    show_into(out, ev.value);
+    return;
+  }
+  if (!IS(x, PAIR)) { show_into(out, x); return; }
+  fputc('(', out);
+  for (V c = x; IS(c, PAIR); c = TAIL(c)) { if (c != x) fputc(' ', out); residual(out, HEAD(c), c, c == x); }
+  fputc(')', out);
+}
+static V hover_answer(const char *text, size_t n, const char *path, V shown, V cell) {
+  g_vm.blen = 0; show_val(shown, 1);
+  V form_text = perm_str(buf_text(), g_vm.blen);
+  int pfd[2];
+  if (g_diags.first != EMPTY || pipe(pfd) < 0) return form_text;  /* a file with problems doesn't run */
+  int64_t fuel = fuel_left();
+  alarm(0);  /* waiting for the run below is not this process's fuel */
+  fflush(stdout); fflush(stderr);
+  pid_t pid = fork();
+  if (pid < 0) { close(pfd[0]); close(pfd[1]); return form_text; }
+  if (pid == 0) {
+    close(pfd[0]);
+    int null = open("/dev/null", O_RDWR);
+    dup2(null, 0); dup2(null, 1); dup2(null, 2);
+    fresh_world();
+    g_checking = 0; g_spans = 0;
+    g_vm.file = path;
+    TaskCatch *catch = g_task_catch;
+    signal(SIGPROF, stop_running); signal(SIGALRM, stop_running);  /* a file that runs on and on: */
+    fill_fuel(fuel / 2);                                             /* what it defined so far */
+    if (!sigsetjmp(g_run_stopped, 1)) try_body(run_source_body, &(Source){ text, n }, 0);
+    g_task_catch = catch;
+    signal(SIGPROF, SIG_DFL); signal(SIGALRM, SIG_DFL);  /* and a residual that runs on and on: */
+    fill_fuel(fuel - fuel / 2 + fuel_left());            /* no answer */
+    char *r = 0; size_t rl = 0;
+    FILE *out = open_memstream(&r, &rl);
+    residual(out, shown, cell, 0);
+    fclose(out);
+    for (size_t o = 0; o < rl;) { ssize_t w = write(pfd[1], r + o, rl - o); if (w <= 0) break; o += (size_t)w; }
+    _exit(0);
+  }
+  close(pfd[1]);
+  char buf[4096]; size_t len = 0; ssize_t r;
+  while ((r = read(pfd[0], buf + len, sizeof buf - 1 - len)) > 0 || (r < 0 && errno == EINTR)) if (r > 0) len += (size_t)r;
+  close(pfd[0]);
+  int st = 0; while (waitpid(pid, &st, 0) < 0 && errno == EINTR) {}
+  buf[len] = 0;
+  if (!WIFEXITED(st) || WEXITSTATUS(st) != 0 || !len || !strcmp(buf, TEXT(form_text))) return form_text;
+  g_vm.blen = 0; show_val(shown, 1); PUTS("\n; => "); PUTS(buf);
+  return perm_str(buf_text(), g_vm.blen);
+}
+
+/* The whole version graph of a program, compiled without running it: each top-level statement's
+ * entry version, then every version those compile into existence, until none is left. Version
+ * keys are static facts (the partial evaluator's), so nothing here needs a run; what a run adds
+ * later is fusion (hot loops) and promote. Returns the number of diagnostics (0: compiled). */
+static V check_source(const char *text, size_t n, const char *path, int64_t at);
+static SOME_BUILDS int aot_compile_graph(const char *text, size_t n, const char *path) {
+  g_aot = 1;
+  V res = check_source(text, n, path, -1);
+  g_aot = 0;
+  int problems = 0;
+  for (V l = HEAD(res); l != EMPTY; l = TAIL(l)) problems++;
+  if (problems) return problems;
+  for (size_t i = 0; i < g_naot_roots; i++) {
+    V root = g_aot_roots[i]; V none[1] = { 0 };
+    KeyFacts kf = entry_kf_for(FN_OF(root), root, none, 1);
+    version_for(FN_OF(root), 0, &kf);
+  }
+  for (uint32_t fused = 0;;) {
+    do {  /* compile every version, then the continuations its known calls return to; again */
+      for (uint32_t i = 1; i <= g_ts.nversions; i++) {
+        /* The partial evaluator folds the globals a version reads into its code, as the JIT
+         * does in a run: so first compute the lazy values it can reach (force_reachable). */
+        if (!g_vers[i]->compiled) { g_walk++; walk_fn(g_vers[i]->fn); }
+        ensure_compiled(g_vers[i]);
+      }
+    } while (link_static_returns());
+    /* Fuse every loop, as a run fuses the hot ones: with no run to measure, every compiled
+     * version counts as hot (g_static_profile), so the loops are the cycles of the graph.
+     * Fusing makes new versions (side exits), so compile again. */
+    g_static_profile = 1;
+    for (uint32_t i = 1; i <= g_ts.nversions; i++) {
+      Version *v = g_vers[i];
+      if (v->compiled && !v->is_loop && !v->instead) fuse_hot_loop(v);
+    }
+    g_static_profile = 0;
+    if (g_ts.nfused == fused) break;
+    fused = g_ts.nfused;
+  }
+  return 0;
+}
+/* What the static graph leaves to a run: returns whose kind or callee isn't known. */
+static SOME_BUILDS void aot_report(void) {
+  int linked = 0, unknown_kind = 0, closure_kind = 0, unknown_callee = 0;
+  for (int32_t eid = 0; eid < g_nexits; eid++) {
+    ExitDesc *ed = &g_exits[eid];
+    if (ed->kind != EX_RET || ed->err_or_arity != F_ANY) continue;  /* one per call site */
+    if (!ed->callee) { unknown_callee++; continue; }
+    int fn = 0;
+    g_kinds_walk++;
+    uint32_t kinds = return_kinds_of(ed->callee, &fn);
+    if (kinds & (1u << F_ANY)) unknown_kind++;
+    if (kinds & (1u << F_FN)) closure_kind++;
+    for (int fk = F_ANY + 1; fk < KINDS; fk++) if (ed->ret_row[fk] != g_exits[eid - F_ANY + fk].ret_row_exit) linked++;
+  }
+  printf("%zu roots, %u versions compiled without running; %d continuations linked ahead of time\n",
+         g_naot_roots, g_ts.nversions, linked);
+  printf("left to a run: %d call sites whose callee returns a kind not known statically, %d returning closures, %d calls to functions known only at run time\n",
+         unknown_kind, closure_kind, unknown_callee);
+}
+
 /* Checks one file's text; see the comment above for the shape of the result. */
 static V check_source(const char *text, size_t n, const char *path, int64_t at) {
   g_check_text = text; g_check_len = n; g_check_path = path;
-  g_diags = g_syms_out = (List){ EMPTY, EMPTY };
+  g_diags = g_syms_out = g_main_stmts = (List){ EMPTY, EMPTY };
   g_checking = 1; g_vm.number_lines = 1;
-  first_time_loaded(path);
+  g_vm.file = path;
+  g_complete_at = at; g_scope_names = 0;  /* queries below (completion, `.path` modules) search next to this file */
+  module_root(path);
   check_text(text, n, path, 1);
   for (size_t i = 0; i < g_nrefs; i++) {
     GlobalRef *r = &g_refs[i];
-    if (r->cell->value) continue;
+    if (r->cell->value || r->cell->lazy) continue;
     int dup = 0;
     for (size_t k = 0; k < i && !dup; k++) dup = g_refs[k].name == r->name && g_refs[k].line == r->line && g_refs[k].file == r->file;
     if (dup) continue;
@@ -5469,32 +6605,49 @@ static V check_source(const char *text, size_t n, const char *path, int64_t at) 
     add_diag(s, e, r->line, msg, r->file ? r->file : path);
   }
   g_checking = 0;
-  V hover = NIL;
+  V hover = NIL, definition = NIL, references = EMPTY, completions = EMPTY, hover_cell = 0, hover_shown = 0, name_cell = 0;
   if (at >= 0) {
-    uint32_t best = UINT32_MAX; V cell = 0;
+    uint32_t best = UINT32_MAX, best_name = UINT32_MAX; V cell = 0;
     for (size_t i = 0; i < g_span_cap; i++) {
       Span *sp = &g_span_tab[i];
-      if (sp->cell && sp->start <= at && at < sp->end && sp->end - sp->start < best) { best = sp->end - sp->start; cell = sp->cell; }
+      if (!sp->cell || sp->start > at || at >= sp->end) continue;
+      if (sp->end - sp->start < best) { best = sp->end - sp->start; cell = sp->cell; }
+      if (fact_get(sp->cell) && sp->end - sp->start < best_name) { best_name = sp->end - sp->start; name_cell = sp->cell; }
     }
+    if (name_cell) { definition = definition_answer(name_cell); references = references_answer(name_cell); }
+    if (at <= (int64_t)g_check_len) completions = completion_answer(at);
     if (cell) {
       /* A form's first cell *is* the form: hovering its head (an operator, `.`, `[`, a called
        * name) shows the whole desugared form rather than just the head symbol. */
-      V shown_v = HEAD(cell);
+      V shown_v = HEAD(cell), holder = cell;
       for (size_t i = 0; i < g_span_cap; i++)
-        if (g_span_tab[i].cell && HEAD(g_span_tab[i].cell) == cell) { shown_v = cell; break; }
-      g_vm.blen = 0; show_val(shown_v, 1); hover = perm_str(buf_text(), g_vm.blen);
+        if (g_span_tab[i].cell && HEAD(g_span_tab[i].cell) == cell) { shown_v = cell; holder = g_span_tab[i].cell; break; }
+      hover_cell = holder; hover_shown = shown_v;
     }
   }
-  V res[3] = { g_diags.first, g_syms_out.first, hover };
-  return plist_arr(res, 3);
+  V tokens = semantic_tokens();
+  if (hover_cell) {  /* markdown: what the name is (if anything is known), then the form and its residual */
+    char *doc = name_cell ? hover_doc(name_cell) : 0;
+    V form = hover_answer(text, n, path, hover_shown, hover_cell);
+    g_vm.blen = 0;
+    int just_the_name = doc && IS(HEAD(name_cell), SYM) && LEN(form) == LEN(HEAD(name_cell)) &&
+                        !memcmp(TEXT(form), S_SYM(HEAD(name_cell))->text, LEN(form));
+    if (doc) { PUTS(doc); free(doc); }
+    if (!just_the_name) { PUTS(g_vm.blen ? "\n```lisp\n" : "```lisp\n"); buf_put(TEXT(form), LEN(form)); PUTS("\n```"); }
+    hover = perm_str(buf_text(), g_vm.blen);
+  }
+  V res[7] = { g_diags.first, g_syms_out.first, hover, definition, references, completions, tokens };
+  return plist_arr(res, 7);
 }
 #endif
-/* analyze(text path at): check_source in a forked child, so neither its definitions nor its
- * memory (Fn ids, perm space) reach the caller, and a checker crash is only a diagnostic. */
+/* analyze(text path at fuel): check_source in a forked child, so neither its definitions nor its
+ * memory (Fn ids, perm space) reach the caller, a checker crash is only a diagnostic, and so is
+ * an analysis that runs out of fuel (macros and checked values that compute on and on). */
 static V rt_analyze(const V *a, const char *f, int ln, V *fp) {
   NEED(IS(a[0], STR), "analyze expects source text, got %s", shown(a[0]));
   NEED(IS(a[1], STR), "analyze expects a path string, got %s", shown(a[1]));
   NEED(IS_INT(a[2]), "analyze expects a byte offset (or -1), got %s", shown(a[2]));
+  NEED(IS_INT(a[3]) && NUM(a[3]) > 0, "analyze expects fuel in milliseconds, got %s", shown(a[3]));
 #ifdef __wasm__
   BAD("analyze is not available on wasm");
   return NIL;
@@ -5506,12 +6659,8 @@ static V rt_analyze(const V *a, const char *f, int ln, V *fp) {
   if (pid < 0) BAD("analyze: fork: %s", strerror(errno));
   if (pid == 0) {
     close(pfd[0]);
-    for (int i = 0; i < 65536; i++) {  /* a fresh world: exactly the prelude's definitions */
-      V v = atomic_load(&g_syms[i]);
-      if (v) S_SYM(v)->cell = g_prelude_cells ? g_prelude_cells[i] : 0;
-    }
-    for (size_t i = 0; i < g_vm.nloaded; i++) free(g_vm.loaded[i]);
-    g_vm.nloaded = 0;
+    fresh_world();
+    fill_fuel(NUM(a[3]));
     V res = check_source(TEXT(a[0]), LEN(a[0]), strdup(TEXT(a[1])), NUM(a[2]));
     g_vm.blen = 0; show_data(res, f, ln, fp);
     for (size_t o = 0; o < g_vm.blen;) { ssize_t w = write(pfd[1], g_vm.buf + o, g_vm.blen - o); if (w <= 0) break; o += (size_t)w; }
@@ -5530,10 +6679,12 @@ static V rt_analyze(const V *a, const char *f, int ln, V *fp) {
   int st = 0; while (waitpid(pid, &st, 0) < 0 && errno == EINTR) {}
   if (!WIFEXITED(st) || WEXITSTATUS(st) != 0 || !len) {
     free(out);
-    char msg[128]; snprintf(msg, sizeof msg, "checker crashed (%s %d)", WIFSIGNALED(st) ? "signal" : "status", WIFSIGNALED(st) ? WTERMSIG(st) : WEXITSTATUS(st));
-    V d[5] = { INT(0), INT(0), INT(1), str_a(msg, strlen(msg)), a[1] };
-    V dl = cons_a(cons_a(d[0], cons_a(d[1], cons_a(d[2], cons_a(d[3], cons_a(d[4], EMPTY))))), EMPTY);
-    return cons_a(dl, cons_a(EMPTY, cons_a(NIL, EMPTY)));
+    char msg[128];
+    if (out_of_fuel(st)) snprintf(msg, sizeof msg, "out of fuel: checking took more than %lld ms", (long long)NUM(a[3]));
+    else snprintf(msg, sizeof msg, "checker crashed (%s %d)", WIFSIGNALED(st) ? "signal" : "status", WIFSIGNALED(st) ? WTERMSIG(st) : WEXITSTATUS(st));
+    V d[5] = { INT(0), INT(0), INT(1), perm_str(msg, strlen(msg)), a[1] };  /* permanent, as dr_datum's */
+    V answer[3] = { pcons(plist_arr(d, 5), EMPTY), EMPTY, NIL };
+    return plist_arr(answer, 3);
   }
   DReader dr = { out, out, out + len };
   V v = dr_datum(&dr, f, ln, fp);
@@ -5542,36 +6693,274 @@ static V rt_analyze(const V *a, const char *f, int ln, V *fp) {
 #endif
 }
 
+/* ------------------------------------------------------------- Modules (`import`)
+ * Every file runs in its own top-level scope. Globals are one cell per symbol (Sym.cell), so a module
+ * runs in a fresh "world" where each symbol's cell is the prelude's; compiled code keeps the Cell
+ * pointers it resolved, so the module's functions keep seeing their own globals once the importer's
+ * world is restored. A file's value follows the block rule: if its last statement is an expression,
+ * that value (e.g. `{ .add .dot }`, keeping other definitions private); otherwise the namespace of
+ * all its top-level definitions, in order.
+ *   v = import "vec"     binds the module's value        import "vec"   splices its fields in here
+ * "vec" is looked up like Lua's `require`: the host's loaders (cosl_add_loader) first, then next to
+ * the importing file, then each COSL_PATH / cosl_add_path directory; ".cosl" may be left off.
+ * Each module runs once; importing it again gives the same value. A cycle is an error. */
+typedef struct { CoslLoader fn; void *ud; } HostLoader;
+static HostLoader *g_loaders;
+static size_t g_nloaders;
+
+static Module *module_find(const char *key) {
+  for (size_t i = 0; i < g_nmods; i++) if (!strcmp(g_mods[i].key, key)) return &g_mods[i];
+  return 0;
+}
+static Module *module_add(char *key, char *path) {
+  if (g_nmods == g_cap_mods) { g_cap_mods = g_cap_mods ? 2 * g_cap_mods : 16; g_mods = realloc(g_mods, g_cap_mods * sizeof *g_mods); }
+  g_mods[g_nmods] = (Module){ key, path, 0, 1 };
+  return &g_mods[g_nmods++];
+}
+static char *real_path(const char *path) {
+#ifdef __wasm__
+  return strdup(path);
+#else
+  char *r = realpath(path, 0);
+  return r ? r : strdup(path);
+#endif
+}
+/* The program's own file is a module that is always "loading": importing it is a cycle.
+ * Returns 0 if this file is already registered (cosl_eval_file runs a file once). */
+static int module_root(const char *path) {
+  char *key = real_path(path);
+  if (module_find(key)) { free(key); return 0; }
+  module_add(key, strdup(path));
+  return 1;
+}
+static void load_path_add(const char *dir, size_t n) {
+  if (!n) return;
+  g_load_path = realloc(g_load_path, (g_nload_path + 1) * sizeof *g_load_path);
+  g_load_path[g_nload_path++] = strndup(dir, n);
+}
+static void load_path_init(void) {  /* COSL_PATH=dir1:dir2 */
+  const char *p = getenv("COSL_PATH");
+  for (const char *q; p && *p; p = *q ? q + 1 : q) { q = strchr(p, ':'); if (!q) q = p + strlen(p); load_path_add(p, (size_t)(q - p)); }
+}
+
+/* Finds module `name` imported from file `from`: returns its source text (malloc'd), a unique key,
+ * and the path its errors should name. */
+static char *module_source(const char *name, const char *from, size_t *n, char **key, char **path, int required) {
+  for (size_t i = 0; i < g_nloaders; i++) {
+    size_t len = 0;
+    const char *t = g_loaders[i].fn(&g_cosl, g_loaders[i].ud, name, &len);
+    if (!t) continue;
+    char *text = malloc(len + 1); memcpy(text, t, len); text[len] = 0;
+    *n = len; *path = strdup(name);
+    *key = malloc(strlen(name) + 10); sprintf(*key, "loader:%s", name);
+    return text;
+  }
+  size_t nl = strlen(name);
+  const char *ext = (nl > 5 && !strcmp(name + nl - 5, ".cosl")) ? "" : ".cosl";
+  const char *slash = from ? strrchr(from, '/') : 0;
+  char here[4096], cand[4096], tried[2048] = "";
+  size_t to = 0;
+  snprintf(here, sizeof here, "%.*s", slash ? (int)(slash - from) : 1, slash ? from : ".");
+  size_t ndirs = name[0] == '/' ? 1 : 1 + g_nload_path;
+  for (size_t d = 0; d < ndirs; d++) {
+    const char *dir = name[0] == '/' ? "" : d == 0 ? here : g_load_path[d - 1];
+    for (int with_ext = 1; with_ext >= 0; with_ext--) {
+      if (!with_ext && !*ext) continue;
+      snprintf(cand, sizeof cand, "%s%s%s%s", dir, *dir ? "/" : "", name, with_ext ? ext : "");
+      char *text = slurp_file(cand, n);
+      if (text) { *key = real_path(cand); *path = strdup(cand); return text; }
+      if (with_ext) buf_appendf(tried, sizeof tried, &to, "\n  %s", cand);
+    }
+  }
+  if (required) FAIL("can't find module \"%s\"; looked for:%s", name, tried);
+  return 0;
+}
+
+/* Is `name` a directory next to `from` or on the load path? (for a clear `.dir` error) */
+static int module_directory_exists(const char *name, const char *from) {
+  const char *slash = from ? strrchr(from, '/') : 0;
+  char here[4096], cand[4096];
+  snprintf(here, sizeof here, "%.*s", slash ? (int)(slash - from) : 1, slash ? from : ".");
+  for (size_t d = 0; d < 1 + g_nload_path; d++) {
+    struct stat st;
+    snprintf(cand, sizeof cand, "%s/%s", d == 0 ? here : g_load_path[d - 1], name);
+    if (stat(cand, &st) == 0 && S_ISDIR(st.st_mode)) return 1;
+  }
+  return 0;
+}
+
+/* Runs module source in a fresh world and returns its value (see above). */
+static V module_run(const char *text, size_t n, const char *path) {
+  Cell **saved = malloc(65536 * sizeof *saved);
+  for (int i = 0; i < 65536; i++) {
+    V v = atomic_load(&g_syms[i]);
+    saved[i] = v ? S_SYM(v)->cell : 0;
+    if (v) S_SYM(v)->cell = g_prelude_cells ? g_prelude_cells[i] : 0;
+  }
+  List defs = { EMPTY, EMPTY }, *odefs = g_mod_defs;
+  V ovalue = g_mod_value, value = 0;
+  const char *of = g_vm.file; int ol = g_vm.line;
+  g_mod_defs = &defs; g_mod_value = 0; g_vm.file = path;
+#ifndef __wasm__
+  TaskCatch tc, *outer = g_task_catch;  /* a failing module must not leave its world behind */
+  tc.err[0] = tc.msg[0] = 0; tc.file = 0; tc.line = 0; tc.off = -1;
+  g_task_catch = &tc;
+  int failed = setjmp(tc.jb);
+  if (!failed) {
+    if (g_checking) check_text(text, n, path, 0); else load_source(text, n, 0);
+  }
+  g_task_catch = outer;
+#else
+  int failed = 0;
+  load_source(text, n, 0);
+#endif
+#ifndef __wasm__
+  if (!failed && g_checking) {  /* nothing runs, but a final literal { .a .b } names the public fields */
+    V last = g_last_statement;
+    if (IS(last, PAIR) && HEAD(last) == s_let && list_len(last) == 2 && IS(SECOND(last), PAIR) && HEAD(SECOND(last)) == s_do) {
+      List names = { EMPTY, EMPTY };
+      for (V c = TAIL(SECOND(last)); IS(c, PAIR); c = TAIL(c)) {
+        V b = statement_binding(c); V nm = b ? bound_name(b) : 0;
+        if (nm && S_SYM(nm)->cell && (S_SYM(nm)->cell->value || S_SYM(nm)->cell->lazy)) plist_add(&names, nm);
+      }
+      if (names.first != EMPTY) g_mod_value = module_namespace(names.first);
+    }
+  }
+#endif
+  if (!failed) value = g_mod_value ? g_mod_value : module_namespace(defs.first);
+  for (int i = 0; i < 65536; i++) { V v = atomic_load(&g_syms[i]); if (v) S_SYM(v)->cell = saved[i]; }
+  free(saved);
+  g_mod_defs = odefs; g_mod_value = ovalue; g_vm.file = of; g_vm.line = ol;
+#ifndef __wasm__
+  if (failed) fail_at(tc.file, tc.line, 0, "%s", tc.msg);  /* re-raised in the importer's world */
+#endif
+  return value;
+}
+
+/* A namespace closure of the given global names, read from the current world. */
+static V module_namespace(V names_list) {
+  int n = list_len(names_list);
+  V *names = malloc((size_t)(n + 1) * sizeof(V)), *vals = malloc((size_t)(n + 1) * sizeof(V));
+  uint16_t *fids = malloc((size_t)(n + 1) * sizeof(uint16_t));
+  int i = 0;
+  for (V l = names_list; l != EMPTY; l = TAIL(l), i++) {
+    Cell *cell = S_SYM(HEAD(l))->cell;
+    names[i] = HEAD(l); vals[i] = cell->value ? cell->value : cell->lazy;  /* a checked module: its unrun values */
+    fids[i] = IS(vals[i], FN) ? FN_OF(vals[i])->id : 0;  /* fields never change: calls devirtualize */
+  }
+  Fn *desc = make_ns_desc_runtime(names, fids, n);
+  V *p = perm_alloc(2 + (size_t)n);
+  p[0] = HDR(FN, (size_t)n); p[1] = (V)(uintptr_t)desc;
+  for (i = 0; i < n; i++) p[2 + i] = vals[i];
+  free(names); free(vals); free(fids);
+  return (V)(uintptr_t)p;
+}
+
+static V import_module(V form) {
+  if (list_len(form) != 2 || !IS(SECOND(form), STR)) FAIL("usage: import \"name\"  or  v = import \"name\"");
+  return import_module_named(TEXT(SECOND(form)), 1);
+}
+
+/* The value of module `name` (loading it the first time); 0 if it doesn't exist and !required. */
+static V import_module_named(const char *name, int required) {
+  size_t n = 0; char *key = 0, *path = 0;
+  char *text = module_source(name, g_vm.file, &n, &key, &path, required);
+  if (!text) return 0;
+  Module *m = module_find(key);
+  if (m) {
+    free(text); free(key); free(path);
+    if (m->loading) {
+      char chain[2048]; size_t o = 0; chain[0] = 0;
+      for (size_t i = 0; i < g_nmods; i++) if (g_mods[i].loading) buf_appendf(chain, sizeof chain, &o, "%s -> ", g_mods[i].path);
+      FAIL("import cycle: %s%s", chain, m->path);
+    }
+    return m->value;
+  }
+  size_t idx = (size_t)(module_add(key, path) - g_mods);
+  V v = module_run(text, n, S_SYM(sym(path))->text);
+  free(text);
+  g_mods[idx].value = v; g_mods[idx].loading = 0;
+  return v;
+}
+
+/* `import "name"` as a statement: define each field of the module here (macros keep working). */
+static void import_splice(V ns) {
+  if (!(IS(ns, FN) && FN_OF(ns)->is_ns)) FAIL("import: this module's value is not a namespace, so it can't be spliced in (write v = import \"...\")");
+  Fn *f = FN_OF(ns);
+  List *odefs = g_mod_defs; g_mod_defs = 0;  /* a module exports what it defines, not what it imports */
+  for (int i = 0; i < f->n_fields; i++) {
+    V v = UPVAL(ns, (size_t)i), nm = f->env_names[i];
+    if (S_SYM(nm)->cell && S_SYM(nm)->cell->value == v) continue;  /* the same import again */
+    define_global(nm, v, IS(v, FN) && FN_OF(v)->is_macro, 0);
+  }
+  g_mod_defs = odefs;
+}
+
 static const char g_prelude[] =
+"; arguments\n"
+"; The program's command-line arguments, a list of strings.\n"
+"= arguments list()\n"  /* the program's command-line arguments; main sets them */
+"; Any(x)\n"
+"; A type that every value has: true.\n"
 "= Any   (v) { true }\n"
+"; Nil(x)\n"
+"; The type of nil: true when `x` is nil.\n"
 "= Nil   (v) { v==nil }\n"
-"= Int   (v) { type(v)==\"number\" }\n"
+"; x:Integer()\n"
+"; The type of integers. Types are functions: `Integer(3)` is true, `xs:filter(Integer)` keeps the integers.\n"
+"= Integer   (v) { type(v)==\"number\" }\n"
+"; x:Float()\n"
+"; The type of floats.\n"
 "= Float (v) { type(v)==\"float\" }\n"
-"= Num   (v) { or Int(v) Float(v) }\n"
-"= Bool  (v) { type(v)==\"boolean\" }\n"
-"= Str   (v) { type(v)==\"string\" }\n"
-"= Sym   (v) { type(v)==\"symbol\" }\n"
+"; x:Number()\n"
+"; An integer or a float.\n"
+"= Number   (v) { or Integer(v) Float(v) }\n"
+"; x:Boolean()\n"
+"; true or false.\n"
+"= Boolean  (v) { type(v)==\"boolean\" }\n"
+"; x:String()\n"
+"; The type of strings.\n"
+"= String   (v) { type(v)==\"string\" }\n"
+"; x:Symbol()\n"
+"; The type of symbols (names as data: `quote(a)`, `'a`).\n"
+"= Symbol   (v) { type(v)==\"symbol\" }\n"
+"; x:List()\n"
+"; The type of lists.\n"
 "= List  (v) { type(v)==\"list\" }\n"
-"= Vec   (v) { type(v)==\"vector\" }\n"
-"= Seq   (v) { or List(v) Vec(v) }\n"
-"= Fn    (v) { type(v)==\"function\" }\n"
+"; x:Vector()\n"
+"; The type of vectors.\n"
+"= Vector   (v) { type(v)==\"vector\" }\n"
+"; x:Sequence()\n"
+"; A list or a vector.\n"
+"= Sequence   (v) { or List(v) Vector(v) }\n"
+"; x:Function()\n"
+"; The type of functions, which in COSL is every closure: namespaces, types, actors too.\n"
+"= Function    (v) { type(v)==\"function\" }\n"
+"; x:File()\n"
+"; The type of open files.\n"
 "= File  (v) { type(v)==\"file\" }\n"
-"= Ptr   (v) { type(v)==\"ptr\" }\n"
+"; x:Pointer()\n"
+"; The type of C pointers (from ffi).\n"
+"= Pointer   (v) { type(v)==\"ptr\" }\n"
 "= %reduce_vec (f acc v i n) { if i>n { acc } { %reduce_vec f f(acc v[i]) v i+1 n } }\n"
 "= %reduce_list (f acc l) { if empty?(l) { acc } { %reduce_list f f(acc head(l)) tail(l) } }\n"
-"= %reduce_seq (f acc l) { if Vec(l) { %reduce_vec f acc l 1 len(l) } { %reduce_list f acc l } }\n"
+"= %reduce_seq (f acc l) { if Vector(l) { %reduce_vec f acc l 1 length(l) } { %reduce_list f acc l } }\n"
+"; xs:reduce(f start)\n"
+"; Combine the elements from the left: `[1 2 3]:reduce(+ 0)` is 6, `f(f(f(0 1) 2) 3)`.\n"
 "= reduce (a b c) {\n"
-"  if Seq(a) {\n"
-"    if Fn(b) { %reduce_seq b c a } { %reduce_seq c b a }\n"
+"  if Sequence(a) {\n"
+"    if Function(b) { %reduce_seq b c a } { %reduce_seq c b a }\n"
 "  } { %reduce_seq a b c }\n"
 "}\n"
 "= %map_vec (f v i n acc) { if i>n { acc } { %map_vec f v i+1 n grow(acc f(v[i])) } }\n"
 "= %map_list (f l) { if empty?(l) { list() } { cons f(head(l)) %map_list(f tail(l)) } }\n"
+"; xs:map(f)\n"
+"; f applied to each element, in a list or vector like xs: `[1 2 3]:map((x) = x * x)`.\n"
 "= map (a b) {\n"
-"  if Seq(a) {\n"
-"    if Vec(a) { %map_vec b a 1 len(a) [] } { %map_list b a }\n"
+"  if Sequence(a) {\n"
+"    if Vector(a) { %map_vec b a 1 length(a) [] } { %map_list b a }\n"
 "  } {\n"
-"    if Vec(b) { %map_vec a b 1 len(b) [] } { %map_list a b }\n"
+"    if Vector(b) { %map_vec a b 1 length(b) [] } { %map_list a b }\n"
 "  }\n"
 "}\n"
 "= %filter_vec (f v i n acc) {\n"
@@ -5583,34 +6972,52 @@ static const char g_prelude[] =
 "= %filter_list (f l) {\n"
 "  if empty?(l) { list() } { if f(head(l)) { cons head(l) %filter_list(f tail(l)) } { %filter_list f tail(l) } }\n"
 "}\n"
+"; xs:filter(test)\n"
+"; The elements for which `test` is true: `xs:filter(Integer)`, `xs:filter((x) = x > 0)`.\n"
 "= filter (a b) {\n"
-"  if Seq(a) {\n"
-"    if Vec(a) { %filter_vec b a 1 len(a) [] } { %filter_list b a }\n"
+"  if Sequence(a) {\n"
+"    if Vector(a) { %filter_vec b a 1 length(a) [] } { %filter_list b a }\n"
 "  } {\n"
-"    if Vec(b) { %filter_vec a b 1 len(b) [] } { %filter_list a b }\n"
+"    if Vector(b) { %filter_vec a b 1 length(b) [] } { %filter_list a b }\n"
 "  }\n"
 "}\n"
 "= %rev_vec (v i acc) { if i<1 { acc } { %rev_vec v i-1 grow(acc v[i]) } }\n"
-"= reverse (l) { if Vec(l) { %rev_vec l len(l) [] } { %reduce_list (= (acc x) cons(x acc)) list() l } }\n"
+"; xs:reverse()\n"
+"; The elements in the opposite order.\n"
+"= reverse (l) { if Vector(l) { %rev_vec l length(l) [] } { %reduce_list (= (acc x) cons(x acc)) list() l } }\n"
+"; append(xs ys ...)\n"
+"; The lists (or vectors) one after the other.\n"
 "= append (& ls) {\n"
 "  if empty?(ls) { list() } {\n"
 "    = h head(ls)\n"
-"    if empty?(tail(ls)) { %append h (if Vec(h) [] list()) } { %reduce_list %append h tail(ls) }\n"
+"    if empty?(tail(ls)) { %append h (if Vector(h) [] list()) } { %reduce_list %append h tail(ls) }\n"
 "  }\n"
 "}\n"
+"; range(from to)\n"
+"; The list of integers `from`, ..., `to`: `range(1 3)` is `(1 2 3)`.\n"
 "= range (a b) {\n"
 "  = down (b acc) { if b<a { acc } { down b-1 cons(b acc) } }\n"
 "  down b list()\n"
 "}\n"
 "= %last_list (l) { if empty?(tail(l)) { head l } { %last_list tail(l) } }\n"
-"= last (l) { if Vec(l) { l[len(l)] } { %last_list l } }\n"
+"; xs:last()\n"
+"; The last element.\n"
+"= last (l) { if Vector(l) { l[length(l)] } { %last_list l } }\n"
 "= %take_vec (v i n acc) { if i>n { acc } { %take_vec v i+1 n grow(acc v[i]) } }\n"
 "= %but_last_list (l) { if empty?(tail(l)) { list() } { cons head(l) %but_last_list(tail(l)) } }\n"
-"= but_last (l) { if Vec(l) { %take_vec l 1 len(l)-1 [] } { %but_last_list l } }\n"
+"; xs:but_last()\n"
+"; All the elements but the last.\n"
+"= but_last (l) { if Vector(l) { %take_vec l 1 length(l)-1 [] } { %but_last_list l } }\n"
+"; unless test { body }\n"
+"; The body, unless the test is true (a macro: `if test { nil } else { body }`).\n"
 "= unless (quote(test) quote(body)) { list quote(if) test nil body }\n"
+"; items:each(names { body })\n"
+"; Run the body for each item, `names` bound to it (a macro over `reduce`).\n"
 "= each (quote(items) quote(names) quote(body)) {\n"
 "  list quote(reduce) list(quote(=) cons(quote(_) names) body) nil items\n"
 "}\n"
+"; for x in items { body }\n"
+"; Run the body for each item, with `x` bound to it.\n"
 "= for (quote(name) quote(in) quote(items) quote(body)) { list quote(each) items list(name) body }\n"
 "= %choose (lines) {\n"
 "  if empty?(lines) { nil } {\n"
@@ -5621,6 +7028,8 @@ static const char g_prelude[] =
 "    }\n"
 "  }\n"
 "}\n"
+"; choose { test answer ... otherwise }\n"
+"; The answer of the first true test (one `test answer` a line), else the last line: a macro, so nested `if`s, no cost at run time.\n"
 "= choose (quote(body)) {\n"
 "  = blk (if head(body)==quote(=) head(tail(body)) body)\n"
 "  %choose tail(blk)\n"
@@ -5628,33 +7037,55 @@ static const char g_prelude[] =
 "; Cedric's device (supports multi-block braces separated by `else` / `also`)\n"
 "= %take (n l) { if (or n<=0 empty?(l)) { list() } { cons head(l) %take(n-1 tail(l)) } }\n"
 "= %drop (n l) { if (or n<=0 empty?(l)) { l } { %drop n-1 tail(l) } }\n"
+"; with_words(names words parts)\n"
+"; The engine of `activity` (Cedric's device): builds the block that binds `names` to `parts`.\n"
 "= with_words (names words parts) {\n"
-"  = n len(names)\n"
+"  = n length(names)\n"
 "  cons list(quote(=) names cons(quote(do) append(words %drop(n parts)))) %take(n parts)\n"
 "}\n"
+"; activity name (params) { words }\n"
+"; Cedric's device: a function whose calls are written as a block of `word value` lines.\n"
 "= activity (quote(name) & quote(spec)) {\n"
-"  = names (if len(spec)==1 list() head(spec))\n"
+"  = names (if length(spec)==1 list() head(spec))\n"
 "  = b last(spec)\n"
 "  = inner (if head(b)==quote(=) head(tail(b)) b)\n"
 "  = words tail(inner)\n"
 "  list quote(=) name quote((& quote(parts))) list(quote(with_words) list(quote(quote) names) list(quote(quote) words) quote(parts))\n"
 "}\n"
 "; Homoiconic types & packed numeric vectors\n"
-"= f64_vec (& xs) { %reduce_list grow vec_of(quote(f64)) xs }\n"
-"= i64_vec (& xs) { %reduce_list grow vec_of(quote(i64)) xs }\n"
-"= i32_vec (& xs) { %reduce_list grow vec_of(quote(i32)) xs }\n"
-"= u8_vec  (& xs) { %reduce_list grow vec_of(quote(u8))  xs }\n"
+"; f64_vector(a b ...)\n"
+"; A packed vector of floats (8 bytes each, no boxing).\n"
+"= f64_vector (& xs) { %reduce_list grow vector_of(quote(f64)) xs }\n"
+"; i64_vector(a b ...)\n"
+"; A packed vector of 64-bit integers.\n"
+"= i64_vector (& xs) { %reduce_list grow vector_of(quote(i64)) xs }\n"
+"; i32_vector(a b ...)\n"
+"; A packed vector of 32-bit integers.\n"
+"= i32_vector (& xs) { %reduce_list grow vector_of(quote(i32)) xs }\n"
+"; u8_vector(a b ...)\n"
+"; A packed vector of bytes.\n"
+"= u8_vector  (& xs) { %reduce_list grow vector_of(quote(u8))  xs }\n"
+"; extern library name (argument_types) return_type\n"
+"; Bind a C function: `extern libm sin (f64) f64` makes `sin` callable, with no boxing.\n"
 "= extern (quote(lib) quote(name) quote(args) quote(ret)) {\n"
-"  list quote(=) name list(quote(%c_fn) lib str(name) list(quote(quote) ret) list(quote(quote) args))\n"
+"  list quote(=) name list(quote(%c_function) lib string(name) list(quote(quote) ret) list(quote(quote) args))\n"
 "}\n"
+"; x:Maybe(T)()\n"
+"; A type: nil, or a value of type T: `Maybe(String)(name)`.\n"
 "= Maybe (T)   { = (v) { or v==nil T(v) } }\n"
+"; Or(A B)\n"
+"; A type: a value of type A or of type B.\n"
 "= Or    (A B) { = (v) { or A(v) B(v) } }\n"
+"; And(A B)\n"
+"; A type: a value of both types A and B.\n"
 "= And   (A B) { = (v) { and A(v) B(v) } }\n"
-"= Shape (ks)  { = (v) { and Fn(v) keys(v)==ks } }\n"
+"; Shape(quote((x y)))\n"
+"; A type: a namespace with exactly these fields, in this order.\n"
+"= Shape (ks)  { = (v) { and Function(v) keys(v)==ks } }\n"
 "= %fields_ok (spec ks v) {\n"
 "  if empty?(ks) { true } {\n"
 "    = k head(ks)\n"
-"    and get(spec k)(get(v k)) %fields_ok(spec tail(ks) v)\n"
+"    and at(spec k)(at(v k)) %fields_ok(spec tail(ks) v)\n"
 "  }\n"
 "}\n"
 "= %has_key (ks k) {\n"
@@ -5663,47 +7094,57 @@ static const char g_prelude[] =
 "= %has_fields (spec ks vks v) {\n"
 "  if empty?(ks) { true } {\n"
 "    = k head(ks)\n"
-"    and %has_key(vks k) get(spec k)(get(v k)) %has_fields(spec tail(ks) vks v)\n"
+"    and %has_key(vks k) at(spec k)(at(v k)) %has_fields(spec tail(ks) vks v)\n"
 "  }\n"
 "}\n"
 "= %record (spec) {\n"
 "  = ks keys(spec)\n"
-"  = T (v) { and Fn(v) keys(v)==ks %fields_ok(spec ks v) }\n"
+"  = T (v) { and Function(v) keys(v)==ks %fields_ok(spec ks v) }\n"
 "  T\n"
 "}\n"
 "= %has (spec) {\n"
 "  = ks keys(spec)\n"
-"  = T (v) { and Fn(v) %has_fields(spec ks keys(v) v) }\n"
+"  = T (v) { and Function(v) %has_fields(spec ks keys(v) v) }\n"
 "  T\n"
 "}\n"
 "= %spec_field (s) {\n"
 "  if type(s)==\"list\" {\n"
-"    list quote(=) last(s) (if len(s)==2 head(s) but_last(s))\n"
+"    list quote(=) last(s) (if length(s)==2 head(s) but_last(s))\n"
 "  } { list quote(=) s quote(Any) }\n"
 "}\n"
 "= %spec_ns (specs) {\n"
-"  if (and len(specs)==1 type(head(specs))==\"list\" head(head(specs))==quote(=)) {\n"
+"  if (and length(specs)==1 type(head(specs))==\"list\" head(head(specs))==quote(=)) {\n"
 "    head specs\n"
 "  } { list quote(=) cons(quote(do) map(%spec_field specs)) }\n"
 "}\n"
+"; Record(Integer(x) String(name))\n"
+"; A type: a namespace with exactly these fields, each of its type.\n"
 "= Record (& quote(specs)) { list quote(%record) %spec_ns(specs) }\n"
+"; Has(Integer(x))\n"
+"; A type: a namespace with at least these fields, each of its type.\n"
 "= Has    (& quote(specs)) { list quote(%has)    %spec_ns(specs) }\n"
+"; the(T x)\n"
+"; x, after checking that it has type T (else a failure that says so). In parameter lists, `f (Integer(n)) = ...` does it for you.\n"
 "= the (quote(T) quote(expr)) {\n"
-"  = msg str(\"type error: expected \" T \", got \")\n"
+"  = msg string(\"type error: expected \" T \", got \")\n"
 "  if type(expr)==\"symbol\" {\n"
 "    list(quote(if) list(T expr) expr list(quote(fail) msg expr))\n"
 "  } {\n"
 "    list(quote(%do) list(quote(=) quote(%tv) expr) list(quote(if) list(T quote(%tv)) quote(%tv) list(quote(fail) msg quote(%tv))))\n"
 "  }\n"
 "}\n"
+"; promise()\n"
+"; A promise: `p(value)` fulfills it, `await(p)` waits for it.\n"
 "= promise () { actor((= (v) v)) }\n"
 "; --- I/O helpers, demoted pure-COSL functions & namespace tables ---\n"
 "= %bytes_loop (s i n acc) {\n"
 "  if i > n { acc } { %bytes_loop s i + 1 n grow(acc s[i]) }\n"
 "}\n"
+"; s:bytes()\n"
+"; The bytes of a string, as a u8 vector.\n"
 "= bytes (s) {\n"
 "  if type(s) != \"string\" { fail \"bytes expects a string\" }\n"
-"  %bytes_loop s 1 len(s) vec_of(quote(u8))\n"
+"  %bytes_loop s 1 length(s) vector_of(quote(u8))\n"
 "}\n"
 "= %replace_loop (s old new i n m acc) {\n"
 "  if i > n { acc } {\n"
@@ -5714,18 +7155,27 @@ static const char g_prelude[] =
 "    }\n"
 "  }\n"
 "}\n"
+"; s:replace(old new)\n"
+"; The string `s` with every `old` replaced by `new`.\n"
 "= replace (s old new) {\n"
 "  if type(s) != \"string\" { fail \"replace expects three strings\" }\n"
 "  if type(old) != \"string\" { fail \"replace expects three strings\" }\n"
 "  if type(new) != \"string\" { fail \"replace expects three strings\" }\n"
-"  = m len(old)\n"
+"  = m length(old)\n"
 "  if m == 0 { fail \"replace can't search for an empty string\" }\n"
-"  %replace_loop s old new 1 len(s) m \"\"\n"
+"  %replace_loop s old new 1 length(s) m \"\"\n"
 "}\n"
+"; value:or_fail(context)\n"
+"; value, unless it is nil with a condition in `last_error()`: then a failure that names it, `open(p \"r\"):or_fail(\"open\")`. At end of file (nil, no condition) nil passes through.\n"
+"= or_fail (value context) {\n"  /* open(p \"r\"):or_fail(\"open\"): a condition becomes a failure */
+"  if value == nil and last_error() != \"\" { fail context \": \" last_error() } else { value }\n"  /* (nil, \"\": end of file) */
+"}\n"
+"; f:io.write_all(data)\n"
+"; Write all of `data` to file f, however many writes it takes.\n"
 "= %io_write_all (f d) {\n"
 "  = n write(f d)\n"
 "  if n == nil { nil } {\n"
-"    = total len(d)\n"
+"    = total length(d)\n"
 "    if n >= total { n } {\n"
 "      if n > 0 {\n"
 "        = r %io_write_all(f slice(d n + 1 total - n))\n"
@@ -5734,63 +7184,75 @@ static const char g_prelude[] =
 "    }\n"
 "  }\n"
 "}\n"
+"; f:io.read_line()\n"
+"; The next line of file f, without its newline; nil at end of file.\n"
 "= %io_read_line (f) {\n"
 "  = l %read_line_raw(f)\n"
 "  if l == nil {\n"
-"    fail \"read_line: \" err()\n"
+"    fail \"read_line: \" last_error()\n"
 "  } {\n"
 "    if l == \"\" { nil } {\n"
-"      if l[len(l)] == 10 { slice(l 1 len(l) - 1) } { l }\n"
+"      if l[length(l)] == 10 { slice(l 1 length(l) - 1) } { l }\n"
 "    }\n"
 "  }\n"
 "}\n"
 "= %io_write_vals (f xs) {\n"
 "  if empty?(xs) { true } {\n"
-"    = r %io_write_all(f str(head(xs)))\n"
-"    if r == nil { fail \"write_to: \" err() } { %io_write_vals f tail(xs) }\n"
+"    = r %io_write_all(f string(head(xs)))\n"
+"    if r == nil { fail \"write_to: \" last_error() } { %io_write_vals f tail(xs) }\n"
 "  }\n"
 "}\n"
+"; io.write_to(f a b ...)\n"
+"; Write the arguments, as text, to file f.\n"
 "= %io_write_to (& xs) {\n"
 "  if empty?(xs) { fail \"write_to expects a file\" } {\n"
 "    %io_write_vals head(xs) tail(xs)\n"
 "  }\n"
 "}\n"
+"; io.with_file(path mode (f) = { ... })\n"
+"; Open a file, run the function with it, and close it afterwards (also on a failure).\n"
 "= %io_with_file (p m body) {\n"
 "  = f open(p m)\n"
-"  if f == nil { fail \"with_file: \" err() } {\n"
+"  if f == nil { fail \"with_file: \" last_error() } {\n"
 "    {\n"
 "      defer close f\n"
 "      body(f)\n"
 "    }\n"
 "  }\n"
 "}\n"
+"; io.read_file(path)\n"
+"; The whole file, as a string.\n"
 "= %io_read_file (p) {\n"
 "  = f open(p \"r\")\n"
-"  if f == nil { fail \"read_file: \" err() } {\n"
+"  if f == nil { fail \"read_file: \" last_error() } {\n"
 "    {\n"
 "      defer close f\n"
 "      = d read_all(f)\n"
-"      if d == nil { fail \"read_all: \" err() } { d }\n"
+"      if d == nil { fail \"read_all: \" last_error() } { d }\n"
 "    }\n"
 "  }\n"
 "}\n"
+"; io.write_file(path data)\n"
+"; Write a file (replacing it) with the string or bytes `data`.\n"
 "= %io_write_file (p d) {\n"
 "  = f open(p \"w\")\n"
-"  if f == nil { fail \"write_file: \" err() } {\n"
+"  if f == nil { fail \"write_file: \" last_error() } {\n"
 "    {\n"
 "      defer close f\n"
 "      = n %io_write_all(f d)\n"
-"      if n == nil { fail \"write_file: \" err() } { n }\n"
+"      if n == nil { fail \"write_file: \" last_error() } { n }\n"
 "    }\n"
 "  }\n"
 "}\n"
+"; io.append_file(path data)\n"
+"; Add `data` at the end of a file.\n"
 "= %io_append_file (p d) {\n"
 "  = f open(p \"a\")\n"
-"  if f == nil { fail \"append_file: \" err() } {\n"
+"  if f == nil { fail \"append_file: \" last_error() } {\n"
 "    {\n"
 "      defer close f\n"
 "      = n %io_write_all(f d)\n"
-"      if n == nil { fail \"append_file: \" err() } { n }\n"
+"      if n == nil { fail \"append_file: \" last_error() } { n }\n"
 "    }\n"
 "  }\n"
 "}\n"
@@ -5798,9 +7260,11 @@ static const char g_prelude[] =
 "  = l %io_read_line(f)\n"
 "  if l == nil { acc } { %io_read_lines_loop f cons(l acc) }\n"
 "}\n"
+"; io.read_lines(path)\n"
+"; All the lines of a file, as a list.\n"
 "= %io_read_lines (p) {\n"
 "  = f open(p \"r\")\n"
-"  if f == nil { fail \"read_lines: \" err() } {\n"
+"  if f == nil { fail \"read_lines: \" last_error() } {\n"
 "    {\n"
 "      defer close f\n"
 "      = ls %io_read_lines_loop(f list())\n"
@@ -5808,6 +7272,8 @@ static const char g_prelude[] =
 "    }\n"
 "  }\n"
 "}\n"
+"; io.read_line(f)  io.read_file(path)  io.write_file(path data) ...\n"
+"; Files and the standard streams: stdin stdout stderr read_line read_lines read_file write_file append_file write_all write_to with_file.\n"
 "= io {\n"
 "  stdin = %stdin\n"
 "  stdout = %stdout\n"
@@ -5823,27 +7289,35 @@ static const char g_prelude[] =
 "}\n"
 "= %print_parts (xs acc) {\n"
 "  if empty?(xs) { acc } {\n"
-"    if empty?(tail(xs)) { acc .. str(head(xs)) } {\n"
-"      %print_parts tail(xs) acc .. str(head(xs)) .. \" \"\n"
+"    if empty?(tail(xs)) { acc .. string(head(xs)) } {\n"
+"      %print_parts tail(xs) acc .. string(head(xs)) .. \" \"\n"
 "    }\n"
 "  }\n"
 "}\n"
+"; print(a b ...)\n"
+"; Write the arguments to standard output, separated by spaces, then a new line.\n"
 "= print (& xs) {\n"
 "  = s %print_parts(xs \"\")\n"
 "  = line s .. \"\\n\"\n"
 "  = r %io_write_all(%stdout line)\n"
-"  if r == nil { fail \"print: \" err() } { nil }\n"
+"  if r == nil { fail \"print: \" last_error() } { nil }\n"
 "}\n"
-"= eprint (& xs) {\n"
+"; print_error(a b ...)\n"
+"; Like print, to standard error.\n"
+"= print_error (& xs) {\n"
 "  = s %print_parts(xs \"\")\n"
 "  = line s .. \"\\n\"\n"
 "  = r %io_write_all(%stderr line)\n"
-"  if r == nil { fail \"eprint: \" err() } { nil }\n"
+"  if r == nil { fail \"print_error: \" last_error() } { nil }\n"
 "}\n"
+"; ffi.open(library)  ffi.function(library name argument_types return_type)\n"
+"; Load C libraries and bind their functions (see also extern).\n"
 "= ffi {\n"
 "  open = %c_open\n"
-"  fn = %c_fn\n"
+"  function = %c_function\n"
 "}\n";
+
+static SOME_BUILDS const char *prelude_text(void) { return g_prelude; }
 
 #ifndef __wasm__
 static void on_stack_overflow(int sig) { (void)sig; if (g_has_jmpbuf) siglongjmp(g_overflowed, 1); _exit(139); }
@@ -5865,6 +7339,10 @@ static void run_pending_defers_safe(void) {
 
 /* Reset every process-global runtime table so a fresh cosl_open() can re-boot. */
 static void reset_global_runtime(void) {
+  for (size_t i = 0; i < g_nmods; i++) { free(g_mods[i].key); free(g_mods[i].path); }
+  g_nmods = 0;
+  for (size_t i = 0; i < g_nload_path; i++) free(g_load_path[i]);
+  g_nload_path = 0; g_nloaders = 0;
   memset(&g_vm, 0, sizeof g_vm);
   memset(&g_boot_vm, 0, sizeof g_boot_vm);
   g_cur_actor_id = 0; g_cur_actor_slot = -1;
@@ -6026,44 +7504,51 @@ static int cosl_boot(const CoslConfig *cfg) {
     { &s_quote, "quote" },
     { &s_and, "and" }, { &s_or, "or" }, { &s_amp, "&" }, { &s_defer, "defer" }, { &s_import, "import" },
     { &s_cons, "%cons" },
-    { &s_vec, "vec" }, { &s_grow, "grow-a" }, { &s_promote, "promote" },
+    { &s_vec, "vector" }, { &s_grow, "grow-a" }, { &s_promote, "promote" },
     { &s_green, "%green" }, { &s_guard, "%guard" },
-    { &s_scope_o, "%scope-o" }, { &s_scope_c, "%scope-c" }, { &s_jump, "%jump" },
-    { &s_jver, "%jver" }, { &s_if_cut, "%if-cut" },
+    { &s_scope_o, "%scope-open" }, { &s_scope_c, "%scope-close" }, { &s_jump, "%jump" },
+    { &s_jver, "%jump-version" }, { &s_if_cut, "%if-cut" },
     { &s_let_call, "%let-call" }, { &s_call, "%call" }, { &s_tail, "%tail-call" },
-    { &s_again, "again" }, { &s_ret, "%ret" }, { &s_exit, "%exit" },
-    { &s_p_ab, "promote-ab" }, { &s_upval, "upval" }, { &s_global, "global" },
-    { &s_cons_b, "cons-b" }, { &s_vec_b, "vec-b" }, { &s_grow_b, "grow-b" },
+    { &s_again, "again" }, { &s_ret, "%return" }, { &s_exit, "%exit" },
+    { &s_p_ab, "promote-ab" }, { &s_upval, "upvalue" }, { &s_global, "global" },
+    { &s_cons_b, "cons-b" }, { &s_vec_b, "vector-b" }, { &s_grow_b, "grow-b" },
     { &s_grow_f64, "grow-f64-a" }, { &s_grow_f64_b, "grow-f64-b" },
-    { &s_clos, "clos" }, { &s_clos_b, "clos-b" },
-    { &s_iadd, "%+" }, { &s_isub, "%-" }, { &s_imul, "%*" }, { &s_idiv, "%div" }, { &s_imod, "%%" },
-    { &s_fadd, "%f+" }, { &s_fsub, "%f-" }, { &s_fmul, "%f*" }, { &s_fdiv, "%f/" }, { &s_idiv_f, "%i/" },
-    { &s_fsqrt, "%fsqrt" }, { &s_itof, "%itof" }, { &s_ftoi, "%ftoi" },
+    { &s_clos, "closure" }, { &s_clos_b, "closure-b" },
+    { &s_iadd, "%+" }, { &s_isub, "%-" }, { &s_imul, "%*" }, { &s_idiv, "%floor-divide" }, { &s_imod, "%%" },
+    { &s_fadd, "%f+" }, { &s_fsub, "%f-" }, { &s_fmul, "%f*" }, { &s_fdiv, "%f/" }, { &s_idiv_f, "%integer/" },
+    { &s_fsqrt, "%float-square-root" }, { &s_itof, "%integer-to-float" }, { &s_ftoi, "%float-to-integer" },
     { &s_ilt, "%<" }, { &s_ile, "%<=" }, { &s_igt, "%>" }, { &s_ige, "%>=" },
     { &s_ieq, "%==" }, { &s_ine, "%!=" },
     { &s_flt, "%f<" }, { &s_fle, "%f<=" }, { &s_fgt, "%f>" }, { &s_fge, "%f>=" },
     { &s_feq, "%f==" }, { &s_fne, "%f!=" },
-    { &s_box_flt, "%box-flt" }, { &s_box_flt_b, "%box-flt-b" }, { &s_unbox_flt, "%unbox-flt" },
+    { &s_box_flt, "%box-float" }, { &s_box_flt_b, "%box-float-b" }, { &s_unbox_flt, "%unbox-float" },
     { &s_ffi, "%ffi" },
     { &s_uhead, "%head" }, { &s_utail, "%tail" },
     { &s_uempty, "%empty?" }, { &s_ufalse, "%false?" },
-    { &s_ustrlen, "%str-len" }, { &s_uveclen, "%vec-len" }, { &s_uvecnth, "%vec-nth" },
-    { &s_uvecnth_f64, "%vec-nth-f64" }, { &s_ustrnth, "%str-nth" },
+    { &s_ustrlen, "%string-length" }, { &s_uveclen, "%vector-length" }, { &s_uvecnth, "%vector-at" },
+    { &s_uvecnth_f64, "%vector-at-f64" }, { &s_ustrnth, "%string-at" },
     { &s_utype, "%type?" },
-    { &s_do_raw, "%do" }, { &s_cons_chk, "cons-chk" }, { &s_cons_chk_b, "cons-chk-b" },
-    { &s_neg, "%neg" }, { &s_apply_many, "%apply-many" },
+    { &s_do_raw, "%do" }, { &s_cons_chk, "cons-check" }, { &s_cons_chk_b, "cons-check-b" },
+    { &s_neg, "%negate" }, { &s_apply_many, "%apply-many" },
     { &s_defer_push, "%defer-push" }, { &s_defer_pop, "%defer-pop" },
-    { &s_g_int, "int?" }, { &s_g_flt, "flt?" }, { &s_g_cstr, "cstr?" },
-    { &s_g_ptr, "ptr?" }, { &s_g_list, "list?" }, { &s_g_vec, "vec?" },
-    { &s_nth, "nth" }, { &s_get, "get" }, { &s_the, "the" }, { &s_fail, "fail" },
+    { &s_g_int, "integer?" }, { &s_g_flt, "float?" }, { &s_g_cstr, "cstr?" },
+    { &s_g_ptr, "ptr?" }, { &s_g_list, "list?" }, { &s_g_vec, "vector?" },
+    { &s_sugar_vec, "%vector" }, { &s_sugar_nth, "%at" }, { &s_sugar_get, "%get" },
+    { &s_nth, "at" }, { &s_get, "%get" }, { &s_the, "the" }, { &s_fail, "fail" },
     { &s_type, "type" }, { &s_not, "not" },
-    { &s_p_grow, "grow" }, { &s_p_sub, "-" }, { &s_actor_send, "%actor-send" }, { &s_c_fn, "%c_fn" },
+    { &s_p_grow, "grow" }, { &s_p_sub, "-" }, { &s_actor_send, "%actor-send" }, { &s_c_fn, "%c_function" },
     { &s_host_call, "%host-call" },
     { &s_cat, ".." },
   };
   for (size_t i = 0; i < sizeof kws / sizeof *kws; i++) *kws[i].v = sym(kws[i].s);
-  for (int i = 0; i < NPRIMS; i++) S_SYM(sym(g_prims[i].name))->prim = i;
+  for (int i = 0; i < NPRIMS; i++) S_SYM(g_prim_sym[i] = sym(g_prims[i].name))->prim = i;
+  for (int i = 0; i < NPRIMS; i++)  /* %length is always the primitive, even where `length` is yours */
+    if (isalpha((unsigned char)g_prims[i].name[0])) {
+      char hygienic[64]; snprintf(hygienic, sizeof hygienic, "%%%s", g_prims[i].name);
+      S_SYM(sym(hygienic))->prim = i;
+    }
   S_SYM(s_cons)->prim = PR_CONS;
+  S_SYM(s_sugar_vec)->prim = PR_VEC; S_SYM(s_sugar_nth)->prim = PR_NTH; S_SYM(s_sugar_get)->prim = PR_GET;
   sym("k"); sym("xs");
   for (int i = 0; i < NPRIMS; i++) prim_wrapper(i);
 
@@ -6107,7 +7592,7 @@ static int cosl_boot(const CoslConfig *cfg) {
   define_global(sym("%stdout"), MAKE_FILE(1), 0, 0);
   define_global(sym("%stderr"), MAKE_FILE(2), 0, 0);
   {
-    V sn[3] = { sym("name"), sym("size"), sym("is_dir") };
+    V sn[3] = { sym("name"), sym("size"), sym("dir?") };
     uint16_t sf[3] = { 0, 0, 0 };
     g_stat_desc = make_ns_desc_runtime(sn, sf, 3);
   }
@@ -6116,14 +7601,12 @@ static int cosl_boot(const CoslConfig *cfg) {
   g_has_jmpbuf = 1;
 #endif
   load_source(g_prelude, sizeof g_prelude - 1, 1);
-#ifndef __wasm__
   free(g_prelude_cells); g_prelude_cells = calloc(65536, sizeof *g_prelude_cells);
   for (int i = 0; i < 65536; i++) { V v = atomic_load(&g_syms[i]); if (v) g_prelude_cells[i] = S_SYM(v)->cell; }
-#endif
+  load_path_init();
   g_actor_perm = main_actor_perm_lo;
   g_boot_vm = g_vm;
   g_boot_vm.buf = 0; g_boot_vm.blen = g_boot_vm.bcap = 0;
-  g_boot_vm.loaded = 0; g_boot_vm.nloaded = 0;
   g_boot_vm.fds = 0; g_boot_vm.nfds = 0; g_boot_vm.cap_fds = 0; g_boot_vm.io_err[0] = 0;
   return 0;
 }
@@ -6152,9 +7635,6 @@ static void cosl_teardown(void) {
   fd_close_all(g_vm.fds, g_vm.nfds);
   g_vm.fds = 0; g_vm.nfds = g_vm.cap_fds = 0; g_vm.io_err[0] = 0;
   free(g_vm.buf); g_vm.buf = 0;
-  for (size_t i = 0; i < g_vm.nloaded; i++) free(g_vm.loaded[i]);
-  free(g_vm.loaded); g_vm.loaded = 0;
-  g_vm.nloaded = 0;
   if (g_actors) {
     for (int i = 1; i <= g_nactors; i++) {
       Actor *t = g_actors[i];
@@ -6373,7 +7853,7 @@ int cosl_eval_file(Cosl *vm, const char *path) {
     COSL_API_LEAVE();
     return -1;
   }
-  if (!first_time_loaded(path)) { free(text); COSL_API_LEAVE(); return 0; }
+  if (!module_root(path)) { free(text); COSL_API_LEAVE(); return 0; }
   const char *of = g_vm.file; int ol = g_vm.line;
   g_vm.file = S_SYM(sym(path))->text;
   g_vm.line = 0;
@@ -6410,6 +7890,19 @@ int cosl_define(Cosl *vm, const char *name, CoslVal val) {
   V v = root_perm(val);
   define_global(sym(name), v, 0, 0);
   COSL_API_LEAVE();
+  return 0;
+}
+
+int cosl_add_path(Cosl *vm, const char *dir) {
+  if (!vm || !vm->open || !dir) return -1;
+  load_path_add(dir, strlen(dir));
+  return 0;
+}
+
+int cosl_add_loader(Cosl *vm, CoslLoader fn, void *ud) {
+  if (!vm || !vm->open || !fn) return -1;
+  g_loaders = realloc(g_loaders, (g_nloaders + 1) * sizeof *g_loaders);
+  g_loaders[g_nloaders++] = (HostLoader){ fn, ud };
   return 0;
 }
 
@@ -6466,30 +7959,76 @@ void cosl_print(CoslVal v) {
   g_vm.blen = 0;
 }
 
-#ifndef COSL_NO_MAIN
-int main(int argc, char **argv) {
-  int show_stats = 0, check = 0;
-  const char *program = 0;
+#if !defined(COSL_NO_MAIN) || defined(COSL_AOT)
+static const char g_usage[] =
+  "usage: cosl [options] program.cosl [arguments...]\n"
+  "       cosl [options] -e code [-e code...] [arguments...]\n"
+  "       cosl [options] - [arguments...]          (the program from standard input)\n"
+  "The program sees its arguments as `arguments`, a list of strings.\n"
+  "options:\n"
+  "  -e code      run code; several -e are lines of one program\n"
+  "  --check      report problems (file:line:col: message) without running anything\n"
+  "  --emit-c out.c   compile the program ahead of time to C (see aot.h), without running it\n"
+  "  --stats      print memory and JIT statistics to stderr when done\n"
+  "  --no-jit     interpret only\n"
+  "  --threaded   threaded code instead of native code\n"
+  "  --no-loops   don't fuse hot loops      --loops  show fused loops\n"
+  "  --hot N      calls before a version counts as hot\n"
+  "  --           the end of the options: what follows is the program and its arguments\n"
+  "  -h, --help   this text                 --version  the version\n";
+
+/* All of standard input. */
+static char *slurp_stream(FILE *f, size_t *n) {
+  size_t cap = 4096, got; char *t = malloc(cap); *n = 0;
+  while ((got = fread(t + *n, 1, cap - *n - 1, f)) > 0) {
+    *n += got;
+    if (*n + 1 == cap) t = realloc(t, cap *= 2);
+  }
+  t[*n] = 0;
+  return t;
+}
+
+/* The command line; `embedded` is the program of a file compiled ahead of time (aot.h), whose
+ * command-line arguments are all the program's. */
+static int cosl_main(int argc, char **argv, const char *embedded, size_t embedded_n, const char *embedded_path) {
+  int show_stats = 0, check = 0, i = 1;
+  const char *program = 0, *emit_c = 0;
+  char *code = 0; size_t code_len = 0;  /* -e code, one line each */
   CoslConfig cfg; memset(&cfg, 0, sizeof cfg);
-  for (int i = 1; i < argc; i++) {
-    if (!strcmp(argv[i], "--stats"))         show_stats = 1;
-    else if (!strcmp(argv[i], "--check"))    check = 1;
-    else if (!strcmp(argv[i], "--no-jit"))   cfg.flags |= COSL_CFG_NO_JIT;
-    else if (!strcmp(argv[i], "--threaded")) cfg.flags |= COSL_CFG_THREADED;
-    else if (!strcmp(argv[i], "--no-loops")) cfg.flags |= COSL_CFG_NO_FUSE;
-    else if (!strcmp(argv[i], "--loops"))    cfg.flags |= COSL_CFG_SHOW_LOOPS;
-    else if (!strcmp(argv[i], "--hot") && i + 1 < argc) {
+  if (embedded) { program = embedded_path; cfg.flags |= COSL_CFG_THREADED; }
+  if (getenv("COSL_STATS")) show_stats = 1;  /* also for a compiled program, whose arguments are all its own */
+  for (; i < argc && !program; i++) {
+    const char *a = argv[i];
+    if (!strcmp(a, "--stats"))         show_stats = 1;
+    else if (!strcmp(a, "--check"))    check = 1;
+    else if (!strcmp(a, "--emit-c") && i + 1 < argc) { emit_c = argv[++i]; cfg.flags |= COSL_CFG_THREADED; }
+    else if (!strcmp(a, "--no-jit"))   cfg.flags |= COSL_CFG_NO_JIT;
+    else if (!strcmp(a, "--threaded")) cfg.flags |= COSL_CFG_THREADED;
+    else if (!strcmp(a, "--no-loops")) cfg.flags |= COSL_CFG_NO_FUSE;
+    else if (!strcmp(a, "--loops"))    cfg.flags |= COSL_CFG_SHOW_LOOPS;
+    else if (!strcmp(a, "-h") || !strcmp(a, "--help")) { fputs(g_usage, stdout); return 0; }
+    else if (!strcmp(a, "--version"))  { puts("cosl " COSL_VERSION); return 0; }
+    else if (!strcmp(a, "--hot") && i + 1 < argc) {
       cfg.hot_threshold = atoi(argv[++i]);
       if (cfg.hot_threshold < 1) cfg.hot_threshold = 1;
-    } else program = argv[i];
+    } else if (!strcmp(a, "-e") && i + 1 < argc) {
+      size_t k = strlen(argv[++i]);
+      code = realloc(code, code_len + k + 2);
+      memcpy(code + code_len, argv[i], k); code_len += k; code[code_len++] = '\n'; code[code_len] = 0;
+    } else if (!strcmp(a, "--")) { if (!code && i + 1 < argc) program = argv[++i]; i++; break; }
+    else if (a[0] == '-' && a[1] && !code) { fprintf(stderr, "cosl: unknown option %s\n%s", a, g_usage); return 1; }
+    else if (code) break;  /* with -e, the rest are the program's arguments */
+    else program = a;
   }
-  if (!program) {
-    fprintf(stderr, "usage: %s [--check] [--stats] [--loops] [--no-loops] [--threaded] [--no-jit] [--hot N] program.cosl\n", argv[0]);
-    return 1;
-  }
-  size_t n; char *text = slurp_file(program, &n);
-  if (!text) { perror(program); return 1; }
-  first_time_loaded(program);
+  if (code) program = "-e";
+  if (!program) { fputs(g_usage, stderr); return 1; }
+  size_t n; char *text;
+  if (embedded) { text = malloc(embedded_n + 1); memcpy(text, embedded, embedded_n + 1); n = embedded_n; }
+  else if (code) { text = code; n = code_len; }
+  else if (!strcmp(program, "-")) text = slurp_stream(stdin, &n);
+  else if (!(text = slurp_file(program, &n))) { perror(program); return 1; }
+  if (!embedded && (code || !strcmp(program, "-"))) program = code ? "-e" : "-";
+  else module_root(program);
 
 #ifndef __wasm__
   if (sigsetjmp(g_overflowed, 1)) {
@@ -6505,10 +8044,27 @@ int main(int argc, char **argv) {
   }
   g_cosl.open = 1;
 
+  {  /* the program's arguments, as `arguments` (the prelude's is the empty list) */
+    List args = { EMPTY, EMPTY };
+    for (; i < argc; i++) plist_add(&args, perm_str(argv[i], strlen(argv[i])));
+    Cell *c = cell_of(intern("arguments", 9));
+    c->value = args.first;
+  }
   g_vm.file = program;
 #ifdef __wasm__
-  if (check) { fputs("--check is not available on wasm\n", stderr); return 2; }
+  if (check || emit_c) { fputs("--check and --emit-c are not available on wasm\n", stderr); return 2; }
 #else
+  if (emit_c) {
+    int problems = aot_compile_graph(text, n, program);
+    if (problems) { fprintf(stderr, "cosl: %d problems: run cosl --check %s\n", problems, program); return 1; }
+    FILE *out = fopen(emit_c, "w");
+    if (!out) { perror(emit_c); return 1; }
+    int shapes = aot_emit_c(out, text, n, program);
+    fclose(out);
+    fprintf(stderr, "%s: %u versions, %d distinct, compiled ahead of time\n", emit_c, g_ts.nversions, shapes);
+    if (show_stats) aot_report();
+    return 0;
+  }
   if (check) {  /* file:line:col: message, one per problem; exit status 1 if there are any */
     V res = check_source(text, n, program, -1);
     int nd = 0;
@@ -6545,8 +8101,22 @@ int main(int argc, char **argv) {
       rss_kb, (unsigned long long)tot_mv / 128, (unsigned long long)tot_td,
       tot_vr, g_vm.threaded ? "threaded tape" : "native code",
       g_ts.native_bytes, g_ts.rare_bytes, tot_fs);
+#if !defined(__wasm__) && CL_HAS_JIT
+    if (g_naot_functions) fprintf(stderr, "%u of %u versions run C compiled ahead of time\n", g_ts.aot_hits, tot_vr);
+#endif
   }
   free(text);
   return 0;
 }
+#ifndef COSL_NO_MAIN
+int main(int argc, char **argv) { return cosl_main(argc, argv, 0, 0, 0); }
+#endif
+#ifdef COSL_AOT
+/* The main of a program compiled ahead of time: its superinstructions, and its source. */
+int cosl_aot_main(int argc, char **argv, const AotFunction *functions, int nfunctions,
+                  const char *source, size_t n, const char *path) {
+  g_aot_functions = functions; g_naot_functions = nfunctions;
+  return cosl_main(argc, argv, source, n, path);
+}
+#endif
 #endif /* COSL_NO_MAIN */

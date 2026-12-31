@@ -49,6 +49,8 @@
 #ifndef COSL_H
 #define COSL_H
 
+#define COSL_VERSION "0.1.0"
+
 #include <stddef.h>
 #include <stdint.h>
 
@@ -98,6 +100,15 @@ const char *cosl_error(Cosl *vm);
 CoslVal cosl_global(Cosl *vm, const char *name);              /* COSL_NIL if undefined */
 int    cosl_define(Cosl *vm, const char *name, CoslVal val);  /* 0 ok, -1 error */
 int    cosl_register(Cosl *vm, const char *name, CoslHostFn fn, void *ud);
+/* ---- Modules (`import "name"`) ----
+ * A module name is resolved like Lua's `require`: the host's loaders first (in the order added),
+ * then next to the importing file, then each directory in COSL_PATH (`dir1:dir2`) and those
+ * added with cosl_add_path(); ".cosl" may be left off. A loader returns the module's source text
+ * (and its length in *len), or NULL to let the next loader try; COSL copies the text at once.
+ * Paths and loaders are reset by cosl_open(), like registered host functions. */
+typedef const char *(*CoslLoader)(Cosl *vm, void *ud, const char *name, size_t *len);
+int    cosl_add_path(Cosl *vm, const char *dir);                    /* 0 ok, -1 error */
+int    cosl_add_loader(Cosl *vm, CoslLoader fn, void *ud);          /* 0 ok, -1 error */
 CoslVal cosl_call(Cosl *vm, CoslVal fn, int argc, const CoslVal *argv); /* COSL_NIL on error */
 
 /* ---- Value helpers ---- */

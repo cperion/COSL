@@ -74,16 +74,16 @@ bench_grow (i n acc) = {
   if i > n { acc } else { bench_grow i + 1 n grow(acc i * 3) }
 }
 
-; 8. Unboxed XMM Float OOP + `sqrt` (`FVec2` virtualized, 20M iterations in `xmm0..xmm7`, 0 allocs!)
+; 8. Unboxed XMM Float OOP + `square_root` (`FVec2` virtualized, 20M iterations in `xmm0..xmm7`, 0 allocs!)
 FVec2 (Float(x) Float(y)) = {
     x = x
     y = y
     add (o) = { FVec2 x + o.x y + o.y }
-    len () = { sqrt((x * x) + (y * y)) }
+    length () = { square_root((x * x) + (y * y)) }
 }
 bench_float_oop (i n ax ay) = {
   if i > n {
-    FVec2(ax ay).len()
+    FVec2(ax ay).length()
   } else {
     fi = float(i)
     p = FVec2(fi * 0.001 fi * 0.002)
@@ -117,6 +117,6 @@ prog = [1 7 1 5 3 -4 0]
 print "5. metatraced-vm 30M ops:" vm_run(prog 1 0 10000000)
 print "6. virtual-ns-oop 20M:" bench_oop(1 20000000 0)
 grown5m = bench_grow(1 5000000 [])
-print "7. stack-tip-grow 5M:" [len(grown5m) grown5m[1] grown5m[5000000]]
-print "8. virtual-float-xmm 20M:" int(bench_float_oop(1 20000000 0.0 0.0))
-print "9. ffi-libm-trig 4M calls:" int(bench_ffi_trig(1 2000000 0.0) + 0.5)
+print "7. stack-tip-grow 5M:" [length(grown5m) grown5m[1] grown5m[5000000]]
+print "8. virtual-float-xmm 20M:" integer(bench_float_oop(1 20000000 0.0 0.0))
+print "9. ffi-libm-trig 4M calls:" integer(bench_ffi_trig(1 2000000 0.0) + 0.5)

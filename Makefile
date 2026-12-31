@@ -2,7 +2,7 @@ CC      = clang
 LUA     = lua
 CFLAGS  ?= -std=gnu11 -O2 -pthread -Wall -Wextra -Werror
 
-HEADERS = cosl.h jit.h stencils.h
+HEADERS = cosl.h jit.h aot.h stencils.h
 
 WASM_CFLAGS ?= --target=wasm32-wasi -Wno-deprecated --sysroot=/usr/wasm32-wasi -nodefaultlibs -lc -D_WASI_EMULATED_MMAN -std=gnu11 -O2 -Wall -Wextra -Werror
 
@@ -20,6 +20,10 @@ cosl: cosl.c $(HEADERS)
 
 cosl_poison: cosl.c $(HEADERS)
 	$(CC) $(CFLAGS) -DPOISON -g -o cosl_poison cosl.c
+
+# the runtime a program compiled ahead of time (cosl --emit-c, see aot.h) links with
+libcosl_aot.o: cosl.c $(HEADERS)
+	$(CC) $(CFLAGS) -DCOSL_NO_MAIN -DCOSL_AOT -c cosl.c -o libcosl_aot.o
 
 libcosl.o: cosl.c $(HEADERS)
 	$(CC) $(CFLAGS) -DCOSL_NO_MAIN -c cosl.c -o libcosl.o
@@ -45,7 +49,7 @@ test-wasm: cosl cosl.wasm
 	@rm -f /tmp/cosl_out_ref.txt /tmp/cosl_out_wasm.txt /tmp/cosl_test_io.txt
 	@echo "WEBASSEMBLY (cosl.wasm) BBVBT JIT PASSED BIT-EXACT!"
 
-test: cosl cosl_poison embed_test
+test: cosl cosl_poison embed_test libcosl_aot.o
 	@echo "=== [1/6] Ground-truth AST-IR interpreter (--no-jit) ==="
 	./cosl --no-jit tests/test.cosl > /tmp/cosl_out_nojit.txt
 	@echo "=== [2/6] SBBV + PE + Post-PE Regalloc + Stencils (--no-loops) ==="
@@ -76,10 +80,32 @@ test: cosl cosl_poison embed_test
 	@echo "=== [8/8] Static checker (cosl --check): no false positives, exact diagnostics ==="
 	./cosl --check tests/test.cosl
 	./cosl --check tools/lsp.cosl
+	./cosl --check tests/check_lazy.cosl
 	./cosl --check tests/check_bad.cosl > /tmp/cosl_check.txt || true
 	diff -u tests/check_bad.expected /tmp/cosl_check.txt
 	@rm -f /tmp/cosl_check.txt
 	@echo "CHECKER PASSED"
+	@echo "=== [9/9] Modules: COSL_PATH search and import cycles ==="
+	test "$$(COSL_PATH=tests/mods ./cosl tests/path_test.cosl)" = "true false"
+	! ./cosl tests/mods/cycle_a.cosl 2> /tmp/cosl_cycle.txt
+	grep -q "import cycle: tests/mods/cycle_a.cosl -> tests/mods/cycle_b.cosl -> tests/mods/cycle_a.cosl" /tmp/cosl_cycle.txt
+	@rm -f /tmp/cosl_cycle.txt
+	@echo "MODULES PASSED"
+	@echo "=== [10/10] Command line: -e, -, arguments, --help ==="
+	test "$$(./cosl -e 'x = 6' -e 'print x * 7 arguments' a 'b c')" = '42 ("a" "b c")'
+	test "$$(echo 'print arguments:length()' | ./cosl - --x -e y)" = "3"
+	test "$$(./cosl -e 'print arguments' -- -e)" = '("-e")'
+	./cosl --help | grep -q "usage: cosl"
+	! ./cosl --no-such-option 2> /dev/null
+	@echo "COMMAND LINE PASSED"
+	@echo "=== [11/11] Ahead-of-time compilation to C (cosl --emit-c): bit-exact ==="
+	./cosl --emit-c /tmp/cosl_aot.c tests/test.cosl
+	$(CC) -std=gnu11 -O1 -pthread /tmp/cosl_aot.c libcosl_aot.o -o /tmp/cosl_aot -lm -ldl
+	./cosl --no-jit tests/test.cosl > /tmp/cosl_out_ref.txt
+	/tmp/cosl_aot > /tmp/cosl_out_aot.txt
+	diff -u /tmp/cosl_out_ref.txt /tmp/cosl_out_aot.txt
+	@rm -f /tmp/cosl_aot.c /tmp/cosl_aot /tmp/cosl_out_ref.txt /tmp/cosl_out_aot.txt /tmp/cosl_test_io.txt
+	@echo "AHEAD-OF-TIME PASSED"
 
 test-lsp: cosl
 	python3 tests/lsp_test.py
@@ -88,4 +114,4 @@ bench: cosl
 	./cosl --stats tests/bench.cosl
 
 clean:
-	rm -f cosl cosl_poison cosl.wasm libcosl.o embed embed_test
+	rm -f cosl cosl_poison cosl.wasm libcosl.o libcosl_aot.o embed embed_test

@@ -1,0 +1,832 @@
+; mix.cosl — a partial evaluator that compiles, makes compilers, and makes compiler makers
+;
+; lambda.cosl compiled a program by specializing an interpreter by hand. Here a program, `mix`,
+; does the specializing. Given a program and the part of its input known ahead of time, mix
+; writes the residual program: what is left once that part is known. Futamura saw that this
+; one tool is a compiler, makes compilers, and makes compiler makers:
+;
+;   1. mix(interpreter, program) = compiled program          futamura.cosl
+;   2. mix(mix, interpreter)     = compiler                  futamura.cosl
+;   3. mix(mix, mix)             = cogen, a compiler maker   cogen.cosl
+;      cogen(interpreter) = compiler, the same one 2 makes, ten times faster
+;
+; This file is the library they import: mix itself, and what turns its output into COSL.
+;
+; mix reads Mini, the first-order core of COSL: functions, if / choose, blocks with local
+; bindings, calls, primitives, [ ] and quote, written in ordinary COSL inside quote({ ... }) (the
+; reader does the desugaring). Code and sequences are lists; a fixed-size record read by position
+; (a result [code requests], a division entry [name flags result]) is a vector. It works the classic offline way (Jones, Gomard and Sestoft,
+; "Partial Evaluation and Automatic Program Generation", 1993):
+;   - binding times: which variables are known ahead of time (static) and which only when the
+;     program runs (dynamic). A fixpoint: a parameter is dynamic if any call passes it
+;     something dynamic.
+;   - specialization: compute what is static, write code for what is dynamic. A call inside an
+;     `if` whose test is dynamic becomes a residual function, one per distinct static input
+;     (memoized), so recursive programs compile to recursive functions. Other calls unfold.
+;
+; mix is itself written in Mini, which is what lets it read itself. The same text also runs:
+; mini_as_cosl turns it into live COSL. Whatever turns residual code into COSL runs inside a
+; macro, so COSL's compiler and JIT make machine code of it: no eval anywhere. After mix, arity
+; raising (a list whose length is known becomes separate parameters) and calls through a
+; namespace (the JIT knows each field's function, so those calls are direct) make the residual
+; as good as code written by hand.
+;
+; Writing mix so that mix can specialize it well, twice over, took the classic care, each
+; noted where it happens: environments as parallel lists (names and flags apart from values);
+; never one helper for both static and dynamic data (one division per function); "the trick"
+; for a function named by dynamic data; functions total even on paths that never run; effects
+; (fail) left in the residual code; and arguments and local bindings put where they are used
+; only when small or used once, so the residual code stays linear in size.
+
+; ---- host helpers: what the loader and the post-passes need to read Mini forms
+form? (expression name) = { List(expression) and not(expression:empty?()) and expression:head() == name }
+block_statements (block) = { block[2]:tail() }
+definition? (statement) = { statement:form?(quote(=)) and statement:length() == 4 }
+find_entry (entries name) = {
+  if entries:empty?() { nil } else {
+    if entries:head()[1] == name { entries:head() } else { find_entry entries:tail() name }
+  }
+}
+; inside quote, `else` stays a word: (if c t else e) => (if c t e); and a line `x = f a b`
+; in a block, (= x f a b), binds x to (f a b)
+without_else (expression) = {
+  choose {
+    not(List(expression)) or expression:empty?()  expression
+    expression:form?(quote(quote))  expression
+    expression:form?(quote(if)) and expression:length() == 5 {
+      list(quote(if) expression[2]:without_else() expression[3]:without_else() expression[5]:without_else())
+    }
+    expression:form?(quote(=)) and expression:length() == 2  list(quote(=) cons(quote(do) expression[2]:tail():map(line_as_binding)))
+    expression:map(without_else)
+  }
+}
+line_as_binding (statement) = {
+  line = if statement:form?(quote(=)) and statement:length() > 3 and Symbol(statement[2]) {
+    list(quote(=) statement[2] statement:tail():tail())
+  } else { statement }
+  line:without_else()
+}
+
+; ---- arity raising: a parameter that is always a list of k elements becomes k parameters
+; The interpreter holds a function's arguments as one list, so its residual functions take one
+; list and pick it apart with head and tail. When every call builds that list in place
+; (cons a (cons b ())) or passes along a parameter of the same shape, and the body only reads
+; (head (tail ... p)), the list never needs to exist: its elements travel as parameters.
+; A shape is nil (nothing known yet), a length, or `unsplit`; shapes are joined to a fixpoint.
+chain_elements (code) = {  ; (cons a (cons b (quote ()))) => (a b); anything else => nil
+  choose {
+    code:form?(quote(quote)) and code[2] == list()  list()
+    code:form?(quote(cons)) {
+      rest = code[3]:chain_elements()
+      if rest == nil { nil } else { cons(code[2] rest) }
+    }
+    nil
+  }
+}
+tail_depth (code name) = {  ; (tail (tail name)) => 2; anything else => nil
+  choose {
+    code == name  0
+    code:form?(quote(tail)) {
+      depth = code[2]:tail_depth(name)
+      if depth == nil { nil } else { depth + 1 }
+    }
+    nil
+  }
+}
+join_shape (left right) = {
+  choose {
+    left == nil  right
+    right == nil or left == right  left
+    quote(unsplit)
+  }
+}
+shape_of (table key position) = { table:find_entry(key)[2][position] }
+parameter_position (parameters name index) = {
+  choose {
+    parameters:empty?()  nil
+    parameters:head() == name  index
+    parameter_position parameters:tail() name index + 1
+  }
+}
+; ((= (p ...) body) code ...) binds p again inside body: there, p is not the parameter
+binder? (code) = { code:form?(quote(=)) and code:length() == 3 and List(code[2]) }
+shadowing (function names) = {
+  [function[1] function[2]:map((parameter) = {
+    if names:filter((name) = name == parameter) != list() { quote(%shadowed) } else { parameter }
+  })]
+}
+; what `code`, in the body of `function`, says about shapes: ((key position shape) ...)
+shape_constraints (code function table) = {
+  key = function[1]
+  parameters = function[2]
+  choose {
+    code:binder?()  code[3]:shape_constraints(function:shadowing(code[2]) table)
+    Symbol(code) {
+      position = parameters:parameter_position(code 1)
+      if position == nil { list() } else { list(list(key position quote(unsplit))) }
+    }
+    not(List(code)) or code:empty?()  list()
+    code:form?(quote(quote))  list()
+    code:form?(quote(head)) and code[2]:read_of(parameters) != nil {
+      read = code[2]:read_of(parameters)
+      shape = table:shape_of(key read[1])
+      if Integer(shape) and shape <= read[2] { list(list(key read[1] quote(unsplit))) } else { list() }
+    }
+    code:form?(quote(%residual)) {
+      callee = code[2]
+      code:tail():tail():numbered(1):map((numbered) = {
+        argument = numbered[2]
+        elements = argument:chain_elements()
+        position = if Symbol(argument) { parameters:parameter_position(argument 1) } else { nil }
+        choose {
+          elements != nil {
+            cons([callee numbered[1] elements:length()] elements:map((element) = element:shape_constraints(function table)):reduce(append list()))
+          }
+          position != nil {  ; passed along whole: both have the same shape
+            list([callee numbered[1] table:shape_of(key position)] [key position table:shape_of(callee numbered[1])])
+          }
+          cons(list(callee numbered[1] quote(unsplit)) argument:shape_constraints(function table))
+        }
+      }):reduce(append list())
+    }
+    code:map((part) = part:shape_constraints(function table)):reduce(append list())
+  }
+}
+; (head (tail ... p)) reads element depth+1 of parameter p: (position depth), or nil
+read_of (code parameters) = {
+  base = code:base_name()
+  position = if Symbol(base) { parameters:parameter_position(base 1) } else { nil }
+  if position == nil { nil } else { [position code:tail_depth(base)] }
+}
+base_name (code) = { if code:form?(quote(tail)) { code[2]:base_name() } else { code } }
+apply_constraint (table constraint) = {
+  table:map((entry) = {
+    if entry[1] != constraint[1] { entry } else {
+      [entry[1] entry[2]:numbered(1):map((numbered) = {
+        if numbered[1] == constraint[2] { numbered[2]:join_shape(constraint[3]) } else { numbered[2] }
+      })]
+    }
+  })
+}
+settle_shapes (table functions) = {
+  next = functions:map((function) = function[3]:shape_constraints(function table)):reduce(append list())
+    :reduce(apply_constraint table)
+  if next == table { table } else { next:settle_shapes(functions) }
+}
+element_name (name index) = { symbol(string(name) .. "_" .. string(index)) }
+element_names (name count) = { range(1 count):map((index) = name:element_name(index)) }
+; the code with every split parameter replaced by its elements
+split_code (code function table) = {
+  parameters = function[2]
+  choose {
+    not(List(code)) or code:empty?()  code
+    code:form?(quote(quote))  code
+    code:binder?()  list(code[1] code[2] code[3]:split_code(function:shadowing(code[2]) table))
+    code:form?(quote(head)) and code[2]:read_of(parameters) != nil and Integer(table:shape_of(function[1] code[2]:read_of(parameters)[1])) {
+      read = code[2]:read_of(parameters)
+      parameters[read[1]]:element_name(read[2] + 1)
+    }
+    code:form?(quote(%residual)) {
+      arguments = code:tail():tail():numbered(1):map((numbered) = {
+        argument = numbered[2]
+        if Integer(table:shape_of(code[2] numbered[1])) {
+          elements = argument:chain_elements()
+          if elements == nil { argument:element_names(table:shape_of(code[2] numbered[1])) } else {
+            elements:map((element) = element:split_code(function table))
+          }
+        } else { list(argument:split_code(function table)) }
+      }):reduce(append list())
+      cons(quote(%residual) cons(code[2] arguments))
+    }
+    code:map((part) = part:split_code(function table))
+  }
+}
+split_parameters (function table) = {
+  function[2]:numbered(1):map((numbered) = {
+    shape = table:shape_of(function[1] numbered[1])
+    if Integer(shape) { numbered[2]:element_names(shape) } else { list(numbered[2]) }
+  }):reduce(append list())
+}
+; the call into the first function, from a caller that has its parameters as lists
+entry_arguments (function table) = {
+  function[2]:numbered(1):map((numbered) = {
+    shape = table:shape_of(function[1] numbered[1])
+    if Integer(shape) { range(0 shape - 1):map((index) = list(quote(head) numbered[2]:tails(index))) } else { list(numbered[2]) }
+  }):reduce(append list())
+}
+tails (code count) = { if count == 0 { code } else { list(quote(tail) code):tails(count - 1) } }
+raise_arity (functions) = {
+  start = functions:map((function) = [function[1] function[2]:map((parameter) = nil)])
+  table = start:settle_shapes(functions)
+  raised = functions:map((function) = [function[1] function:split_parameters(table) function[3]:split_code(function table)])
+  entry_parameters = functions:head()[2]
+  entry_arguments = functions:head():entry_arguments(table)
+  { .raised .entry_parameters .entry_arguments }
+}
+
+; ---- the residual program, as COSL: residual functions call each other through a namespace
+; (a block's definitions are sequential, so mutually recursive ones get the namespace instead).
+; A namespace knows the exact function behind each of its fields, so the JIT turns
+; residual_functions.residual_function_3(...) into a direct call, and can inline it.
+position_of (functions key index) = {
+  if functions:head()[1] == key { index } else { position_of functions:tail() key index + 1 }
+}
+link (code functions) = {
+  choose {
+    not(List(code)) or code:empty?()  code
+    code:form?(quote(quote))  code
+    code:form?(quote(%residual)) {
+      callee = functions:position_of(code[2] 1):callee_in(functions:length())
+      cons(callee cons(quote(residual_functions) code:tail():tail():map((part) = part:link(functions))))
+    }
+    code:map((part) = part:link(functions))
+  }
+}
+function_name (index) = { symbol("residual_function_" .. string(index)) }
+; A function may hold at most 256 names (and the JIT tracks at most 256 live slots), so a
+; program of more than part_size functions defines them in parts, each inside a function of
+; its own, under a namespace of namespaces: calls stay direct either way. (A part holds its
+; functions' names twice: once defined, once exported by { .f ... }.)
+part_size () = { 120 }
+part_name (index) = { symbol("residual_part_" .. string(floor_divide(index - 1 part_size()) + 1)) }
+callee_in (index count) = {
+  if count <= part_size() { list(quote(.) quote(residual_functions) index:function_name()) } else {
+    list(quote(.) list(quote(.) quote(residual_functions) index:part_name()) index:function_name())
+  }
+}
+namespace_of (names) = { list(quote(=) cons(quote(do) names:map((name) = symbol("." .. string(name))))) }
+first_items (items count) = { if count == 0 or items:empty?() { list() } else { cons(items:head() items:tail():first_items(count - 1)) } }
+after_items (items count) = { if count == 0 or items:empty?() { items } else { items:tail():after_items(count - 1) } }
+in_parts (items) = { if items:empty?() { list() } else { cons(items:first_items(part_size()) items:after_items(part_size()):in_parts()) } }
+residual_program (program) = {
+  functions = program.raised
+  count = functions:length()
+  numbered_functions = functions:numbered(1)
+  definitions = numbered_functions:map((numbered) = {
+    function = numbered[2]
+    list(quote(=) numbered[1]:function_name() cons(quote(residual_functions) function[2]) function[3]:link(functions))
+  })
+  if count <= part_size() {
+    table = list(quote(=) quote(residual_functions) numbered_functions:map((numbered) = numbered[1]:function_name()):namespace_of())
+    entry = list(quote(=) program.entry_parameters cons(function_name(1) cons(quote(residual_functions) program.entry_arguments)))
+    list(quote(=) cons(quote(do) definitions:append(list(table entry))))
+  } else {
+    parts = definitions:in_parts():numbered(1):map((numbered) = {
+      names = numbered[2]:map((definition) = definition[2])
+      body = list(quote(=) cons(quote(do) numbered[2]:append(list(names:namespace_of()))))
+      list(quote(=) symbol("residual_part_" .. string(numbered[1])) list(list(quote(=) list() body)))
+    })
+    table = list(quote(=) quote(residual_functions) parts:map((part) = part[2]):namespace_of())
+    entry = list(quote(=) program.entry_parameters cons(callee_in(1 count) cons(quote(residual_functions) program.entry_arguments)))
+    list(quote(=) cons(quote(do) parts:append(list(table entry))))
+  }
+}
+numbered (items index) = { if items:empty?() { list() } else { cons([index items:head()] items:tail():numbered(index + 1)) } }
+
+
+; ---- mix, written in Mini, so that it can read itself
+mix_source () = {
+  quote({
+    mix (program entry entry_dynamics static_values) = {
+      definitions = program:block_statements():definitions_in():normalize_all()
+      division = definitions:binding_times(entry entry_dynamics)
+      list(cons(entry static_values)):specialize_all(list() definitions division)
+    }
+
+    ; -- Mini forms
+    form? (expression name) = { List(expression) and not(empty?(expression)) and head(expression) == name }
+    block? (expression) = { form?(expression quote(=)) and length(expression) == 2 }
+    block_statements (block) = { tail(block[2]) }
+    binding? (statement) = { form?(statement quote(=)) and length(statement) == 3 and Symbol(statement[2]) }
+    definition? (statement) = { form?(statement quote(=)) and length(statement) == 4 }
+    definitions_in (statements) = {
+      choose {
+        empty?(statements)  list()
+        definition?(head(statements))  cons(head(statements) definitions_in(tail(statements)))
+        definitions_in(tail(statements))
+      }
+    }
+    ; one shape per meaning: choose, and, or become if; (if c t else e) loses its else
+    normalize (expression) = {
+      choose {
+        not(List(expression)) or empty?(expression)  expression
+        form?(expression quote(quote))  expression
+        form?(expression quote(choose))  normalize(choose_as_if(block_statements(expression[2])))
+        form?(expression quote(and))  list(quote(if) normalize(expression[2]) normalize(expression[3]) false)
+        form?(expression quote(or))  list(quote(if) normalize(expression[2]) true normalize(expression[3]))
+        form?(expression quote(if)) and length(expression) == 5 {
+          list(quote(if) normalize(expression[2]) normalize(expression[3]) normalize(expression[5]))
+        }
+        block?(expression)  list(quote(=) cons(quote(do) normalize_lines(block_statements(expression))))
+        normalize_all(expression)
+      }
+    }
+    ; a line `x = f a b` is (= x f a b): it binds x to (f a b)
+    normalize_lines (statements) = {
+      if empty?(statements) { list() } else {
+        statement = head(statements)
+        line = if form?(statement quote(=)) and length(statement) > 3 and Symbol(statement[2]) {
+          list(quote(=) statement[2] tail(tail(statement)))
+        } else { statement }
+        cons(normalize(line) normalize_lines(tail(statements)))
+      }
+    }
+    normalize_all (expressions) = {
+      if empty?(expressions) { list() } else { cons(normalize(head(expressions)) normalize_all(tail(expressions))) }
+    }
+    choose_as_if (lines) = {
+      if empty?(tail(lines)) { head(lines) } else { list(quote(if) head(lines)[1] head(lines)[2] choose_as_if(tail(lines))) }
+    }
+    find_definition (definitions name) = {
+      choose {
+        empty?(definitions)  nil
+        head(definitions)[2] == name  head(definitions)
+        find_definition(tail(definitions) name)
+      }
+    }
+    find_entry (entries name) = {
+      choose {
+        empty?(entries)  nil
+        head(entries)[1] == name  head(entries)
+        find_entry(tail(entries) name)
+      }
+    }
+    ; environments are parallel lists: names and dynamic flags (known ahead of time) apart from
+    ; values (a dynamic variable's value is its code), so a dynamic value can't make a name dynamic
+    lookup (name names values) = { if head(names) == name { head(values) } else { lookup(name tail(names) tail(values)) } }
+    ; the same walk for flags: a function that saw both static flags and dynamic values would
+    ; make its result dynamic for both (one division per function), so mix keeps them apart
+    lookup_flag (name names flags) = { if head(names) == name { head(flags) } else { lookup_flag(name tail(names) tail(flags)) } }
+    has_name (names name) = { not(empty?(names)) and (head(names) == name or has_name(tail(names) name)) }
+
+    apply_primitive (name arguments) = {
+      first = if empty?(arguments) { nil } else { arguments[1] }
+      second = if length(arguments) < 2 { nil } else { arguments[2] }
+      choose {
+        name == quote(+)        first + second
+        name == quote(-)        first - second
+        name == quote(*)        first * second
+        name == quote(<)        first < second
+        name == quote(<=)       first <= second
+        name == quote(>)        first > second
+        name == quote(>=)       first >= second
+        name == quote(==)       first == second
+        name == quote(!=)       first != second
+        name == quote(not)      not(first)
+        name == quote(head)     head(first)
+        name == quote(tail)     tail(first)
+        name == quote(cons)     cons(first second)
+        name == quote(list)     arguments
+        name == quote(append)   append(first second)
+        name == quote(reverse)  reverse(first)
+        name == quote(empty?)   empty?(first)
+        name == quote(length)   length(first)
+        name == quote(%at)      first[second]
+        name == quote(%vector)  vector_of_list(arguments [])
+        name == quote(grow)     grow(first second)
+        name == quote(Integer)  Integer(first)
+        name == quote(Float)    Float(first)
+        name == quote(String)   String(first)
+        name == quote(Symbol)   Symbol(first)
+        name == quote(List)     List(first)
+        fail("mix: unknown primitive " name)
+      }
+    }
+
+    vector_of_list (items so_far) = {
+      if empty?(items) { so_far } else { vector_of_list(tail(items) grow(so_far head(items))) }
+    }
+
+    ; -- static evaluation
+    value_of (expression names values definitions) = {
+      choose {
+        Symbol(expression)  lookup(expression names values)
+        not(List(expression)) or empty?(expression)  expression
+        form?(expression quote(quote))  expression[2]
+        form?(expression quote(if)) {
+          if value_of(expression[2] names values definitions) {
+            value_of(expression[3] names values definitions)
+          } else {
+            value_of(expression[4] names values definitions)
+          }
+        }
+        block?(expression)  statements_value(block_statements(expression) names values definitions)
+        call_value(expression find_definition(definitions head(expression)) values_of(tail(expression) names values definitions) definitions)
+      }
+    }
+    call_value (expression definition arguments definitions) = {
+      if definition == nil { apply_primitive(head(expression) arguments) } else {
+        value_of(definition[4] definition[3] arguments definitions)
+      }
+    }
+    values_of (expressions names values definitions) = {
+      if empty?(expressions) { list() } else {
+        cons(value_of(head(expressions) names values definitions) values_of(tail(expressions) names values definitions))
+      }
+    }
+    statements_value (statements names values definitions) = {
+      statement = head(statements)
+      choose {
+        empty?(tail(statements))  value_of(statement names values definitions)
+        binding?(statement) {
+          statements_value(tail(statements) cons(statement[2] names) cons(value_of(statement[3] names values definitions) values) definitions)
+        }
+        statements_value(tail(statements) names values definitions)
+      }
+    }
+
+    ; -- binding times; a division entry is (name parameter_flags result_flag)
+    dynamic? (expression names flags definitions division) = {
+      choose {
+        Symbol(expression)  has_name(names expression) and lookup_flag(expression names flags)
+        not(List(expression)) or empty?(expression)  false
+        form?(expression quote(quote))  false
+        form?(expression quote(if))  any_dynamic(tail(expression) names flags definitions division)
+        block?(expression)  statements_dynamic(block_statements(expression) names flags definitions division)
+        ; fail is an effect: it stays in the residual code, where it only fires if that path runs
+        head(expression) == quote(fail) or any_dynamic(tail(expression) names flags definitions division) or result_dynamic(division head(expression))
+      }
+    }
+    result_dynamic (division name) = { find_entry(division name) != nil and find_entry(division name)[3] }
+    any_dynamic (expressions names flags definitions division) = {
+      not(empty?(expressions)) and (dynamic?(head(expressions) names flags definitions division) or any_dynamic(tail(expressions) names flags definitions division))
+    }
+    statements_dynamic (statements names flags definitions division) = {
+      statement = head(statements)
+      choose {
+        empty?(tail(statements))  dynamic?(statement names flags definitions division)
+        binding?(statement) {
+          statements_dynamic(tail(statements) cons(statement[2] names) cons(dynamic?(statement[3] names flags definitions division) flags) definitions division)
+        }
+        statements_dynamic(tail(statements) names flags definitions division)
+      }
+    }
+    ; every call to a program function: (name argument_flags)
+    calls_in (expression names flags definitions division) = {
+      choose {
+        not(List(expression)) or empty?(expression)  list()
+        form?(expression quote(quote))  list()
+        form?(expression quote(if))  calls_in_all(tail(expression) names flags definitions division)
+        block?(expression)  statements_calls(block_statements(expression) names flags definitions division)
+        find_definition(definitions head(expression)) == nil  calls_in_all(tail(expression) names flags definitions division)
+        cons([head(expression) flags_of(tail(expression) names flags definitions division)] calls_in_all(tail(expression) names flags definitions division))
+      }
+    }
+    calls_in_all (expressions names flags definitions division) = {
+      if empty?(expressions) { list() } else {
+        append(calls_in(head(expressions) names flags definitions division) calls_in_all(tail(expressions) names flags definitions division))
+      }
+    }
+    flags_of (expressions names flags definitions division) = {
+      if empty?(expressions) { list() } else {
+        cons(dynamic?(head(expressions) names flags definitions division) flags_of(tail(expressions) names flags definitions division))
+      }
+    }
+    statements_calls (statements names flags definitions division) = {
+      choose {
+        empty?(statements)  list()
+        binding?(head(statements)) {
+          statement = head(statements)
+          append(calls_in(statement[3] names flags definitions division)
+                 statements_calls(tail(statements) cons(statement[2] names) cons(dynamic?(statement[3] names flags definitions division) flags) definitions division))
+        }
+        append(calls_in(head(statements) names flags definitions division) statements_calls(tail(statements) names flags definitions division))
+      }
+    }
+    binding_times (definitions entry entry_dynamics) = { spread(start_division(definitions entry entry_dynamics) definitions) }
+    start_division (remaining entry entry_dynamics) = {
+      if empty?(remaining) { list() } else {
+        definition = head(remaining)
+        flags = if definition[2] == entry { entry_dynamics } else { all_false(definition[3]) }
+        cons([definition[2] flags false] start_division(tail(remaining) entry entry_dynamics))
+      }
+    }
+    all_false (items) = { if empty?(items) { list() } else { cons(false all_false(tail(items))) } }
+    spread (division definitions) = {
+      calls = calls_of_definitions(definitions definitions division)
+      next = next_division(division calls definitions division)
+      if next == division { division } else { spread(next definitions) }
+    }
+    calls_of_definitions (remaining definitions division) = {
+      if empty?(remaining) { list() } else {
+        definition = head(remaining)
+        append(calls_in(definition[4] definition[3] find_entry(division definition[2])[2] definitions division)
+               calls_of_definitions(tail(remaining) definitions division))
+      }
+    }
+    next_division (entries calls definitions division) = {
+      if empty?(entries) { list() } else {
+        entry = head(entries)
+        flags = merge_calls(calls entry[1] entry[2])
+        definition = find_definition(definitions entry[1])
+        result = entry[3] or dynamic?(definition[4] definition[3] flags definitions division)
+        cons([entry[1] flags result] next_division(tail(entries) calls definitions division))
+      }
+    }
+    merge_calls (calls name flags) = {
+      choose {
+        empty?(calls)  flags
+        head(calls)[1] == name  merge_calls(tail(calls) name either(flags head(calls)[2]))
+        merge_calls(tail(calls) name flags)
+      }
+    }
+    either (left right) = { if empty?(left) { list() } else { cons(head(left) or head(right) either(tail(left) tail(right))) } }
+
+    ; -- specialization: each step gives (code requests)
+    lift (value) = {
+      if Integer(value) or Float(value) or String(value) or value == nil or value == true or value == false { value } else {
+        list(quote(quote) value)
+      }
+    }
+    ; what is known from how a list was built: head(cons(a b)) => a, tail(cons(a b)) => b,
+    ; empty?(cons(a b)) => false, (cons a (cons b ...))[2] => b, length of (cons a (quote ())) => 1;
+    ; and (if c 1 0) != 0 => c, the interpreter's way of writing a boolean
+    residual_primitive (name codes) = {
+      argument = if empty?(codes) { nil } else { codes[1] }
+      choose {
+        name == quote(head) and code_form?(argument quote(cons))  argument[2]
+        name == quote(tail) and code_form?(argument quote(cons))  argument[3]
+        name == quote(empty?) and code_form?(argument quote(cons))  false
+        name == quote(%at) and Integer(codes[2]) and element_of(argument codes[2]) != nil  element_of(argument codes[2])
+        name == quote(length) and chain_length(argument) != nil  chain_length(argument)
+        name == quote(!=) and codes[2] == 0 and code_form?(argument quote(if)) and argument[3] == 1 and argument[4] == 0  argument[2]
+        cons(name codes)
+      }
+    }
+    element_of (code index) = {
+      choose {
+        not(code_form?(code quote(cons)))  nil
+        index == 1  code[2]
+        element_of(code[3] index - 1)
+      }
+    }
+    chain_length (code) = {
+      choose {
+        code == list(quote(quote) list())  0
+        not(code_form?(code quote(cons)))  nil
+        chain_length(code[3]) == nil  nil
+        chain_length(code[3]) + 1
+      }
+    }
+    ; form? for generated code, which is dynamic: kept apart from form? (see lookup_flag)
+    code_form? (code name) = { List(code) and not(empty?(code)) and head(code) == name }
+    residual (expression names flags values dynamic_if definitions division) = {
+      if dynamic?(expression names flags definitions division) {
+        code_of(expression names flags values dynamic_if definitions division)
+      } else {
+        [lift(value_of(expression names values definitions)) list()]
+      }
+    }
+    code_of (expression names flags values dynamic_if definitions division) = {
+      choose {
+        Symbol(expression)  [lookup(expression names values) list()]
+        form?(expression quote(if))  if_code(expression names flags values dynamic_if definitions division)
+        block?(expression)  statements_code(block_statements(expression) names flags values dynamic_if definitions division list() list())
+        call_code(expression names flags values dynamic_if definitions division)
+      }
+    }
+    if_code (expression names flags values dynamic_if definitions division) = {
+      test = expression[2]
+      choose {
+        dynamic?(test names flags definitions division) {
+          condition = code_of(test names flags values dynamic_if definitions division)
+          then = residual(expression[3] names flags values true definitions division)
+          otherwise = residual(expression[4] names flags values true definitions division)
+          choose {  ; a test whose code came out as a constant (see residual_primitive) picks its branch
+            condition[1] == true  [then[1] append(condition[2] then[2])]
+            condition[1] == false  [otherwise[1] append(condition[2] otherwise[2])]
+            [list(quote(if) condition[1] then[1] otherwise[1]) append(condition[2] append(then[2] otherwise[2]))]
+          }
+        }
+        value_of(test names values definitions)  residual(expression[3] names flags values dynamic_if definitions division)
+        residual(expression[4] names flags values dynamic_if definitions division)
+      }
+    }
+    statements_code (statements names flags values dynamic_if definitions division kept requests) = {
+      statement = head(statements)
+      rest = tail(statements)
+      choose {
+        empty?(rest) {
+          last = residual(statement names flags values dynamic_if definitions division)
+          code = if empty?(kept) { last[1] } else { list(quote(=) cons(quote(do) append(reverse(kept) list(last[1])))) }
+          [code append(requests last[2])]
+        }
+        binding?(statement) and dynamic?(statement[3] names flags definitions division) {
+          value = code_of(statement[3] names flags values dynamic_if definitions division)
+          ; like an argument (see share_arguments): a small code, or one used once, is put where
+          ; it is used; otherwise the block keeps the binding
+          if count_uses(statement[2] rest) <= 1 or code_budget(value[1] 24) >= 0 {
+            statements_code(rest cons(statement[2] names) cons(true flags) cons(value[1] values) dynamic_if definitions division
+                            kept append(requests value[2]))
+          } else {
+            statements_code(rest cons(statement[2] names) cons(true flags) cons(statement[2] values) dynamic_if definitions division
+                            cons(list(quote(=) statement[2] value[1]) kept) append(requests value[2]))
+          }
+        }
+        binding?(statement) {
+          statements_code(rest cons(statement[2] names) cons(false flags) cons(value_of(statement[3] names values definitions) values)
+                          dynamic_if definitions division kept requests)
+        }
+        dynamic?(statement names flags definitions division) {
+          value = code_of(statement names flags values dynamic_if definitions division)
+          statements_code(rest names flags values dynamic_if definitions division cons(value[1] kept) append(requests value[2]))
+        }
+        statements_code(rest names flags values dynamic_if definitions division kept requests)
+      }
+    }
+    ; a primitive becomes code; a program function is unfolded, or (under a dynamic if) becomes a
+    ; call to the residual function for its static arguments
+    call_code (expression names flags values dynamic_if definitions division) = {
+      name = head(expression)
+      definition = find_definition(definitions name)
+      if definition == nil {
+        parts = residuals(tail(expression) names flags values dynamic_if definitions division)
+        [residual_primitive(name parts[1]) parts[2]]
+      } else {
+        parameter_flags = find_entry(division name)[2]
+        parts = argument_parts(tail(expression) parameter_flags names flags values dynamic_if definitions division)
+        if dynamic_if {
+          key = cons(name parts[1])
+          [cons(quote(%residual) cons(key parts[2])) append(parts[3] list(key))]
+        } else {
+          shared = share_arguments(dynamic_parameters(definition[3] parameter_flags) parts[2] definition[4])
+          body = residual(definition[4] definition[3] parameter_flags bind_values(parameter_flags parts[1] shared[1]) false definitions division)
+          [with_bindings(shared[2] shared[3] body[1]) append(parts[3] body[2])]
+        }
+      }
+    }
+    ; Unfolding puts each argument's code where its parameter is used. Copying a big code to
+    ; several uses multiplies it (unfolds inside unfolds multiply again), so such an argument is
+    ; bound once instead, by applying a function to it: ((= (p) body) code). That needs no fresh
+    ; names, since the code is evaluated outside. Small codes and single uses are still copied,
+    ; so the simplifications in residual_primitive (and arity raising) see them.
+    ; Gives (codes to bind the parameters to, bound parameters, their codes).
+    share_arguments (parameters codes body) = {
+      if empty?(parameters) { [list() list() list()] } else {
+        rest = share_arguments(tail(parameters) tail(codes) body)
+        if count_uses(head(parameters) body) <= 1 or code_budget(head(codes) 24) >= 0 {
+          [cons(head(codes) rest[1]) rest[2] rest[3]]
+        } else {
+          [cons(head(parameters) rest[1]) cons(head(parameters) rest[2]) cons(head(codes) rest[3])]
+        }
+      }
+    }
+    with_bindings (parameters codes body) = {
+      if empty?(parameters) { body } else { cons(list(quote(=) parameters body) codes) }
+    }
+    count_uses (name expression) = {
+      choose {
+        expression == name  1
+        not(List(expression)) or empty?(expression)  0
+        form?(expression quote(quote))  0
+        count_uses(name head(expression)) + count_uses(name tail(expression))
+      }
+    }
+    ; what is left of `budget` after counting the code's size (a quoted constant counts as 1:
+    ; copying it copies a pointer); negative once it is exceeded
+    code_budget (code budget) = {
+      choose {
+        budget < 0  budget
+        not(List(code)) or empty?(code) or code_form?(code quote(quote))  budget - 1
+        codes_budget(code budget - 1)
+      }
+    }
+    codes_budget (codes budget) = {
+      if empty?(codes) or budget < 0 { budget } else { codes_budget(tail(codes) code_budget(head(codes) budget)) }
+    }
+    residuals (expressions names flags values dynamic_if definitions division) = {
+      if empty?(expressions) { [list() list()] } else {
+        first = residual(head(expressions) names flags values dynamic_if definitions division)
+        rest = residuals(tail(expressions) names flags values dynamic_if definitions division)
+        [cons(first[1] rest[1]) append(first[2] rest[2])]
+      }
+    }
+    ; (static_values codes requests): static arguments as values, dynamic ones as code
+    argument_parts (arguments parameter_flags names flags values dynamic_if definitions division) = {
+      if empty?(arguments) { [list() list() list()] } else {
+        rest = argument_parts(tail(arguments) tail(parameter_flags) names flags values dynamic_if definitions division)
+        if head(parameter_flags) {
+          code = residual(head(arguments) names flags values dynamic_if definitions division)
+          [rest[1] cons(code[1] rest[2]) append(code[2] rest[3])]
+        } else {
+          [cons(value_of(head(arguments) names values definitions) rest[1]) rest[2] rest[3]]
+        }
+      }
+    }
+    bind_values (parameter_flags static_values codes) = {
+      choose {
+        empty?(parameter_flags)  list()
+        head(parameter_flags)  cons(head(codes) bind_values(tail(parameter_flags) static_values tail(codes)))
+        cons(head(static_values) bind_values(tail(parameter_flags) tail(static_values) codes))
+      }
+    }
+    dynamic_parameters (parameters parameter_flags) = {
+      choose {
+        empty?(parameters)  list()
+        head(parameter_flags)  cons(head(parameters) dynamic_parameters(tail(parameters) tail(parameter_flags)))
+        dynamic_parameters(tail(parameters) tail(parameter_flags))
+      }
+    }
+    ; every residual function reachable from the pending keys: ((key parameters code) ...), in order
+    specialize_all (pending done definitions division) = {
+      choose {
+        empty?(pending)  reverse(done)
+        done?(done head(pending))  specialize_all(tail(pending) done definitions division)
+        {
+          function = specialize_function(head(pending) definitions definitions division)
+          specialize_all(append(tail(pending) function[3]) cons([head(pending) function[1] function[2]] done) definitions division)
+        }
+      }
+    }
+    ; whether a key has its residual function already (apart from find_entry, for the same reason as lookup_flag)
+    done? (done key) = { not(empty?(done)) and (head(done)[1] == key or done?(tail(done) key)) }
+    ; the function a key names, found by comparing with each definition (known ahead of time)
+    ; rather than by looking the name up, so each definition is specialized as a known one
+    ; (total on purpose: when mix specializes mix, both branches of a dynamic if are worked out,
+    ; so this recursion reaches the end of the definitions even though running it never does)
+    specialize_function (key candidates definitions division) = {
+      choose {
+        empty?(candidates)  fail("mix: no definition for " head(key))
+        head(candidates)[2] == head(key)  specialize_definition(head(candidates) tail(key) definitions division)
+        specialize_function(key tail(candidates) definitions division)
+      }
+    }
+    specialize_definition (definition static_values definitions division) = {
+      parameter_flags = find_entry(division definition[2])[2]
+      dynamic = dynamic_parameters(definition[3] parameter_flags)
+      body = residual(definition[4] definition[3] parameter_flags bind_values(parameter_flags static_values dynamic) false definitions division)
+      [dynamic body[1] body[2]]
+    }
+  })
+}
+
+; ---- running Mini: the same text, as live COSL
+; Each definition becomes a residual function as if mix had written it, so the program runs
+; through the same namespace linking (see residual_program); the first definition is the entry.
+mini_calls (code names) = {
+  choose {
+    not(List(code)) or code:empty?()  code
+    code:form?(quote(quote))  code
+    Symbol(code:head()) and names:filter((name) = name == code:head()) != list() {
+      cons(quote(%residual) cons(code:head() code:tail():map((part) = part:mini_calls(names))))
+    }
+    code:map((part) = part:mini_calls(names))
+  }
+}
+mini_as_cosl (program) = {
+  definitions = program:block_statements():filter(definition?):map(without_else)
+  names = definitions:map((definition) = definition[2])
+  raised = definitions:map((definition) = [definition[2] definition[3] definition[4]:mini_calls(names)])
+  entry_parameters = raised:head()[2]
+  entry_arguments = entry_parameters
+  { .raised .entry_parameters .entry_arguments }:residual_program()
+}
+live_mix (quote(unused)) = { mix_source():mini_as_cosl() }
+run_mix (program entry entry_dynamics static_values) = { live_mix(0)(program entry entry_dynamics static_values) }
+
+; ---- the interpreter to specialize: a language of recursive integer functions, written in Mini
+;   program    = ((name (parameters) body) ...)   the first function is the main one
+;   expression = integer | name | (if e e e) | (+ e e) | (- e e) | (* e e) | (< e e) | (function e ...)
+; `if` takes the first branch when its test is not 0; < gives 1 or 0.
+interpreter () = {
+  quote({
+    run (program arguments) = {
+      main = head(program)
+      evaluate(main[3] main[2] arguments program)
+    }
+    evaluate (expression names values program) = {
+      choose {
+        Integer(expression)  expression
+        Symbol(expression)  lookup(expression names values)
+        head(expression) == quote(if) {
+          if evaluate(expression[2] names values program) != 0 {
+            evaluate(expression[3] names values program)
+          } else {
+            evaluate(expression[4] names values program)
+          }
+        }
+        head(expression) == quote(+)  evaluate(expression[2] names values program) + evaluate(expression[3] names values program)
+        head(expression) == quote(-)  evaluate(expression[2] names values program) - evaluate(expression[3] names values program)
+        head(expression) == quote(*)  evaluate(expression[2] names values program) * evaluate(expression[3] names values program)
+        head(expression) == quote(<) {
+          if evaluate(expression[2] names values program) < evaluate(expression[3] names values program) { 1 } else { 0 }
+        }
+        {
+          function = find_function(head(expression) program)
+          evaluate(function[3] function[2] evaluate_all(tail(expression) names values program) program)
+        }
+      }
+    }
+    evaluate_all (expressions names values program) = {
+      if empty?(expressions) { list() } else {
+        cons(evaluate(head(expressions) names values program) evaluate_all(tail(expressions) names values program))
+      }
+    }
+    lookup (name names values) = {
+      if head(names) == name { head(values) } else { lookup(name tail(names) tail(values)) }
+    }
+    find_function (name program) = {
+      if head(head(program)) == name { head(program) } else { find_function(name tail(program)) }
+    }
+  })
+}

@@ -1,5 +1,7 @@
 tests/check_bad.cosl:3:13: unexpected ')'
 tests/check_bad.cosl:5:1: 'h' is already defined
 tests/check_bad.cosl:11:25: unclosed '{'
+tests/check_bad.cosl:12:1: '.mods': no module mods; 'mods' is a directory, so name a module inside it
 tests/check_bad.cosl:2:15: undefined name 'y'
 tests/check_bad.cosl:8:10: undefined name 'nope'
+tests/check_bad.cosl:13:9: undefined name 'no_such_module'

@@ -16,10 +16,10 @@ check "add-sub-mul" (+ (* 7 8) (- 100 58)) 98
 check "nary-arith" (+ 10 20 30 40) 100
 check "zero-arith" [(+) (*)] [0 1]
 check "unary-neg" (- 42) -42
-check "floor-div-pos" (div 17 5) 3
-check "floor-div-neg1" (div -17 5) -4
-check "floor-div-neg2" (div 17 -5) -4
-check "floor-div-neg3" (div -17 -5) 3
+check "floor-div-pos" (floor_divide 17 5) 3
+check "floor-div-neg1" (floor_divide -17 5) -4
+check "floor-div-neg2" (floor_divide 17 -5) -4
+check "floor-div-neg3" (floor_divide -17 -5) 3
 check "floaty-int-div" [(17 / 5) (10 / 4) (-7 / 2)] [3.4 2.5 -3.5]
 check "floor-mod-pos" (% 17 5) 2
 check "floor-mod-neg1" (% -17 5) 3
@@ -86,8 +86,8 @@ exp_types = [
 ]
 check "types" got_types exp_types
 check "quoted-data" [(type (quote 1.5)) (type (quote foo)) (type (quote ()))] ["float" "symbol" "list"]
-check "str-ops" (str "hello" " " 123) "hello 123"
-check "str-len" (len "abcdef") 6
+check "str-ops" (string "hello" " " 123) "hello 123"
+check "str-len" (length "abcdef") 6
 check "replace" (replace "a-b-c" "-" "::") "a::b::c"
 check "symbol" (== (symbol "foo") (quote foo)) true
 
@@ -95,7 +95,7 @@ check "symbol" (== (symbol "foo") (quote foo)) true
 sample = (list 10 20 30 40)
 list_got = [
   (head sample) (tail sample) (head (list)) (tail (list))
-  (empty? (list)) (empty? sample) (len sample) (nth sample 3) (nth sample 9)
+  (empty? (list)) (empty? sample) (length sample) (at sample 3) (at sample 9)
 ]
 list_exp = [10 (list 20 30 40) nil (list) true false 4 30 nil]
 check "list-basics" list_got list_exp
@@ -181,7 +181,7 @@ activity html_card (out title) {
 
 ; 6. Syntax closures via `quote(...)` params in `=`: first-class closures + compile-time AST expansion!
 swap_pair (quote(p)) = {
-  list quote(list) list(quote(nth) p 2) list(quote(nth) p 1)
+  list quote(list) list(quote(at) p 2) list(quote(at) p 1)
 }
 my_unless = unless
 apply2 (f a b) = { f(a b) }
@@ -212,7 +212,7 @@ build_and_escape (n) = {
   big = {
     tmp = (range 1 n)
     rev = (reverse tmp)
-    list (head rev) (last rev) (len rev)
+    list (head rev) (last rev) (length rev)
   }
   big
 }
@@ -249,18 +249,18 @@ reg_pressure (n a b c d e f g h) = {
 }
 check "reg-pressure-spills" (reg_pressure 1000 1 2 3 4 5 6 7 8) 36036
 
-; 8. Immutable O(1) Vectors `[...]` / `(vec ...)` + Virtual Vector Tuple Elision!
+; 8. Immutable O(1) Vectors `[...]` / `(vector ...)` + Virtual Vector Tuple Elision!
 v1 = [10 20 30 40 50]
-v2 = (vec 10 20 30 40 50)
+v2 = (vector 10 20 30 40 50)
 check "vec-eq" (== v1 v2) true
-check "vec-len-nth" [(len v1) (nth v1 1) (nth v1 5) (nth v1 0) (nth v1 6)] [5 10 50 nil nil]
-check "vec-show" (str v1) "[10 20 30 40 50]"
+check "vec-len-nth" [(length v1) (at v1 1) (at v1 5) (at v1 0) (at v1 6)] [5 10 50 nil nil]
+check "vec-show" (string v1) "[10 20 30 40 50]"
 
 ; Non-escaping `[x y z]` vector inside a hot loop: PE `VObj` virtualizes `[...]` to 0 heap allocs!
 vec_dot_loop (i n acc) = {
   if (> i n) { acc } {
     pt = [i (* i 2) (+ i 3)]
-    vec_dot_loop (+ i 1) n (+ acc (+ (nth pt 1) (* (nth pt 2) (nth pt 3))))
+    vec_dot_loop (+ i 1) n (+ acc (+ (at pt 1) (* (at pt 2) (at pt 3))))
   }
 }
 check "virtual-vec-loop" (vec_dot_loop 1 5000 0) 83445852500
@@ -268,19 +268,19 @@ check "virtual-vec-loop" (vec_dot_loop 1 5000 0) 83445852500
 ; 9. `(promote x)` Metatracing Bytecode Interpreter Test!
 vm_step (prog pc acc cnt) = {
   p = (promote pc)
-  op = (promote (nth prog p))
+  op = (promote (at prog p))
   if (== op 0) {
     acc
   } {
     if (== op 1) {
-      vm_step prog (+ p 2) (+ acc (nth prog (+ p 1))) cnt
+      vm_step prog (+ p 2) (+ acc (at prog (+ p 1))) cnt
     } {
       if (== op 2) {
-        vm_step prog (+ p 2) (* acc (nth prog (+ p 1))) cnt
+        vm_step prog (+ p 2) (* acc (at prog (+ p 1))) cnt
       } {
         cnt2 = (- cnt 1)
         if (> cnt2 0) {
-          vm_step prog (+ p (nth prog (+ p 1))) acc cnt2
+          vm_step prog (+ p (at prog (+ p 1))) acc cnt2
         } {
           vm_step prog (+ p 2) acc 0
         }
@@ -293,6 +293,34 @@ check "metatraced-vm" (vm_step bytecode 1 0 5000) 60000
 
 ; 10. Imported module bindings
 check "imported" (imported_triple imported_magic) 126
+parity = import "mods/parity"
+check "module-mutual-recursion" [parity.even?(10) parity.odd?(7)] [true true]
+; a module may shadow a primitive in all of its file (`%length` stays the primitive); ours is untouched
+own_length = import "mods/own_length"
+check "shadow-primitive" [own_length.caller([1 2 3]) own_length.caller(own_length.Pair(1 2)) length([1 2]) %length("abc")] [3 2 2 3]
+vec_mod = import "mods/vec.cosl"
+check "module-explicit-exports" keys(vec_mod) quote((add dot norm2))
+check "module-calls" [vec_mod.add([1 2] [3 4]) vec_mod.norm2([3 4]) [1 2]:vec_mod.add([3 4])] [[4 6] 25 [4 6]]
+uses_vec = import "mods/uses_vec"
+check "module-imports-module" uses_vec.len2([3 4]) 25
+vec_again = import "mods/vec"
+check "module-runs-once" vec_again == vec_mod true
+shadow = import "mods/shadow"
+check "module-scope-isolated" [shadow.mine range(1 3)] ["mine" quote((1 2 3))]
+hygiene = import "mods/hygiene"
+check "sugar-ignores-user-vec-nth-get" hygiene.results [[1 2] 20 5 [7 7]]
+dot_module = .mods.uses_dot
+check "dot-path-import" [dot_module.both dot_module.direct dot_module.shadow_check] [[11 true] [3 3] [7]]
+check "dot-path-expression" .mods.vec.add([1 2] [3 4]) [4 6]
+; one access: `at` takes a position in a sequence or a name in a namespace (`o.x` is o[quote(x)])
+point = {
+  x = 3
+  y = 4
+}
+check "at-name-key" [point[quote(x)] at(point quote(y)) point.x [10 20 30][2]] [3 4 3 20]
+sum_fields (o names total) = { if empty?(names) { total } { sum_fields o tail(names) total + o[head(names)] } }
+repeat_sum (n total) = { if n == 0 { total } { repeat_sum n - 1 total + sum_fields(point keys(point) 0) } }
+check "at-dynamic-name-key-hot" repeat_sum(500 0) 3500
 
 ; 11. Unparenthesized `defer call args...` & `defer { ... }` LIFO ordering + File I/O
 tmp_path = "/tmp/cosl_test_io.txt"
@@ -363,14 +391,14 @@ check "ns-struct-eq" [(== {
                           a = 1
                           b = 9
                         })
-                      (str {
+                      (string {
                         a = 10
                         b = "ok"
                       })] [true false "{a 10 b \"ok\"}"]
 
 ; Dynamic reflection over `keys(obj)` and `get(obj k)`
 sum_ns_values (obj) = {
-  reduce (= (acc k) { acc + get(obj k) }) 0 keys(obj)
+  reduce (= (acc k) { acc + obj[k] }) 0 keys(obj)
 }
 check "ns-reflection" (sum_ns_values { = a 10
                                             b = 20
@@ -405,7 +433,7 @@ oop_vec_loop (i n acc) = {
 }
 check "virtual-ns-oop-loop" oop_vec_loop(1 2000 0) 13353340000
 
-; 13. `(grow vec item)` Stack-Tip Bump on Dual Stacks `a`/`b` + Referential Transparency!
+; 13. `(grow vector item)` Stack-Tip Bump on Dual Stacks `a`/`b` + Referential Transparency!
 g0 = []
 g1 = (grow g0 10)
 g2 = (grow g1 20)
@@ -418,13 +446,13 @@ build_grown (i n acc) = {
   if (> i n) { acc } {
     elem = {
       scratch = (list i (* i 2) (* i 3))
-      + (head scratch) (nth scratch 3)
+      + (head scratch) (at scratch 3)
     }
     build_grown (+ i 1) n (grow acc elem)
   }
 }
 big_vec = (build_grown 1 25000 [])
-check "grow-dual-stack-tidy" [(len big_vec) (nth big_vec 1) (nth big_vec 12345) (nth big_vec 25000)] [25000 4 49380 100000]
+check "grow-dual-stack-tidy" [(length big_vec) (at big_vec 1) (at big_vec 12345) (at big_vec 25000)] [25000 4 49380 100000]
 
 ; Goose-style cross-swap in-place `grow`: helper called with `sw = 1` grows outer spine on `b` with 0 copies!
 push_chunk (dst base k n) = {
@@ -437,7 +465,7 @@ grow_across_swaps (i n buf) = {
   if i > n { buf } else { grow_across_swaps i + 1 n push_chunk(buf i * 100 1 5) }
 }
 swapped_vec = grow_across_swaps(1 4000 [])
-check "grow-across-swaps" [len(swapped_vec) swapped_vec[1] swapped_vec[5] swapped_vec[20000]] [20000 101 105 400005]
+check "grow-across-swaps" [length(swapped_vec) swapped_vec[1] swapped_vec[5] swapped_vec[20000]] [20000 101 105 400005]
 
 ; 14. Full Composite Pattern: Leaves + Recursive `Group` built with `grow`!
 Circle (r) = {
@@ -461,13 +489,13 @@ Group (children) = {
           loop i + 1 n acc + children[i].area()
         }
       }
-      loop 1 len(children) 0
+      loop 1 length(children) 0
     }
 }
 
 sub_grp = Group([]).add(Circle(2)).add(Rect(3 5)) ; 12 + 15 = 27
 root_grp = Group([]).add(sub_grp).add(Circle(10)) ; 27 + 300 = 327
-check "composite-pattern" [sub_grp.kind len(root_grp.children) sub_grp.area() (root_grp.area)] [(quote group) 2 27 327]
+check "composite-pattern" [sub_grp.kind length(root_grp.children) sub_grp.area() (root_grp.area)] [(quote group) 2 27 327]
 
 ; 15. Unified Glue Rule (`o.x`, `f(a b)`, `v[i]`, `a+b`, `(a+b)*c`), `{ ... }` + `else`/`also`, & `choose`!
 check "glue-index-and-grouping" [
@@ -497,7 +525,7 @@ check "choose-basic" [size_label(3) size_label(42) size_label(999) size_label(10
 collatz (n steps) = {
   choose {
     n == 1      steps
-    (n % 2) == 0  collatz div(n 2) steps + 1
+    (n % 2) == 0  collatz floor_divide(n 2) steps + 1
     collatz (n * 3) + 1 steps + 1
   }
 }
@@ -505,7 +533,7 @@ check "choose-collatz" [collatz(27 0) (14 % 2) == 0] [111 true]
 
 ; Multi-block header using `also` + Cedric's device!
 pair_sections (title styles content) = {
-  str "[" title "|css:" styles "|html:" content "]"
+  string "[" title "|css:" styles "|html:" content "]"
 }
 rendered = (pair_sections "Monsters" {
   "color:#3d7a5a"
@@ -540,13 +568,13 @@ vm_choose (prog pc acc cnt) = {
 check "metatraced-vm-choose" vm_choose([1 7 1 5 3 -4 0] 1 0 5000) 60000
 
 ; 16. Homoiconic Typing System: Types Are 100% Pure `=` Closures + SBBV/PE Zero-Cost Elision!
-Pos = And(Int (= (n) { n > 0 }))
-NumOrStr = Or(Int Str)
-Vec2T = Record(Int(x) Int(y) Fn(add) Fn(dot))
-Point2D = Has(Int(x) Int(y))
+Pos = And(Integer (= (n) { n > 0 }))
+NumOrStr = Or(Integer String)
+Vec2T = Record(Integer(x) Integer(y) Function(add) Function(dot))
+Point2D = Has(Integer(x) Integer(y))
 ExplicitBox = Record({
-  x = Int
-  y = Int
+  x = Integer
+  y = Integer
 })
 
 Vec3 (x y z) = {
@@ -558,9 +586,9 @@ Vec3 (x y z) = {
 p3d = Vec3(3 4 5)
 
 check "type-predicates" [
-  Int(42) Int("no") Str("hi") Bool(false) Nil(nil) Sym(quote(abc))
-  List(list(1 2)) Vec([1 2]) Fn(Vec2) Pos(7) Pos(0) Pos("x")
-  Maybe(Int)(nil) Maybe(Int)(9) Maybe(Int)("s")
+  Integer(42) Integer("no") String("hi") Boolean(false) Nil(nil) Symbol(quote(abc))
+  List(list(1 2)) Vector([1 2]) Function(Vec2) Pos(7) Pos(0) Pos("x")
+  Maybe(Integer)(nil) Maybe(Integer)(9) Maybe(Integer)("s")
   NumOrStr(11) NumOrStr("ok") NumOrStr([])
   Vec2T(p1) Vec2T(p3d) Vec2T(c0)
   Point2D(p1) Point2D(p3d) Point2D(c0)
@@ -577,11 +605,11 @@ check "type-predicates" [
 
 ; First-class higher-order type closures (`filter`, `map`) & single-evaluation guarantee!
 check "first-class-types" [
-  filter(Int list(1 "a" 2 nil 3))
+  filter(Integer list(1 "a" 2 nil 3))
   filter(Pos list(-2 0 4 "x" 9))
-  filter(Maybe(Str) list("hi" 42 nil "ok"))
+  filter(Maybe(String) list("hi" 42 nil "ok"))
   map(Point2D list(p1 p3d c0 99))
-  map(Has(Int(x) Int(y)) list(p1 p3d c0))
+  map(Has(Integer(x) Integer(y)) list(p1 p3d c0))
   ExplicitBox({
     x = 10
     y = 20
@@ -604,25 +632,25 @@ check "first-class-types" [
   close wf
   rf = open(p "r")
   defer close rf
-  ok1 = Maybe(Str)(io.read_line(rf))
+  ok1 = Maybe(String)(io.read_line(rf))
   second = io.read_line(rf)
   eof = io.read_line(rf)
   check "type-single-eval" [ok1 second eof] [true "line2" nil]
 }
 
-; Typed `=` parameters (both `Maybe(Str name)` and `Maybe(Str)(name)`!) + `the(T expr)` + `choose`!
-typed_add (Int(a) Pos(b)) = { the(Int a + b) }
-typed_greet (Maybe(Str name)) = { if name == nil { "guest" } else { str("hi " name) } }
-typed_dot (Vec2T(u) Vec2T(v)) = { the(Int u.dot(v)) }
-typed_manhattan (Point2D(p)) = { the(Int p.x + p.y) }
+; Typed `=` parameters (both `Maybe(String name)` and `Maybe(String)(name)`!) + `the(T expr)` + `choose`!
+typed_add (Integer(a) Pos(b)) = { the(Integer a + b) }
+typed_greet (Maybe(String name)) = { if name == nil { "guest" } else { string("hi " name) } }
+typed_dot (Vec2T(u) Vec2T(v)) = { the(Integer u.dot(v)) }
+typed_manhattan (Point2D(p)) = { the(Integer p.x + p.y) }
 
 describe_val (v) = {
   choose {
     Vec2T(v)    v.x + v.y
     Point2D(v)  (v.x + v.y) * 1000
-    Int(v)      v * 10
-    Str(v)      len(v)
-    Vec(v)      len(v) * 100
+    Integer(v)      v * 10
+    String(v)      length(v)
+    Vector(v)      length(v) * 100
     -1
   }
 }
@@ -637,12 +665,12 @@ check "typed-fns-and-choose" [
   7 7000 60 4 300 -1
 ]
 
-; Hot loop mixing SBBV-elided parameter types + exact `Record` (`Vec2T`) + open `Has` (`Point2D`) + `the(Int items[i])` PE refinement!
-typed_hot_loop (Vec(items) Int(i) Int(n) Int(acc)) = {
+; Hot loop mixing SBBV-elided parameter types + exact `Record` (`Vec2T`) + open `Has` (`Point2D`) + `the(Integer items[i])` PE refinement!
+typed_hot_loop (Vector(items) Integer(i) Integer(n) Integer(acc)) = {
   if i > n {
-    the(Int acc)
+    the(Integer acc)
   } else {
-    x = the(Int items[i])
+    x = the(Integer items[i])
     v = the(Point2D the(Vec2T Vec2(x i)))
     typed_hot_loop items i + 1 n acc + ((x * 3) + v.y)
   }
@@ -697,16 +725,16 @@ big80 = [
   41 42 43 44 45 46 47 48 49 50 51 52 53 54 55 56 57 58 59 60
   61 62 63 64 65 66 67 68 69 70 71 72 73 74 75 76 77 78 79 80
 ]
-check "stage-256-vec" [len(big80) big80[1] big80[65] big80[80]] [80 1 65 80]
+check "stage-256-vec" [length(big80) big80[1] big80[65] big80[80]] [80 1 65 80]
 
-; 18. Float (f64) in XMM0..XMM7: literals, floaty `/`, `div`, explicit `float`/`int`/`sqrt`,
-;     unboxed XMM hot loops, >6 float spilling, virtual float structs, and first-class `Float`/`Num` types!
-check "flt-literals" [type(3.14) type(1e3) type(-0.5) str(4.0) str(3.14) str(1.5e-2)] ["float" "float" "float" "4.0" "3.14" "0.015"]
+; 18. Float (f64) in XMM0..XMM7: literals, floaty `/`, `floor_divide`, explicit `float`/`integer`/`square_root`,
+;     unboxed XMM hot loops, >6 float spilling, virtual float structs, and first-class `Float`/`Number` types!
+check "flt-literals" [type(3.14) type(1e3) type(-0.5) string(4.0) string(3.14) string(1.5e-2)] ["float" "float" "float" "4.0" "3.14" "0.015"]
 check "flt-arith" [1.5 + 2.25 10.0 - 3.5 2.5 * 4.0 7.0 / 2.0 (- 3.25)] [3.75 6.5 10.0 3.5 -3.25]
 check "flt-cmp" [1.5 < 2.5 2.5 <= 2.5 3.0 > 1.0 3.0 >= 3.0 1.5 == 1.5 1.5 != 2.0 1 == 1.0 1 != 1.0] [true true true true true true false true]
-check "flt-conv-sqrt" [float(7) float(2.5) int(3.9) int(-3.9) int(42) sqrt(9.0) sqrt(2.25)] [7.0 2.5 3 -3 42 3.0 1.5]
-check "flt-inf-nan" [str(1.0 / 0.0) str(-1.0 / 0.0) str(0.0 / 0.0) (0.0 / 0.0) == (0.0 / 0.0) (0.0 / 0.0) != (0.0 / 0.0)] ["inf" "-inf" "nan" false true]
-check "flt-types" [Float(1.5) Float(1) Num(1) Num(1.5) Num("a")] [true false true true false]
+check "flt-conv-sqrt" [float(7) float(2.5) integer(3.9) integer(-3.9) integer(42) square_root(9.0) square_root(2.25)] [7.0 2.5 3 -3 42 3.0 1.5]
+check "flt-inf-nan" [string(1.0 / 0.0) string(-1.0 / 0.0) string(0.0 / 0.0) (0.0 / 0.0) == (0.0 / 0.0) (0.0 / 0.0) != (0.0 / 0.0)] ["inf" "-inf" "nan" false true]
+check "flt-types" [Float(1.5) Float(1) Number(1) Number(1.5) Number("a")] [true false true true false]
 check "flt-filter" filter(Float list(1 1.5 "hi" 2.5 nil 3.0)) list(1.5 2.5 3.0)
 
 ; Unboxed XMM hot loop + virtual float struct (`FVec2`) + typed `Float` checks (all elided!)
@@ -715,7 +743,7 @@ FVec2 (Float(x) Float(y)) = {
     y = y
     add (o) = { FVec2 x + o.x y + o.y }
     len2 () = { (x * x) + (y * y) }
-    mag () = { sqrt((x * x) + (y * y)) }
+    mag () = { square_root((x * x) + (y * y)) }
 }
 FVec2H = Has(Float(x) Float(y))
 FVec2R = Record(Float(x) Float(y))
@@ -738,7 +766,7 @@ flt_hot_loop (i n ax ay) = {
   }
 }
 flt_hot_res = flt_hot_loop(1 1000 0.0 0.0)
-check "flt-hot-loop" int(flt_hot_res * 100.0) 5651661
+check "flt-hot-loop" integer(flt_hot_res * 100.0) 5651661
 
 ; >6 live float parameters (tests `f0..f5` + `H_FSPILL` spilling, parallel moves, and known float calls/returns!)
 sum8f (a b c d e f g h) = {
@@ -788,9 +816,9 @@ maybe_flt_loop (i n acc) = {
 check "flt-maybe-scope" maybe_flt_loop(1 600 0.0) 45450.0
 
 ; 19. Direct Copy-and-Patch FFI Stencils (SysV x86-64 ABI, zero libffi!):
-;     `ffi.open`, `ffi.fn`, `extern`, `Ptr`, `libm`, `libc`, first-class FFI closures, & fused FFI loops!
+;     `ffi.open`, `ffi.function`, `extern`, `Pointer`, `libm`, `libc`, first-class FFI closures, & fused FFI loops!
 libm = ffi.open("libm.so.6")
-check "ffi-lib-ptr" [type(libm) Ptr(libm) Ptr(nil)] ["ptr" true false]
+check "ffi-lib-ptr" [type(libm) Pointer(libm) Pointer(nil)] ["ptr" true false]
 extern libm sin (f64) f64
 extern libm cos (f64) f64
 extern libm pow (f64 f64) f64
@@ -803,17 +831,17 @@ extern nil  memset (ptr i32 i64) ptr
 extern nil  free (ptr) void
 extern nil  getenv (cstr) cstr
 
-check "ffi-is-fn" [type(sin) Fn(sin) map(sin list(0.0 0.0))] ["function" true list(0.0 0.0)]
+check "ffi-is-fn" [type(sin) Function(sin) map(sin list(0.0 0.0))] ["function" true list(0.0 0.0)]
 check "ffi-math" [pow(2.0 10.0) fma(3.0 4.0 5.0) abs(-42) abs(17)] [1024.0 17.0 42 17]
 check "ffi-cstr" [strlen("hello world") strncmp("abcdef" "abcxyz" 3) strncmp("abc" "abd" 3) < 0 getenv("__COSL_NO_SUCH_VAR_12345__")] [11 0 true nil]
-check "ffi-cstr-nonnull" Str(getenv("PATH")) true
+check "ffi-cstr-nonnull" String(getenv("PATH")) true
 
 ; Opaque `ptr` + `void` return + `defer free(buf)`!
 ffi_ptr_ok = {
   buf = malloc(64)
   defer free(buf)
   r = memset(buf 65 63)
-  [Ptr(buf) buf == r]
+  [Pointer(buf) buf == r]
 }
 check "ffi-ptr-roundtrip" ffi_ptr_ok [true true]
 
@@ -851,20 +879,20 @@ strlen_loop (i n s acc) = {
 }
 check "ffi-hot-strlen-loop" strlen_loop(1 600 "cedric" 0) 3600
 
-; 20. Unified Packed `Vec` (`f64`/`i64`/`i32`/`u8` via `HDR` sub-kind bits):
-;     Same `grow`, `v[i]`, `len(v)`, immutable slicing, 0 `FLT` boxing, & zero-copy C FFI without `malloc`!
-pv_f64 = f64_vec(1.5 2.5 3.5)
-pv_i64 = i64_vec(10 20 30)
-pv_i32 = i32_vec(-100 0 2147483647)
-pv_u8 = u8_vec(65 66 67 68 69 70 71 72 73) ; crosses 8-byte word boundary!
-check "pvec-types" [type(pv_f64) type(pv_i64) type(pv_i32) type(pv_u8) Vec(pv_f64)] ["vector" "vector" "vector" "vector" true]
-check "pvec-eq" [pv_f64 == [1.5 2.5 3.5] pv_i64 == [10 20 30] pv_i32 == [-100 0 2147483647] len(pv_u8) pv_u8[1] pv_u8[9]] [true true true 9 65 73]
-check "pvec-empty" [len(f64_vec()) len(i32_vec()) len(u8_vec()) len(vec_zeros(quote(f64) 4)) vec_zeros(quote(f64) 4)[3]] [0 0 0 4 0.0]
+; 20. Unified Packed `Vector` (`f64`/`i64`/`i32`/`u8` via `HDR` sub-kind bits):
+;     Same `grow`, `v[i]`, `length(v)`, immutable slicing, 0 `FLT` boxing, & zero-copy C FFI without `malloc`!
+pv_f64 = f64_vector(1.5 2.5 3.5)
+pv_i64 = i64_vector(10 20 30)
+pv_i32 = i32_vector(-100 0 2147483647)
+pv_u8 = u8_vector(65 66 67 68 69 70 71 72 73) ; crosses 8-byte word boundary!
+check "pvec-types" [type(pv_f64) type(pv_i64) type(pv_i32) type(pv_u8) Vector(pv_f64)] ["vector" "vector" "vector" "vector" true]
+check "pvec-eq" [pv_f64 == [1.5 2.5 3.5] pv_i64 == [10 20 30] pv_i32 == [-100 0 2147483647] length(pv_u8) pv_u8[1] pv_u8[9]] [true true true 9 65 73]
+check "pvec-empty" [length(f64_vector()) length(i32_vector()) length(u8_vector()) length(vector_zeros(quote(f64) 4)) vector_zeros(quote(f64) 4)[3]] [0 0 0 4 0.0]
 
 ; Referential transparency & shorter-slice promotion across scopes on packed `u8`/`i32`/`f64`!
 pvec_branch_escape (n) = {
   pair_p = {
-    u0 = u8_vec(1 2 3 4 5 6 7)
+    u0 = u8_vector(1 2 3 4 5 6 7)
     u1 = grow(u0 8)
     u2 = grow(u1 9)      ; crosses 8B word boundary on `a`!
     u_br = grow(u0 99)   ; branches off older 7-byte slice `u0`!
@@ -873,22 +901,22 @@ pvec_branch_escape (n) = {
   pair_p
 }
 pbr = pvec_branch_escape(1)
-check "pvec-u8-immutable" [len(pbr[1]) len(pbr[2]) len(pbr[3]) pbr[3][9] len(pbr[4]) pbr[4][8]] [7 8 9 9 8 99]
+check "pvec-u8-immutable" [length(pbr[1]) length(pbr[2]) length(pbr[3]) pbr[3][9] length(pbr[4]) pbr[4][8]] [7 8 9 9 8 99]
 
 ; Hot loop growing packed `f64-vec` in O(1) at stack tip (0 `FLT` boxes!) + unboxed XMM dot product!
 build_f64 (i n acc) = {
   if i > n { acc } else { build_f64 i + 1 n grow(acc float(i) * 0.5) }
 }
-pf1000 = build_f64(1 1000 f64_vec())
+pf1000 = build_f64(1 1000 f64_vector())
 sum_f64_unboxed (v i n acc) = {
   if i > n { acc } else { sum_f64_unboxed v i + 1 n acc + v[i] }
 }
-check "pvec-f64-grow-sum" [len(pf1000) pf1000[1] pf1000[1000] sum_f64_unboxed(pf1000 1 1000 0.0)] [1000 0.5 500.0 250250.0]
+check "pvec-f64-grow-sum" [length(pf1000) pf1000[1] pf1000[1000] sum_f64_unboxed(pf1000 1 1000 0.0)] [1000 0.5 500.0 250250.0]
 
 ; Zero-copy C FFI straight on stack-backed packed `u8` / `i32` / `f64` vectors — ZERO `malloc`, ZERO `free`!
 extern nil memcmp (ptr ptr i64) i32
-zb1 = vec_zeros(quote(u8) 16)
-zb2 = vec_zeros(quote(u8) 16)
+zb1 = vector_zeros(quote(u8) 16)
+zb2 = vector_zeros(quote(u8) 16)
 check "pvec-ffi-zero-copy-eq" memcmp(zb1 zb2 16) 0
 _ = memset(zb1 65 15) ; C writes into stack-allocated `u8` vec directly — no `malloc`/`free`!
 check "pvec-ffi-zero-copy-write" [zb1[1] zb1[15] zb1[16] memcmp(zb1 zb2 16) > 0] [65 65 0 true]
@@ -919,7 +947,7 @@ check "eq-infix-binding" [
   "x=1" true
 ]
 eq_q = quote((= x 42))
-check "eq-quoted-form" [len(eq_q) head(eq_q) == quote(=) eq_q[2] == quote(x) eq_q[3]] [3 true true 42]
+check "eq-quoted-form" [length(eq_q) head(eq_q) == quote(=) eq_q[2] == quote(x) eq_q[3]] [3 true true 42]
 
 ; 21. Zero-GC Closure Actors (`actor`, `become`, `join`, `self`, `spawn`, `promise`):
 ;     An actor IS a first-class closure running on its own `(thread, Vm)` + per-thread BBVBT JIT!
@@ -927,20 +955,20 @@ act_counter (n hist) = (= (op x) {
   choose {
     op == quote(add)  become(act_counter(n + x grow(hist n + x)))
     op == quote(get)  {
-      x([n len(hist) self()])
+      x([n length(hist) self()])
       become(act_counter(n hist))
     }
     op == quote(app)  {
       fn_msg = x
       become(act_counter(fn_msg(n) hist))
     }
-    op == quote(stop) [n len(hist) hist[1] hist[len(hist)]]
+    op == quote(stop) [n length(hist) hist[1] hist[length(hist)]]
     nil
   }
 })
 
-ac = actor(act_counter(0 i64_vec()))
-check "actor-is-closure" [type(ac) Fn(ac) ac == ac self()] ["function" true true nil]
+ac = actor(act_counter(0 i64_vector()))
+check "actor-is-closure" [type(ac) Function(ac) ac == ac self()] ["function" true true nil]
 
 ; Hot fused loop sending 1,000 messages + passing a dynamic capturing closure as a message!
 feed_actor (a i n) = {
@@ -974,26 +1002,26 @@ spawn_workers (k n) = {
 ws8 = spawn_workers(1 8)
 outs8 = map(join ws8)
 total8 = reduce((= (a v)   a + v.x) 0 outs8)
-check "spawn-8-tasks-vec" [len(outs8) Fn(head(outs8)) total8] [8 true 2400060000]
+check "spawn-8-tasks-vec" [length(outs8) Function(head(outs8)) total8] [8 true 2400060000]
 
-; Actor pipeline passing packed `f64_vec` & lists across threads with `-DPOISON` verification!
+; Actor pipeline passing packed `f64_vector` & lists across threads with `-DPOISON` verification!
 stage_scale = actor((= (v out) {
   loop (i n acc) = {
     if i > n { acc } else { loop(i + 1 n grow(acc v[i] * 2.5)) }
   }
-  out(loop(1 len(v) f64_vec()))
+  out(loop(1 length(v) f64_vector()))
   quote(stage_done)
 }))
 p_pipe = promise()
-stage_scale(f64_vec(2.0 4.0 6.0 8.0) p_pipe)
-check "actor-packed-vec-pipeline" [join(p_pipe) join(stage_scale)] [f64_vec(5.0 10.0 15.0 20.0) quote(stage_done)]
+stage_scale(f64_vector(2.0 4.0 6.0 8.0) p_pipe)
+check "actor-packed-vec-pipeline" [join(p_pipe) join(stage_scale)] [f64_vector(5.0 10.0 15.0 20.0) quote(stage_done)]
 
 ; 22. Reader quote-depth, cross-BASE straddling `grow` poison safety, inline `idiv`/`imod` stencils, & actor slot recycling:
 q_compound1 = quote((if c do = x = 1 else = x = 2 end))
 q_compound2 = (quote (do a = b also c = d end))
 check "quote-compound-blocks-and-eq" [
-  len(q_compound1) head(q_compound1) q_compound1[3] q_compound1[8] q_compound1[13]
-  len(q_compound2) head(q_compound2) q_compound2[3] q_compound2[5]
+  length(q_compound1) head(q_compound1) q_compound1[3] q_compound1[8] q_compound1[13]
+  length(q_compound2) head(q_compound2) q_compound2[3] q_compound2[5]
   quote(a=b) == symbol("a=b")
 ] [
   13 symbol("if") symbol("do") symbol("else") symbol("end")
@@ -1006,7 +1034,7 @@ cross_base_straddle_escape (seed) = {
   pair_res = {
     vb = [99]
     res = {
-      s = str("live_" seed)
+      s = string("live_" seed)
       v_strad = grow(v_outer s)
       grow(vb v_strad)
     }
@@ -1017,7 +1045,7 @@ cross_base_straddle_escape (seed) = {
 strad_loop (i n acc) = {
   if i > n { acc } else {
     r = cross_base_straddle_escape(i)
-    strad_loop(i + 1 n acc + len(r[2][2]))
+    strad_loop(i + 1 n acc + length(r[2][2]))
   }
 }
 check "cross-base-straddle-poison" [cross_base_straddle_escape(7) strad_loop(1 50 0)] [[99 [7 "live_7"]] 341]
@@ -1025,13 +1053,13 @@ check "cross-base-straddle-poison" [cross_base_straddle_escape(7) strad_loop(1 5
 idiv_imod_loop (i n d acc) = {
   if i > n { acc } else {
     a = 0 - i
-    idiv_imod_loop(i + 1 n d (acc + (div(a d) + (a%d))) + (div(i 3) + (i % 3)))
+    idiv_imod_loop(i + 1 n d (acc + (floor_divide(a d) + (a%d))) + (floor_divide(i 3) + (i % 3)))
   }
 }
 check "inline-idiv-imod-stencils" idiv_imod_loop(1 600 5 0) 25400
 
-; Recycle >20 actor slots sequentially (exceeds Wasm's 16-slot pool) + `ffi.fn` created inside an actor outliving its slot!
-ffi_from_actor = join(spawn((= ()   ffi.fn(nil "abs" quote(i32) quote((i32))))))
+; Recycle >20 actor slots sequentially (exceeds Wasm's 16-slot pool) + `ffi.function` created inside an actor outliving its slot!
+ffi_from_actor = join(spawn((= ()   ffi.function(nil "abs" quote(i32) quote((i32))))))
 recycle_actors (i n acc) = {
   if i > n { acc } else {
     sub_loop (k m s) = { if k > m { s } else { sub_loop(k + 1 m s + (k * i)) } }
@@ -1041,8 +1069,8 @@ recycle_actors (i n acc) = {
 }
 check "actor-slot-recycle-and-ffi" [ffi_from_actor(-99) recycle_actors(1 24 0)] [99 246300]
 
-; Unified `Seq` (`List` + `Vec`) operations: `empty?`, `head`, `tail`, `last`, `but_last`,
-; `append`, `reverse`, `reduce`, `map`, `filter`, `for`, `each`, typed `f64_vec`/`u8_vec`, & `VObj` fusion!
+; Unified `Sequence` (`List` + `Vector`) operations: `empty?`, `head`, `tail`, `last`, `but_last`,
+; `append`, `reverse`, `reduce`, `map`, `filter`, `for`, `each`, typed `f64_vector`/`u8_vector`, & `VObj` fusion!
 v_seq = [10 20 30 40]
 v_mapped = map((= (x)   x + 1) v_seq)
 v_filtered = filter((= (x)   x > 15) v_seq)
@@ -1050,8 +1078,8 @@ v_rev = reverse(v_seq)
 v_app = append([1 2] [3 4] [5])
 v_mix1 = append([1 2] list(3 4))
 v_mix2 = append(list(1 2) [3 4])
-vf_app = append(f64_vec(1.5 2.5) f64_vec(3.5))
-vu_tail = tail(u8_vec(65 66 67))
+vf_app = append(f64_vector(1.5 2.5) f64_vector(3.5))
+vu_tail = tail(u8_vector(65 66 67))
 v_for_sum () = {
   acc = [0]
   r = reduce((= (a x)   a + (x * 2)) 0 [1 2 3 4 5])
@@ -1070,8 +1098,8 @@ hot_vec_reduce (n) = {
   xs = build(1 [])
   [
     reduce((= (a x)   a + x) 0 xs)
-    len(map((= (x)   x * 3) xs))
-    len(filter((= (x)   (x % 2) == 0) xs))
+    length(map((= (x)   x * 3) xs))
+    length(filter((= (x)   (x % 2) == 0) xs))
     head(reverse(xs))
   ]
 }
@@ -1082,14 +1110,14 @@ vec_for_collect (xs) = {
       x
     }
   }
-  [res Seq(xs) Seq(list(1 2)) Seq(42)]
+  [res Sequence(xs) Sequence(list(1 2)) Sequence(42)]
 }
 check "unified-seq-vec-and-list" [
   [empty?([]) empty?(v_seq) head([]) head(v_seq) tail([]) tail([99]) tail(v_seq)]
   [last([]) last(v_seq) but_last([]) but_last([99]) but_last(v_seq)]
-  [Vec(v_mapped) v_mapped Vec(v_filtered) v_filtered Vec(v_rev) v_rev]
-  [Vec(v_app) v_app Vec(v_mix1) v_mix1 List(v_mix2) v_mix2]
-  [head(vf_app) len(vf_app) vf_app len(vu_tail) head(vu_tail) vu_tail]
+  [Vector(v_mapped) v_mapped Vector(v_filtered) v_filtered Vector(v_rev) v_rev]
+  [Vector(v_app) v_app Vector(v_mix1) v_mix1 List(v_mix2) v_mix2]
+  [head(vf_app) length(vf_app) vf_app length(vu_tail) head(vu_tail) vu_tail]
   v_for_sum()
   vobj_head_tail_loop(1 500 0)
   hot_vec_reduce(400)
@@ -1099,7 +1127,7 @@ check "unified-seq-vec-and-list" [
   [nil 40 [] [] [10 20 30]]
   [true [11 21 31 41] true [20 30 40] true [40 30 20 10]]
   [true [1 2 3 4 5] true [1 2 3 4] true list(1 2 3 4)]
-  [1.5 3 f64_vec(1.5 2.5 3.5) 2 66 u8_vec(66 67)]
+  [1.5 3 f64_vector(1.5 2.5 3.5) 2 66 u8_vector(66 67)]
   [30 7.5]
   375750
   [80200 400 200 400]
@@ -1114,17 +1142,51 @@ colon_hot_pipe (i n acc) = {
     colon_hot_pipe(i + 1 n (acc + v:head()) + v:last())
   }
 }
+colon_add (a b) = { a + b }
+; a pipeline goes one step a line (comments between steps are fine), and an argument can be an
+; anonymous function written with infix `=`, as a line can
+check "colon-pipeline-lines" [
+  [1 2 3 4 5]
+    :filter((x) = x % 2 == 1)  ; the odd ones
+    ; then their squares
+    :map((x) = { x * x })
+    :reduce(+ 0)
+  head(list(() = 42))()
+  quote(f((a b) = a + b))
+  quote(xs
+    :g(1))
+  ["hi":Maybe(String)() 42:Maybe(String)()]       ; the callee can be any call: Maybe(String)(x)
+  quote(x:f(a)(b))
+  quote(x:f().y)                                   ; fields after the last call apply to the result
+  { 40 }:colon_add(2)                              ; a block is an expression like any other
+  { (n) = n * 3 }(5)
+] [
+  35
+  42
+  quote(f((= (a b) (+ a b))))
+  quote(g(xs 1))
+  [true false]
+  quote(f(a)(x b))
+  quote(f(x).y)
+  42
+  15
+]
+
+; 'E is quote(E): a name, a list, any expression; a ' inside a name is part of the name
+quoted_dont = 1
+check "quote-sugar" ['abc == quote(abc) '(a b) 'f(a b) list('if 'c 't 'e) quoted_dont] [true quote((a b)) quote(f(a b)) quote((if c t e)) 1]
+
 check "colon-method-chaining" [
   [1 2 3]:grow(4):grow(5):reverse():but_last()
   [1 -2 3 -4 5]:filter(Pos):map((= (x)   x * 10)):reduce(+ 0)
   list(1 2 3 4):filter((= (x)   (x % 2) == 0)):map((= (x)   x + 100)):reduce(0 (= (a x)   a + x))
-  "hello-world":replace("-" "_"):len()
-  16.0:sqrt():int():str()
-  0.0:Math.cos():int()
-  p1.add(p2):keys():len()
+  "hello-world":replace("-" "_"):length()
+  16.0:square_root():integer():string()
+  0.0:Math.cos():integer()
+  p1.add(p2):keys():length()
   [10 20 30]:reverse()[1]
   []:empty?()
-  quote(xs:grow(1):len())
+  quote(xs:grow(1):length())
   42:colon_tap((= (v)   v + 1))
   colon_hot_pipe(1 400 0)
 ] [
@@ -1137,7 +1199,7 @@ check "colon-method-chaining" [
   4
   30
   true
-  list(symbol("len") list(symbol("grow") symbol("xs") 1))
+  list(symbol("length") list(symbol("grow") symbol("xs") 1))
   42
   320800
 ]
@@ -1213,7 +1275,7 @@ data_t = (list 1 "s" (symbol "a b") 2.5 (list [1 2 3] quote(()) (list "q\"uote" 
 check "load-show-roundtrip" (load_string (show data_t)) data_t
 check "show-load-roundtrip" (show (load_string "(1 \"two\" sym [3 4.5] ())")) "(1 \"two\" sym [3 4.5] ())"
 check "load-pipe" "(1 2)":load_string():show() "(1 2)"
-pv_t = (vec_of (quote f64) 1.5 2.0 3.25)
+pv_t = (vector_of (quote f64) 1.5 2.0 3.25)
 check "packed-vec-roundtrip" (load_string (show pv_t)) pv_t
 check "read-pipe-map" ["1" "2" "3"]:map(load_string):reduce(+ 0) 6
 check "show-pipe" "(1 2)":load_string():show() "(1 2)"
@@ -1243,7 +1305,7 @@ check "dot-export-one-line" keys(V3one(1 2 3)) quote((x y z))
 check "concat-str" ("hello" .. " " .. "world") "hello world"
 check "concat-str-glued" ("a" .. "b" .. "c") "abc"
 check "find" [find("hello world" "o") find("hello world" "o" 6) find("hello" "z") find("abc" "" 2) find("abc" "c" 9)] [5 8 nil 2 nil]
-check "str-from-bytes" [str_from_bytes(bytes("hé")) == "hé" str_from_bytes([]) len(str_from_bytes(vec_of(quote(u8) 0 255)))] [true "" 2]
+check "str-from-bytes" [string_from_bytes(bytes("hé")) == "hé" string_from_bytes([]) length(string_from_bytes(vector_of(quote(u8) 0 255)))] [true "" 2]
 check "concat-prec-min" ("a" .. "b" == "ab") true
 qa = {
   x = 1
@@ -1282,22 +1344,22 @@ qs3 = {
 check "splice-only" [qs3.x qs3.y] [1 2]
 qhot (n acc) = { if n <= 0 { acc } else { qhot n - 1 acc + (qm.x + qm.y + qm.z) } }
 check "merge-hot-loop" qhot(20000 0) 480000
-qcat (n acc) = { if n <= 0 { acc } else { qcat n - 1 acc + len("x" .. "y") } }
+qcat (n acc) = { if n <= 0 { acc } else { qcat n - 1 acc + length("x" .. "y") } }
 check "concat-hot" qcat(2000 0) 4000
 
-; 15. String byte indexing (`s[i]` / `nth`), `slice`, `bytes` & `empty?` on strings
+; 15. String byte indexing (`s[i]` / `at`), `slice`, `bytes` & `empty?` on strings
 str_ops_s = "hello-world"
-check "str-index" [str_ops_s[1] str_ops_s[11] str_ops_s[12] str_ops_s[0] nth(str_ops_s 5) type(str_ops_s[2])] [104 100 nil nil 111 "number"]
+check "str-index" [str_ops_s[1] str_ops_s[11] str_ops_s[12] str_ops_s[0] at(str_ops_s 5) type(str_ops_s[2])] [104 100 nil nil 111 "number"]
 check "str-empty?" [empty?("") empty?("a") empty?(str_ops_s)] [true false false]
 check "str-slice" [slice(str_ops_s 1 5) slice(str_ops_s 7 5) str_ops_s:slice(7 5) slice(str_ops_s 0 2) slice(str_ops_s 7 99) slice(str_ops_s 20 3) slice(str_ops_s 3 0)] ["hello" "world" "world" "he" "world" "" ""]
-check "slice-vec-list" [slice([10 20 30 40] 2 2) slice(list(1 2 3 4) 2 2) len(slice([1 2 3] 9 2))] [[20 30] list(2 3) 0]
+check "slice-vec-list" [slice([10 20 30 40] 2 2) slice(list(1 2 3 4) 2 2) length(slice([1 2 3] 9 2))] [[20 30] list(2 3) 0]
 str_sl_u8 = slice(pv_u8 7 3) ; packed u8 slice crossing 8B word boundary (71 72 73)
-str_sl_ref = u8_vec(71 72 73)
+str_sl_ref = u8_vector(71 72 73)
 check "slice-u8-packed" [str_sl_u8 == [71 72 73] memcmp(str_sl_u8 str_sl_ref 3) type(str_sl_u8)] [true 0 "vector"]
 str_bytes = "hello":bytes()
-check "bytes" [str_bytes == [104 101 108 108 111] len(str_bytes) str_bytes[5] type(str_bytes) len(bytes(""))] [true 5 111 "vector" 0]
+check "bytes" [str_bytes == [104 101 108 108 111] length(str_bytes) str_bytes[5] type(str_bytes) length(bytes(""))] [true 5 111 "vector" 0]
 str_b2 = bytes("ABC")
-check "bytes-ffi" memcmp(str_b2 u8_vec(65 66 67) 3) 0
+check "bytes-ffi" memcmp(str_b2 u8_vector(65 66 67) 3) 0
 str_rep (k acc) = { if k <= 0 { acc } else { str_rep k - 1 acc .. "ab12" } }
 str_scan (s i n acc) = {
   if i > n { acc } else {
@@ -1306,38 +1368,38 @@ str_scan (s i n acc) = {
   }
 }
 str_hot_s = str_rep(200 "")
-check "str-index-hot-loop" [len(str_hot_s) str_scan(str_hot_s 1 len(str_hot_s) 0)] [800 400]
+check "str-index-hot-loop" [length(str_hot_s) str_scan(str_hot_s 1 length(str_hot_s) 0)] [800 400]
 
 ; 16. Unix / Plan 9 I/O layer: Fd table, byte streams, err(), /dev virtual files & prelude helpers
 io_p1 = "/tmp/cosl_test_io_layer.bin"
 io_p2 = "/tmp/cosl_test_io_layer2.txt"
 io_p3 = "/tmp/cosl_test_io_rw.bin"
 io_f0 = open(io_p1 "w")
-check "io-open-w" [type(io_f0) io_f0 == nil err()] ["file" false ""]
-check "io-write-bytes" [write(io_f0 "hello\n") write(io_f0 u8_vec(65 0 66 67)) io.write_all(io_f0 "tail\n")] [6 4 5]
+check "io-open-w" [type(io_f0) io_f0 == nil last_error()] ["file" false ""]
+check "io-write-bytes" [write(io_f0 "hello\n") write(io_f0 u8_vector(65 0 66 67)) io.write_all(io_f0 "tail\n")] [6 4 5]
 check "io-close-ok" close(io_f0) true
-check "io-close-again" [(close io_f0) == nil len(err()) > 0] [true true]
+check "io-close-again" [(close io_f0) == nil length(last_error()) > 0] [true true]
 io_f1 = open(io_p1 "r")
-check "io-read-n" [read(io_f1 4) err()] ["hell" ""]
+check "io-read-n" [read(io_f1 4) last_error()] ["hell" ""]
 check "io-seek-set" seek(io_f1 0 quote(set)) 0
 check "io-read-line-1" io.read_line(io_f1) "hello"
 io_rest = read(io_f1 9)
-check "io-binary-bytes" [len(io_rest) io_rest[1] io_rest[2] io_rest[3] io_rest[4] io_rest[9]] [9 65 0 66 67 10]
-check "io-read-eof" [read(io_f1 4) err()] ["" ""]
+check "io-binary-bytes" [length(io_rest) io_rest[1] io_rest[2] io_rest[3] io_rest[4] io_rest[9]] [9 65 0 66 67 10]
+check "io-read-eof" [read(io_f1 4) last_error()] ["" ""]
 check "io-readline-eof" io.read_line(io_f1) nil
 (close io_f1)
-check "io-missing" [(open "/tmp/cosl_io_missing_987654" "r") == nil len(err()) > 0] [true true]
+check "io-missing" [(open "/tmp/cosl_io_missing_987654" "r") == nil length(last_error()) > 0] [true true]
 io_wf = io.write_file(io_p2 "one\ntwo\n")
 check "io-write-file" [io_wf io.read_file(io_p2)] [8 "one\ntwo\n"]
 check "io-append-file" [io.append_file(io_p2 "three\n") io.read_file(io_p2)] [6 "one\ntwo\nthree\n"]
 check "io-read-lines" io.read_lines(io_p2) (list "one" "two" "three")
 check "io-with-file" io.with_file(io_p2 "r" (= (h) { io.read_line(h) })) "one"
-io_sf = stat(io_p2)
-check "io-stat-file" [io_sf.name io_sf.size io_sf.is_dir stat(".").is_dir] ["cosl_test_io_layer2.txt" 14 false true]
+io_sf = file_info(io_p2)
+check "io-stat-file" [io_sf.name io_sf.size io_sf.dir? file_info(".").dir?] ["cosl_test_io_layer2.txt" 14 false true]
 io_member (s xs) = { if empty?(xs) { false } { if head(xs) == s { true } { io_member s tail(xs) } } }
-io_dir = read_dir("/tmp")
-check "io-read-dir" [List(io_dir) io_member("cosl_test_io_layer2.txt" io_dir) len(io_dir) > 0] [true true true]
-check "io-read-dir-missing" [(read_dir "/tmp/cosl_no_dir_987654") == nil len(err()) > 0] [true true]
+io_dir = read_directory("/tmp")
+check "io-read-dir" [List(io_dir) io_member("cosl_test_io_layer2.txt" io_dir) length(io_dir) > 0] [true true true]
+check "io-read-dir-missing" [(read_directory "/tmp/cosl_no_dir_987654") == nil length(last_error()) > 0] [true true]
 ; Buffering coherence: io.read_line prefetches, seek discards buffer, read drains leftover bytes
 io_s = open(io_p2 "r")
 check "io-buf-line" io.read_line(io_s) "one"
@@ -1362,7 +1424,7 @@ check "io-rw-rewind" [io_rwl read_all(io_rwm)] ["one" "one\nXwo\n"]
 io_n = open("/dev/null" "r")
 io_nw = open("/dev/null" "w")
 io_z = open("/dev/zero" "r")
-check "io-dev-null-zero" [read(io_n 8) io.read_line(io_n) write(io_nw "discard") len(read(io_z 4)) read(io_z 1)[1]] ["" nil 7 4 0]
+check "io-dev-null-zero" [read(io_n 8) io.read_line(io_n) write(io_nw "discard") length(read(io_z 4)) read(io_z 1)[1]] ["" nil 7 4 0]
 (close io_n)
 (close io_nw)
 (close io_z)
@@ -1413,28 +1475,40 @@ task_act(21)
 check "actor-await-task" join(task_act) 43
 task_bad = spawn((= () fail "task-boom"))
 task_bad_r = await(task_bad)
-task_bad_e = err()
+task_bad_e = last_error()
 check "await-fail-nil" task_bad_r nil
-check "await-fail-err" (len task_bad_e) > 0 true
+check "await-fail-err" (length task_bad_e) > 0 true
+; `at` on a namespace needs a name (checked through a task: its failure comes back as data)
+positional_on_namespace = await(spawn((= () point[1])))
+check "at-namespace-needs-a-name" [positional_on_namespace find(last_error() "fields have names") != nil] [nil true]
+; or_fail: a value passes through; nil (a condition) becomes a failure that names it
+or_fail_missing = await(spawn(() = open("/no/such/file" "r"):or_fail("open /no/such/file")))
+check "or-fail" [7:or_fail("seven") or_fail_missing find(last_error() "open /no/such/file: ") != nil] [7 nil true]
+; end of file is not a condition: nil, with last_error() "" (so or_fail lets it through)
+io.write_file("/tmp/cosl_test_io.txt" "only line\n")
+eof_file = open("/tmp/cosl_test_io.txt" "r")
+eof_lines = [eof_file:io.read_line():or_fail("read") eof_file:io.read_line():or_fail("read") last_error()]
+close(eof_file)
+check "end-of-file-is-not-an-error" eof_lines ["only line" nil ""]
 ; JIT regression: a computed float index (an unboxed XMM value) must fail like the interpreter, not read garbage
 mid_at (v lo hi) = { v[(lo + hi) / 2] }
 float_idx_r = await(spawn((= () mid_at([0 19 33 52] 1 4))))
-float_idx_e = err()
-check "jit-float-index-fails" [float_idx_r find(float_idx_e "nth expects an int, got 2.5") != nil] [nil true]
+float_idx_e = last_error()
+check "jit-float-index-fails" [float_idx_r find(float_idx_e "at expects an integer, got 2.5") != nil] [nil true]
 task_ok_r = await(spawn((= () 7)))
-task_err_after_ok = err()
+task_err_after_ok = last_error()
 check "await-success-clears-err" [task_ok_r task_err_after_ok] [7 ""]
 task_badact = actor((= (x) fail "actor-boom"))
 task_badact(0)
 task_badact_r = await(task_badact)
-task_badact_e = err()
+task_badact_e = last_error()
 check "await-actor-fail-nil" task_badact_r nil
-check "await-actor-fail-err" (len task_badact_e) > 0 true
+check "await-actor-fail-err" (length task_badact_e) > 0 true
 task_badjoin = actor((= (x) fail "join-boom"))
 task_badjoin(0)
 task_join_r = join(task_badjoin)
-task_join_e = err()
-check "join-alias-fail" [task_join_r (len task_join_e) > 0] [nil true]
+task_join_e = last_error()
+check "join-alias-fail" [task_join_r (length task_join_e) > 0] [nil true]
 ; 18. Slice 2 concurrency: parallel worker pool, stackful park/wake, channels, select, sleep
 par_sum (lo hi acc) = { if lo > hi { acc } { par_sum lo + 1 hi acc + lo } }
 pt1 = spawn((= () par_sum(1 50000 0)))
@@ -1449,22 +1523,22 @@ park_t = spawn((= () {
 }))
 park_p(21)
 check "task-parked-await" await(park_t) 42
-chan1 = chan()
+chan1 = channel()
 chan1(10)
 chan1(20)
-check "chan-basic" [recv(chan1) recv(chan1)] [10 20]
-chan2 = chan()
+check "chan-basic" [receive(chan1) receive(chan1)] [10 20]
+chan2 = channel()
 prod2 = spawn((= () {
   chan2("a")
   chan2("b")
   0
 }))
-check "chan-producer" [recv(chan2) recv(chan2)] ["a" "b"]
+check "chan-producer" [receive(chan2) receive(chan2)] ["a" "b"]
 check "chan-producer-done" await(prod2) 0
-chan3 = chan()
+chan3 = channel()
 cons3 = spawn((= () {
-  = a recv(chan3)
-  = b recv(chan3)
+  = a receive(chan3)
+  = b receive(chan3)
   a + b
 }))
 chan3(20)
@@ -1475,8 +1549,8 @@ sel_t = spawn((= () select(sel_p)))
 sel_p(7)
 sel_r = await(sel_t)
 check "select-promise" [sel_r[2] sel_r[1] == sel_p] [7 true]
-sel_c1 = chan()
-sel_c2 = chan()
+sel_c1 = channel()
+sel_c2 = channel()
 sel_ct = spawn((= () select(sel_c1 sel_c2)))
 sel_c2(99)
 sel_cr = await(sel_ct)
@@ -1486,13 +1560,13 @@ sl_t = spawn((= () {
   123
 }))
 check "sleep-task" await(sl_t) 123
-slp_c = chan()
+slp_c = channel()
 slp_ts = map((= (i) spawn((= () {
   sleep(5)
   slp_c(i)
   0
 }))) [1 2 3 4])
-check "parallel-sleep-sum" recv(slp_c) + recv(slp_c) + recv(slp_c) + recv(slp_c) 10
+check "parallel-sleep-sum" receive(slp_c) + receive(slp_c) + receive(slp_c) + receive(slp_c) 10
 check "parallel-sleep-join" reduce((= (acc t) acc + await(t)) 0 slp_ts) 0
 ; 19. Async fd readiness: pipe + epoll poller + EAGAIN park/wake
 ap_p = pipe()

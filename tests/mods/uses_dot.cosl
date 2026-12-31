@@ -1,0 +1,7 @@
+; `.name` reaches modules next to this file: the statement `.vec` binds `vec` like `vec = import "vec"`
+.vec
+.parity
+both = [vec.dot([1 2] [3 4]) parity.even?(4)]
+direct = .vec.add([1 1] [2 2])   ; a path as an expression: module vec, field add
+local_wins (vec) = { [.vec] }    ; a name bound here wins over a module of the same name ({ .vec } alone would export it)
+shadow_check = local_wins(7)

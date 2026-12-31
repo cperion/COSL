@@ -1,0 +1,9 @@
+; A module that shadows the primitive `length`: every `length` in this file is this one, even in
+; `caller`, defined before it; it counts our pairs and falls back to the primitive, `%length`.
+caller (x) = { length(x) }
+Pair (a b) = {
+  kind = 'pair
+  .a .b
+}
+length (x) = { if Function(x) and x.kind == 'pair { 2 } else { %length(x) } }
+{ .caller .Pair .length }

@@ -1,176 +1,195 @@
 ; json.cosl — JSON for COSL tools (the language server)
 ;
 ; JSON value      COSL value
-;   object        (obj ("key" value) ...)   look up with jget(o "key")
+;   object        (object ["key" value] ...)   look a key up with object:json_field("key")
 ;   array         [ ... ]
 ;   string        string
-;   number        int (or float, via load_string)
+;   number        integer (or float, via load_string)
 ;   true / false  true / false
 ;   null          nil
 ;
 ; The reader slices whole runs of plain characters, so big documents stay linear.
-; \uXXXX escapes decode to UTF-8, joining surrogate pairs (\uD83D\uDE00 is one emoji).
+; \uXXXX escapes decode to UTF-8, joining surrogate pairs (😀 is one emoji).
 
-jobj (& pairs) = { cons(quote(obj) pairs) }
-jget (o key) = { if o == nil { nil } { jget_in tail(o) key } }
-jget_in (ps key) = {
-  if empty?(ps) { nil } {
-    if head(head(ps)) == key { nth(head(ps) 2) } { jget_in tail(ps) key }
+json_object_of (& pairs) = { cons(quote(object) pairs) }
+json_field (value key) = { if value == nil { nil } { json_field_in value:tail() key } }
+json_field_in (pairs key) = {
+  if pairs:empty?() { nil } {
+    pair = pairs:head()
+    if pair[1] == key { pair[2] } { json_field_in pairs:tail() key }
   }
 }
 
-; ---- reading: every reader takes (s i) with 1-based byte index i and returns [value next-i]
+; ---- reading: every reader takes (text index), a 1-based byte index, and returns [value next_index]
 
-json_ws (s i) = {
-  if i > len(s) { i } {
-    c = s[i]
-    if c == 32 or c == 10 or c == 13 or c == 9 { json_ws s i + 1 } { i }
+json_skip_space (text index) = {
+  if index > text:length() { index } {
+    byte = text[index]
+    if byte == 32 or byte == 10 or byte == 13 or byte == 9 { json_skip_space text index + 1 } { index }
   }
 }
 
-json_read (s) = { head(json_value(s json_ws(s 1))) }
+json_read (text) = { text:json_value(text:json_skip_space(1))[1] }
 
-json_value (s i) = {
-  c = s[i]
+json_value (text index) = {
+  byte = text[index]
   choose {
-    c == 123  json_object(s json_ws(s i + 1) list())
-    c == 91   json_array(s json_ws(s i + 1) [])
-    c == 34   json_string(s i + 1 i + 1 "")
-    c == 116  [true i + 4]
-    c == 102  [false i + 5]
-    c == 110  [nil i + 4]
-    json_number(s i i)
+    byte == 123  text:json_object(text:json_skip_space(index + 1) list())
+    byte == 91   text:json_array(text:json_skip_space(index + 1) [])
+    byte == 34   text:json_string(index + 1 index + 1 "")
+    byte == 116  [true index + 4]
+    byte == 102  [false index + 5]
+    byte == 110  [nil index + 4]
+    text:json_number(index index)
   }
 }
 
-json_object (s i acc) = {
-  if s[i] == 125 { [cons(quote(obj) reverse(acc)) i + 1] } {
-    k = json_string(s i + 1 i + 1 "")
-    v = json_value(s json_ws(s json_ws(s k[2]) + 1))
-    j = json_ws(s v[2])
-    acc2 = cons(list(k[1] v[1]) acc)
-    if s[j] == 44 { json_object s json_ws(s j + 1) acc2 } { [cons(quote(obj) reverse(acc2)) j + 1] }
-  }
-}
-
-json_array (s i acc) = {
-  if s[i] == 93 { [acc i + 1] } {
-    v = json_value(s i)
-    j = json_ws(s v[2])
-    acc2 = grow(acc v[1])
-    if s[j] == 44 { json_array s json_ws(s j + 1) acc2 } { [acc2 j + 1] }
-  }
-}
-
-; `run` is where the current run of plain characters started
-json_string (s i run acc) = {
-  c = s[i]
-  choose {
-    c == 34  [acc .. slice(s run i - run) i + 1]
-    c == 92  json_escape(s i + 1 acc .. slice(s run i - run))
-    json_string s i + 1 run acc
-  }
-}
-
-json_escape (s i acc) = {
-  c = s[i]
-  if c == 117 { json_unicode s i + 1 acc } {
-    ch = choose {
-      c == 110  "\n"
-      c == 116  "\t"
-      c == 114  "\r"
-      c == 98   byte(8)
-      c == 102  byte(12)
-      slice(s i 1)
+json_object (text index members) = {
+  if text[index] == 125 { [cons(quote(object) members:reverse()) index + 1] } {
+    key = text:json_string(index + 1 index + 1 "")
+    value = text:json_value(text:json_skip_space(text:json_skip_space(key[2]) + 1))
+    after = text:json_skip_space(value[2])
+    members_so_far = cons([key[1] value[1]] members)
+    if text[after] == 44 {
+      json_object text text:json_skip_space(after + 1) members_so_far
+    } {
+      [cons(quote(object) members_so_far:reverse()) after + 1]
     }
-    json_string s i + 1 i + 1 acc .. ch
   }
 }
 
-; \uXXXX at i (just past the "u"); a high surrogate followed by \uDC00-\uDFFF is one code point
-json_unicode (s i acc) = {
-  n = hex4(s i)
-  pair = n >= 55296 and n <= 56319 and s[i + 4] == 92 and s[i + 5] == 117
-  lo = if pair { hex4(s i + 6) } { 0 }
-  cp = if lo >= 56320 and lo <= 57343 { 65536 + (n - 55296) * 1024 + (lo - 56320) } { n }
-  next = if cp > 65535 { i + 10 } { i + 4 }
-  json_string s next next acc .. utf8(cp)
+json_array (text index items) = {
+  if text[index] == 93 { [items index + 1] } {
+    value = text:json_value(index)
+    after = text:json_skip_space(value[2])
+    items_so_far = items:grow(value[1])
+    if text[after] == 44 { json_array text text:json_skip_space(after + 1) items_so_far } { [items_so_far after + 1] }
+  }
 }
 
-hex_val (c) = {
+; `run_start` is where the current run of plain characters started
+json_string (text index run_start decoded) = {
+  byte = text[index]
   choose {
-    c >= 48 and c <= 57    c - 48
-    c >= 97 and c <= 102   c - 87
-    c >= 65 and c <= 70    c - 55
+    byte == 34  [decoded .. text:slice(run_start index - run_start) index + 1]
+    byte == 92  text:json_escape(index + 1 decoded .. text:slice(run_start index - run_start))
+    json_string text index + 1 run_start decoded
+  }
+}
+
+json_escape (text index decoded) = {
+  byte = text[index]
+  if byte == 117 { json_unicode text index + 1 decoded } {
+    character = choose {
+      byte == 110  "\n"
+      byte == 116  "\t"
+      byte == 114  "\r"
+      byte == 98   byte_string(8)
+      byte == 102  byte_string(12)
+      text:slice(index 1)
+    }
+    json_string text index + 1 index + 1 decoded .. character
+  }
+}
+
+; \uXXXX at `index` (just past the "u"); a high surrogate followed by \uDC00-\uDFFF is one code point
+json_unicode (text index decoded) = {
+  code = text:four_hex_digits(index)
+  pair? = code >= 55296 and code <= 56319 and text[index + 4] == 92 and text[index + 5] == 117
+  low = if pair? { text:four_hex_digits(index + 6) } { 0 }
+  code_point = if low >= 56320 and low <= 57343 { 65536 + (code - 55296) * 1024 + (low - 56320) } { code }
+  after = if code_point > 65535 { index + 10 } { index + 4 }
+  json_string text after after decoded .. code_point:utf8_encode()
+}
+
+hex_digit_value (byte) = {
+  choose {
+    byte >= 48 and byte <= 57    byte - 48
+    byte >= 97 and byte <= 102   byte - 87
+    byte >= 65 and byte <= 70    byte - 55
     0
   }
 }
-hex4 (s i) = { ((hex_val(s[i]) * 16 + hex_val(s[i + 1])) * 16 + hex_val(s[i + 2])) * 16 + hex_val(s[i + 3]) }
+four_hex_digits (text index) = {
+  digit (position) = { text[index + position]:hex_digit_value() }
+  ((digit(0) * 16 + digit(1)) * 16 + digit(2)) * 16 + digit(3)
+}
 
-byte (n) = { str_from_bytes(vec_of(quote(u8) n)) }
+byte_string (value) = { vector_of(quote(u8) value):string_from_bytes() }
 
-; the UTF-8 encoding of code point n
-utf8 (n) = {
+; the UTF-8 encoding of a code point
+utf8_encode (code_point) = {
   choose {
-    n < 128    byte(n)
-    n < 2048   str_from_bytes(vec_of(quote(u8) 192 + div(n 64)  128 + n % 64))
-    n < 65536  str_from_bytes(vec_of(quote(u8) 224 + div(n 4096)  128 + div(n 64) % 64  128 + n % 64))
-    str_from_bytes(vec_of(quote(u8) 240 + div(n 262144)  128 + div(n 4096) % 64  128 + div(n 64) % 64  128 + n % 64))
+    code_point < 128    byte_string(code_point)
+    code_point < 2048   string_from_bytes(vector_of(quote(u8)
+                          192 + floor_divide(code_point 64)
+                          128 + code_point % 64))
+    code_point < 65536  string_from_bytes(vector_of(quote(u8)
+                          224 + floor_divide(code_point 4096)
+                          128 + floor_divide(code_point 64) % 64
+                          128 + code_point % 64))
+    string_from_bytes(vector_of(quote(u8)
+      240 + floor_divide(code_point 262144)
+      128 + floor_divide(code_point 4096) % 64
+      128 + floor_divide(code_point 64) % 64
+      128 + code_point % 64))
   }
 }
 
-json_number (s i j) = {
-  c = if j > len(s) { 0 } { s[j] }
-  if (c >= 48 and c <= 57) or c == 45 or c == 43 or c == 46 or c == 101 or c == 69 {
-    json_number s i j + 1
+json_number (text start index) = {
+  byte = if index > text:length() { 0 } { text[index] }
+  if (byte >= 48 and byte <= 57) or byte == 45 or byte == 43 or byte == 46 or byte == 101 or byte == 69 {
+    json_number text start index + 1
   } {
-    [load_string(slice(s i j - i)) j]
+    [text:slice(start index - start):load_string() index]
   }
 }
 
 ; ---- writing
 
-json_write (v) = {
+json_write (value) = {
   choose {
-    v == nil    "null"
-    v == true   "true"
-    v == false  "false"
-    Int(v)      str(v)
-    Float(v)    str(v)
-    Str(v)      "\"" .. json_escape_str(v 1 1 "") .. "\""
-    Vec(v)      "[" .. json_join(v 1 "") .. "]"
-    List(v) and not(empty?(v)) and head(v) == quote(obj)  "{" .. json_members(tail(v) "") .. "}"
-    fail "json_write: cannot encode " v
+    value == nil    "null"
+    value == true   "true"
+    value == false  "false"
+    value:Integer()  value:string()
+    value:Float()    value:string()
+    value:String()   "\"" .. value:json_escape_string(1 1 "") .. "\""
+    value:Vector()   "[" .. value:json_join(1 "") .. "]"
+    value:List() and not(value:empty?()) and value:head() == quote(object)  "{" .. value:tail():json_members("") .. "}"
+    fail "json_write: cannot encode " value
   }
 }
 
-json_join (v i acc) = {
-  if i > len(v) { acc } {
-    json_join v i + 1 (if i == 1 { json_write(v[i]) } { acc .. "," .. json_write(v[i]) })
+json_join (items index written) = {
+  if index > items:length() { written } {
+    item = items[index]:json_write()
+    json_join items index + 1 (if index == 1 { item } { written .. "," .. item })
   }
 }
 
-json_members (ps acc) = {
-  if empty?(ps) { acc } {
-    m = json_write(head(head(ps))) .. ":" .. json_write(nth(head(ps) 2))
-    json_members tail(ps) (if acc == "" { m } { acc .. "," .. m })
+json_members (pairs written) = {
+  if pairs:empty?() { written } {
+    pair = pairs:head()
+    member = pair[1]:json_write() .. ":" .. pair[2]:json_write()
+    json_members pairs:tail() (if written == "" { member } { written .. "," .. member })
   }
 }
 
-json_escape_str (s i run acc) = {
-  if i > len(s) { acc .. slice(s run i - run) } {
-    c = s[i]
-    esc = choose {
-      c == 34  "\\\""
-      c == 92  "\\\\"
-      c == 10  "\\n"
-      c == 13  "\\r"
-      c == 9   "\\t"
-      c < 32   "\\u00" .. slice("0123456789abcdef" div(c 16) + 1 1) .. slice("0123456789abcdef" c % 16 + 1 1)
+json_escape_string (text index run_start written) = {
+  if index > text:length() { written .. text:slice(run_start index - run_start) } {
+    byte = text[index]
+    escaped = choose {
+      byte == 34  "\\\""
+      byte == 92  "\\\\"
+      byte == 10  "\\n"
+      byte == 13  "\\r"
+      byte == 9   "\\t"
+      byte < 32   "\\u00" .. slice("0123456789abcdef" floor_divide(byte 16) + 1 1) .. slice("0123456789abcdef" byte % 16 + 1 1)
       nil
     }
-    if esc == nil { json_escape_str s i + 1 run acc } {
-      json_escape_str s i + 1 i + 1 acc .. slice(s run i - run) .. esc
+    if escaped == nil { json_escape_string text index + 1 run_start written } {
+      json_escape_string text index + 1 index + 1 written .. text:slice(run_start index - run_start) .. escaped
     }
   }
 }

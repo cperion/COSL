@@ -1,0 +1,3 @@
+; imports resolve next to the importing file
+v = import "vec"
+len2 (a) = { v.norm2(a) }

@@ -33,7 +33,9 @@ typedef struct {
   V cval;
 } SlotFact;
 
-typedef struct { int16_t n; SlotFact slots[256]; } KeyFacts;
+typedef struct { int16_t n; SlotFact slots[256]; } KeyFacts;  /* only slots[0 .. n) mean anything */
+/* An empty key for n live slots: touches n slots, not 256 (keys are built on every call exit). */
+static inline void kf_init(KeyFacts *kf, int16_t n) { kf->n = n; memset(kf->slots, 0, (size_t)n * sizeof *kf->slots); }
 
 enum { WAY_WITHIN = 0, WAY_CALL = 1, WAY_OVER = 2, WAY_TAILED = 3 };
 typedef struct { struct Version *to; uint8_t kind, ret_kind; } Way;
@@ -62,9 +64,10 @@ typedef struct Version {
   uint8_t *is_flt;       /* 1 if PE slot holds unboxed double in XMM/fp */
   Home *homes;
 
-  char *native, *ret_native, *stub_door;
+  char *native, *ret_native, *stub_door, *native_end;  /* the tape is [ret_native, native_end) */
   PatchSite *sites;
   unsigned search_id, part_of;
+  uint32_t kinds_walk;   /* see return_kinds_of */
   int index, low;
   uint8_t on_stack;
 } Version;
@@ -98,7 +101,20 @@ typedef struct {
   } *frames;
   void **ret_row;
   KeyFacts saved_kf;
+  Version *callee;     /* EX_RET of a known call: the version called (see link_static_returns) */
+  void *ret_row_exit;  /* ... and its own cold exit, which its row slot holds until linked */
+  struct CallIC *ic;   /* a call to a function known only at run time: its inline cache */
+  V site;              /* ... and the %call / %tail form, to emit a cache entry from */
+  int32_t arg_kf_id;   /* ... with its arguments' static facts, callee last (g_call_kfs) */
 } ExitDesc;
+
+/* The inline cache of a call site whose function is only known at run time. The site loads the
+ * closure into y and runs st_call_ic, which jumps to the entry for the closure's Fn*, or to
+ * `miss`: the site's EX_CALL exit, which adds an entry for the function it finds (BBV: each
+ * entry is the call compiled with its target known, built lazily the first time it is needed).
+ * Layout is the stencil's: [n, miss, fn_0, to_0, fn_1, to_1, ...]. */
+#define CALL_IC_WAYS 4
+typedef struct CallIC { uint64_t n, miss; struct { uint64_t fn, to; } way[CALL_IC_WAYS]; } CallIC;
 
 typedef struct { Version **vers; int16_t *nvers; void ***ret_rows; } FnJit;
 
@@ -212,6 +228,9 @@ static void ver_add_way(Version *v, Version *to, uint8_t kind, uint8_t rk) {
 
 static char *emit_lazy_stub(Version *v);
 static void emit_version_native(Version *v);
+#if !defined(__wasm__)
+static void aot_attach(Version *v);
+#endif
 static void ver_moved(Version *v);
 
 static int key_eq(const KeyFacts *a, const KeyFacts *b) {
@@ -228,17 +247,20 @@ static int key_eq(const KeyFacts *a, const KeyFacts *b) {
 static Version *version_for(Fn *fn, int16_t pt, const KeyFacts *req) {
   jit_thread_init();
   FnJit *fj = fn_jit(fn);
-  KeyFacts kf = *req;
+  static CL_TLS KeyFacts generic;  /* past MAX_VERSIONS: one version that assumes nothing */
   if (fj->nvers[pt] >= MAX_VERSIONS) {
-    for (int16_t i = 0; i < kf.n; i++) {
-      uint8_t keep = (pt > 0 && kf.slots[i].kind == F_FLT) ? F_FLT : F_ANY;
-      kf.slots[i] = (SlotFact){ keep, 0, (uint8_t)(keep == F_FLT), 0, (uint16_t)i, 0 };
+    kf_init(&generic, req->n);
+    for (int16_t i = 0; i < req->n; i++) {
+      uint8_t keep = (pt > 0 && req->slots[i].kind == F_FLT) ? F_FLT : F_ANY;
+      generic.slots[i] = (SlotFact){ keep, 0, (uint8_t)(keep == F_FLT), 0, (uint16_t)i, 0 };
     }
+    req = &generic;
   }
-  for (Version *v = fj->vers[pt]; v; v = v->next) if (key_eq(&v->key, &kf)) return v;
+  for (Version *v = fj->vers[pt]; v; v = v->next) if (key_eq(&v->key, req)) return v;
 
   Version *v = calloc(1, sizeof(Version));
-  v->fn = fn; v->point = pt; v->key = kf;
+  v->fn = fn; v->point = pt;
+  v->key.n = req->n; memcpy(v->key.slots, req->slots, (size_t)req->n * sizeof *req->slots);
   v->id = (int32_t)(++g_ts.nversions);
   if (v->id >= g_cap_vers) {
     g_cap_vers = g_cap_vers ? 2 * g_cap_vers : 512;
@@ -250,7 +272,7 @@ static Version *version_for(Fn *fn, int16_t pt, const KeyFacts *req) {
   v->entry_fslots = malloc((size_t)(cp->n_live + 1) * sizeof(int16_t));
   int16_t ne = 0;
   for (int16_t i = 0; i < cp->n_live; i++) {
-    if (pt > 0 && kf.slots[i].promoted) continue;
+    if (pt > 0 && v->key.slots[i].promoted) continue;
     v->entry_fslots[ne++] = cp->live[i];
   }
   v->n_entry = ne;
@@ -267,7 +289,7 @@ typedef struct {
   V op;              /* s_cons / s_cons_b / s_vec / s_vec_b / s_clos / s_clos_b */
   uint16_t fn_id;
   int16_t nfields;
-  int depth;         /* how many `%scope-o` were open when it was made */
+  int depth;         /* how many `%scope-open` were open when it was made */
   V *fields;
   Fact *ffacts;
 } VObj;
@@ -279,8 +301,8 @@ typedef struct {
   VObj *vobjs;
   int32_t nvobjs, cap_vobjs;
   uint8_t has_alloc, has_backedge;
-  int depth;         /* `%scope-o` now open, relative to the start of the version */
-  uint8_t mat_first; /* materialize live virtuals before every `%scope-o` */
+  int depth;         /* `%scope-open` now open, relative to the start of the version */
+  uint8_t mat_first; /* materialize live virtuals before every `%scope-open` */
   uint8_t late_mat;  /* an outer virtual was materialized on an inner scope's stack */
 } PECtx;
 
@@ -423,7 +445,7 @@ static V pe_as_flt(PECtx *P, Fact **p_uf, List *pre, V a, V who, V ln, int *ok) 
 
 static inline int is_flt_like(Fact f) { return f.kind == F_FLT || f.unbox_slot1 > 0; }
 
-/* Materializes a virtual `VObj` into real `(let SLOT(ms) (cons/vec/clos ...) ...)` bindings */
+/* Materializes a virtual `VObj` into real `(let SLOT(ms) (cons/vec/closure ...) ...)` bindings */
 static V pe_mat(PECtx *P, Fact **p_uf, List *pre, V a) {
   if (!IS_SLOT(a)) return a;
   int32_t s = SLOT_ID(a);
@@ -477,7 +499,7 @@ static Fact fact_join(Fact a, Fact b) {
 }
 
 static KeyFacts project_kf(const Fact *uf, const V *atoms, int16_t n) {
-  KeyFacts kf; memset(&kf, 0, sizeof kf); kf.n = n;
+  KeyFacts kf; kf_init(&kf, n);
   for (int16_t i = 0; i < n; i++) {
     Fact f = pe_atom_fact(uf, atoms[i]);
     SlotFact sf = { f.kind, 0, (uint8_t)(f.on_b || is_unboxed_fact(f.kind)),
@@ -489,6 +511,22 @@ static KeyFacts project_kf(const Fact *uf, const V *atoms, int16_t n) {
     kf.slots[i] = sf;
   }
   return kf;
+}
+
+/* A %return form: the kind of value returned and, for a closure of a known function, which
+ * one (a continuation is keyed on both; see static_return_key). */
+static V ret_form(Fact f, V atom) {
+  if (f.kind == F_FN && f.fn_id) return plist4(s_ret, INT(F_FN), atom, INT(f.fn_id));
+  return plist3(s_ret, INT(f.kind), atom);
+}
+
+/* The static facts of a call's arguments, callee last: what a call site knows about any call it
+ * will make, so a version keyed on them is right for all of them (see CallIC). */
+static int32_t arg_facts_id(const Fact *uf, const V *args, int na, V callee) {
+  V atoms[257];
+  for (int i = 0; i < na; i++) atoms[i] = args[i];
+  atoms[na] = callee;
+  return save_call_kf(project_kf(uf, atoms, (int16_t)(na + 1)));
 }
 
 static V pe_snap_frames(const Stitch *S, PECtx *P, Fact **p_uf, List *pre) {
@@ -622,7 +660,7 @@ static V pe_rhs(PECtx *P, Stitch *S, Fn *fn, V rhs, V *fmap, Fact **p_uf,
     return rhs;
   }
 
-  /* Virtualized Constructors: `cons`, `cons-chk`, `vec`, `clos` -> pure compile-time `VObj`! */
+  /* Virtualized Constructors: `cons`, `cons-check`, `vec`, `closure` -> pure compile-time `VObj`! */
   if (h == s_cons || h == s_cons_b || h == s_cons_chk || h == s_cons_chk_b) {
     V a1 = map_atom(fmap, SECOND(rhs)), a2 = map_atom(fmap, THIRD(rhs));
     Fact f2 = pe_atom_fact(*p_uf, a2);
@@ -1009,6 +1047,7 @@ static V pe_rhs(PECtx *P, Stitch *S, Fn *fn, V rhs, V *fmap, Fact **p_uf,
       return plist3(h, ln, m0);
     }
     case PR_NTH: {
+      if (afs[0].kind == F_FN || (afs[1].is_const && IS(afs[1].cval, SYM))) goto namespace_field;  /* o[name] */
       if (afs[0].vobj_id > 0 && afs[1].is_const && IS_INT(afs[1].cval)) {
         VObj *vo = &P->vobjs[afs[0].vobj_id - 1];
         if (vo->op == s_vec || vo->op == s_vec_b) {
@@ -1043,11 +1082,12 @@ static V pe_rhs(PECtx *P, Stitch *S, Fn *fn, V rhs, V *fmap, Fact **p_uf,
       }
       V m0 = pe_mat(P, p_uf, pre, args[0]), m1 = pe_mat(P, p_uf, pre, args[1]);
       if (afs[1].is_const) m1 = make_const_atom(afs[1].cval, afs[1].promoted);
-      m1 = pe_guard(P, p_uf, pre, m1, afs[1], F_INT, s_g_int, plist2(h, ln));
       *out_f = fact_any();
-      if (afs[0].kind == F_VEC) return *out_cond = plist3(s_uvecnth, m0, m1);
-      if (afs[0].kind == F_STR) return *out_cond = plist3(s_ustrnth, m0, m1);
-      P->has_alloc = 1;
+      if (afs[0].kind == F_VEC || afs[0].kind == F_STR) {  /* a known sequence: an integer position */
+        m1 = pe_guard(P, p_uf, pre, m1, afs[1], F_INT, s_g_int, plist2(h, ln));
+        return *out_cond = plist3(afs[0].kind == F_VEC ? s_uvecnth : s_ustrnth, m0, m1);
+      }
+      P->has_alloc = 1;  /* anything else: the runtime decides (a list position, or a namespace name) */
       return plist4(h, ln, m0, m1);
     }
     case PR_APPEND: {
@@ -1058,7 +1098,8 @@ static V pe_rhs(PECtx *P, Stitch *S, Fn *fn, V rhs, V *fmap, Fact **p_uf,
              : (afs[0].kind == F_VEC)   ? fact_kind(F_VEC, 0) : fact_any();
       return plist4(h, ln, m0, m1);
     }
-    case PR_GET: {
+    case PR_GET:
+    namespace_field: {
       if (afs[1].is_const && IS(afs[1].cval, SYM)) {
         V ksym = afs[1].cval;
         if (afs[0].vobj_id > 0) {
@@ -1245,7 +1286,7 @@ static void pe_refine(Fact *uf, V cond, int taken) {
   }
 }
 
-/* Unwraps `(let / %guard / %scope-o ... leaf)` onto `pre` when `leaf` is an atom! */
+/* Unwraps `(let / %guard / %scope-open ... leaf)` onto `pre` when `leaf` is an atom! */
 static int unwrap_atom_lets(V expr, List *pre, V *out_atom) {
   V cur = expr;
   List tmp = { EMPTY, EMPTY };
@@ -1325,8 +1366,7 @@ static V pe_term(PECtx *P, Stitch *S, Fn *fn, V e, V *fmap, Fact **p_uf,
       *out_f = pe_atom_fact(*p_uf, a); *out_ret = 1; return wrap_pre(&pre, a);
     }
     V ma = pe_mat(P, p_uf, &pre, a);
-    Fact fm = pe_atom_fact(*p_uf, ma);
-    return wrap_pre(&pre, plist3(s_ret, INT(fm.kind), ma));
+    return wrap_pre(&pre, ret_form(pe_atom_fact(*p_uf, ma), ma));
   }
 
   V h = HEAD(e);
@@ -1386,8 +1426,7 @@ static V pe_term(PECtx *P, Stitch *S, Fn *fn, V e, V *fmap, Fact **p_uf,
       *out_f = pe_atom_fact(*p_uf, a); *out_ret = 1; return wrap_pre(&pre, a);
     }
     V ma = pe_mat(P, p_uf, &pre, a);
-    Fact fm = pe_atom_fact(*p_uf, ma);
-    return wrap_pre(&pre, plist3(s_ret, INT(fm.kind), ma));
+    return wrap_pre(&pre, ret_form(pe_atom_fact(*p_uf, ma), ma));
   }
 
   if (h == s_if) {
@@ -1646,7 +1685,8 @@ static V pe_term(PECtx *P, Stitch *S, Fn *fn, V e, V *fmap, Fact **p_uf,
     int32_t ckf_id = save_call_kf(project_kf(*p_uf, sarr, rc->n_live));
     V frs = pe_snap_frames(S, P, p_uf, &pre);
     return wrap_pre(&pre, PLIST(s_call, INT(sw), INT(fn->id), INT(cid), INT(cver ? cver->id : 0),
-                                INT(ckf_id), mcal, al.first, sl.first, frs, INT(fn->line)));
+                                INT(ckf_id), mcal, al.first, sl.first, frs, INT(fn->line),
+                                INT(cver ? -1 : arg_facts_id(*p_uf, carr, na, mcal))));
   }
 
   if (h == s_tail) {
@@ -1763,7 +1803,8 @@ static V pe_term(PECtx *P, Stitch *S, Fn *fn, V e, V *fmap, Fact **p_uf,
       plist_add(&al, ca);
     }
     V frs = pe_snap_frames(S, P, p_uf, &pre);
-    return wrap_pre(&pre, PLIST(s_tail, INT(tver ? tver->id : 0), mcal, al.first, ln, frs));
+    return wrap_pre(&pre, PLIST(s_tail, INT(tver ? tver->id : 0), mcal, al.first, ln, frs,
+                                INT(tver ? -1 : arg_facts_id(*p_uf, carr, na, mcal))));
   }
 
   /* Single rhs expression at tail position */
@@ -1775,7 +1816,7 @@ static V pe_term(PECtx *P, Stitch *S, Fn *fn, V e, V *fmap, Fact **p_uf,
   }
   int32_t us = pe_new_slot(P, p_uf, rf);
   plist_add(&pre, plist2(SLOT(us), rhs));
-  return wrap_pre(&pre, plist3(s_ret, INT(rf.kind), SLOT(us)));
+  return wrap_pre(&pre, ret_form(rf, SLOT(us)));
 }
 
 /* ============================================================================
@@ -2135,7 +2176,7 @@ static void show_rhs(const LoopShow *L, V r, int parens) {
   if (h == s_upval) {
     if (IS_SLOT(SECOND(r)) && SLOT_ID(SECOND(r)) == L->self_uslot)
       fprintf(stderr, "outer %lld", (long long)NUM(THIRD(r)));
-    else { fputs("upval ", stderr); show_atom(L, SECOND(r)); fprintf(stderr, " %lld", (long long)NUM(THIRD(r))); }
+    else { fputs("upvalue ", stderr); show_atom(L, SECOND(r)); fprintf(stderr, " %lld", (long long)NUM(THIRD(r))); }
   } else if (h == s_global) {
     Cell *c = (Cell *)(uintptr_t)NUM(SECOND(r));
     fputs(S_SYM(c->sym)->text, stderr);
@@ -2299,8 +2340,10 @@ static void show_fused_loop(const Version *root, const Version *lv, int scc_n) {
   fprintf(stderr, "}\n");
 }
 
+static int g_static_profile;  /* --emit-c: no run to measure, so every compiled version counts as hot */
 static int ver_times(const Version *v) {
   if (!v->compiled) return 0;
+  if (g_static_profile) return g_vm.hot_threshold;
   if (v->hot_seen || v->id >= g_max_cnt) return g_vm.hot_threshold;
   int u = g_vm.hot_threshold - g_counters[v->id];
   return u > 0 ? u : 0;
@@ -2334,6 +2377,68 @@ static inline void ensure_compiled(Version *v) {
   build_version(v, 0, 0, v, v);
   emit_version_native(v);
   ver_moved(v);
+}
+
+static int has_static_return_key(const ExitDesc *ed, uint8_t rk);
+static void static_return_key(const ExitDesc *ed, uint8_t rk, int fn, KeyFacts *kf);
+static void link_slot_ver(void **slot, Version *v);
+/* The kinds of value a version can return: from its own %return sites, and from the versions
+ * it goes on to (tail calls, jumps, and the continuations of its calls). Bit F_ANY: any kind. */
+/* (A closure's function: 0 none returned yet, -1 several or unknown, else the Fn id.) */
+static uint32_t g_kinds_walk;
+static int same_fn(int a, int b) { return a == 0 ? b : (b == 0 || a == b) ? a : -1; }
+static uint32_t ast_return_kinds(V e, int *fn) {
+  if (!IS(e, PAIR)) return 0;
+  if (HEAD(e) == s_ret) {
+    int fk = (int)NUM(SECOND(e));
+    if (fk == F_FN) *fn = same_fn(*fn, IS(TAIL(TAIL(TAIL(e))), PAIR) ? (int)NUM(FOURTH(e)) : -1);
+    return 1u << ((fk > F_ANY && fk < KINDS) ? fk : F_ANY);
+  }
+  if (HEAD(e) == s_tail && NUM(SECOND(e)) == 0) return 1u << F_ANY;  /* to a function known only at run time */
+  if (HEAD(e) == s_call) *fn = -1;  /* its continuations may come later: which closures they return isn't known */
+  uint32_t kinds = 0;
+  for (V l = e; IS(l, PAIR); l = TAIL(l)) kinds |= ast_return_kinds(HEAD(l), fn);
+  return kinds;
+}
+/* The kinds a version can return, and the function of the closures it returns (see same_fn). */
+static uint32_t return_kinds_of(Version *v, int *fn) {
+  v = ver_active(v);
+  if (v->kinds_walk == g_kinds_walk) return 0;  /* already counted on this walk */
+  v->kinds_walk = g_kinds_walk;
+  if (!v->compiled) { *fn = -1; return 1u << F_ANY; }  /* nothing to read yet */
+  uint32_t kinds = ast_return_kinds(v->ast, fn);
+  for (int16_t i = 0; i < v->nways; i++)
+    if (v->ways[i].kind != WAY_CALL) kinds |= return_kinds_of(v->ways[i].to, fn);
+  return kinds;
+}
+/* The one function whose closures `callee` returns (when it returns closures), or 0. */
+static int returned_fn(Version *callee) {
+  int fn = 0;
+  g_kinds_walk++;
+  return_kinds_of(callee, &fn);
+  return fn > 0 ? fn : 0;
+}
+/* Links, ahead of time, the continuation of every known call for each kind its callee can
+ * return: the version the EX_RET exit would make on the first return. Returns how many it made. */
+static SOME_BUILDS int link_static_returns(void) {
+  int made = 0;
+  for (int32_t eid = 0; eid < g_nexits; eid++) {
+    ExitDesc *ed = &g_exits[eid];
+    if (ed->kind != EX_RET || !ed->callee || !ed->ver) continue;
+    uint8_t rk = ed->err_or_arity;
+    if (!has_static_return_key(ed, rk) || ed->ret_row[rk] != (void *)ed->ret_row_exit) continue;
+    int fn = 0;
+    g_kinds_walk++;
+    if (!(return_kinds_of(ed->callee, &fn) & (1u << rk))) continue;
+    if (rk == F_FN && fn <= 0) continue;  /* closures of more than one function: keyed when they come back */
+    KeyFacts kf; static_return_key(ed, rk, rk == F_FN ? fn : 0, &kf);
+    Version *cont = version_for(ed->caller_fn, ed->cut_point, &kf);
+    ed = &g_exits[eid];
+    ver_add_way(ed->ver, cont, WAY_OVER, rk);
+    link_slot_ver(&ed->ret_row[rk], cont);
+    made++;
+  }
+  return made;
 }
 
 static inline void fuse_hot_loop(Version *hot) {
@@ -2886,14 +2991,38 @@ static ExitDesc make_exit_from_list(Version *owner, const Version *u_ver, uint8_
   return ed;
 }
 
-static void **make_ret_row(Version *owner, Fn *cfn, int16_t rpt, int32_t ckf_id) {
+/* A call's continuation for a returned value of kind rk has a static key when the caller's
+ * live facts were saved at the call: those facts, with the result slot of kind rk (and, for a
+ * closure, its function: then only when the callee returns closures of that function alone). */
+static int has_static_return_key(const ExitDesc *ed, uint8_t rk) {
+  (void)rk;
+  return ed->ver != 0 && ed->saved_kf.n == ed->caller_fn->cuts[ed->cut_point].n_live;
+}
+static void static_return_key(const ExitDesc *ed, uint8_t rk, int fn, KeyFacts *kf) {
+  const Cut *rc = &ed->caller_fn->cuts[ed->cut_point];
+  kf_init(kf, rc->n_live);
+  memcpy(kf->slots, ed->saved_kf.slots, (size_t)rc->n_live * sizeof *kf->slots);
+  int16_t kr = -1, rr = -1;
+  for (int16_t k = 0; k < rc->n_live; k++) {
+    if (rc->live[k] == rc->ret_dst) {
+      kr = k;
+      kf->slots[k] = (SlotFact){ rk, 0, (uint8_t)is_unboxed_fact(rk), (uint16_t)fn, (uint16_t)k, 0 };
+    } else if (kr >= 0 && kf->slots[k].same_idx == (uint16_t)kr) {
+      if (rr < 0) rr = k;
+      kf->slots[k].same_idx = (uint16_t)rr;
+    }
+  }
+}
+static void **make_ret_row(Version *owner, Fn *cfn, int16_t rpt, int32_t ckf_id, Version *callee) {
   void **row = calloc(KINDS, sizeof(void *));
   for (int fk = 0; fk < KINDS; fk++) {
     ExitDesc ed; memset(&ed, 0, sizeof ed);
     ed.kind = EX_RET; ed.err_or_arity = (uint8_t)fk; ed.ver = owner; ed.caller_fn = cfn;
-    ed.cut_point = rpt; ed.ret_row = row;
+    ed.cut_point = rpt; ed.ret_row = row; ed.callee = callee;
     if (ckf_id >= 0 && ckf_id < g_ncall_kfs) ed.saved_kf = g_call_kfs[ckf_id];
-    row[fk] = (void *)emit_cold_exit(new_exit(ed));
+    int32_t eid = new_exit(ed);
+    row[fk] = (void *)emit_cold_exit(eid);
+    g_exits[eid].ret_row_exit = row[fk];
   }
   return row;
 }
@@ -2986,7 +3115,7 @@ static char *emit_cond_false(char **hp, const Version *v, V cond) {
   return EMIT(hp, &st_br_not_truthy);
 }
 
-/* Unrolls prefix `%guard`, `%scope-o`, and `let` bindings before a core expression/terminator */
+/* Unrolls prefix `%guard`, `%scope-open`, and `let` bindings before a core expression/terminator */
 static V emit_prefix(char **hp, const Version *v, V e) {
   while (IS(e, PAIR)) {
     V h = HEAD(e);
@@ -3422,6 +3551,97 @@ static void emit_rhs_into(char **hp, const Version *v, Home dst, V rhs) {
   emit_store_x(hp, dst);
 }
 
+/* A call (a %call form, see pe_term) to version `kc` of a known function: save the caller's live
+ * values in its frame, move the arguments into kc's entry homes, and jump; `row` is where each
+ * kind of return value comes back to. */
+static void emit_known_call(char **hp, Version *v, V e, Version *kc, void **row) {
+  int sw = (int)NUM(SECOND(e));
+  Fn *cfn = g_fns[NUM(THIRD(e))];
+  int16_t cid = (int16_t)NUM(FOURTH(e));
+  int32_t ckf_id = (int32_t)NUM(list_at(e, 5));
+  V cal = list_at(e, 6), al = list_at(e, 7), sl = list_at(e, 8);
+  int32_t ln = (int32_t)NUM(list_at(e, 10));
+  const Cut *rc = &cfn->cuts[cid];
+  int na = list_len(al), nsav = 0;
+  for (int16_t k = 0; k < rc->n_live; k++) if (rc->live[k] != rc->ret_dst) nsav++;
+  int32_t step = (v->frame_slots > nsav ? v->frame_slots : nsav) + FRAME;
+  const KeyFacts *skf = (ckf_id >= 0 && ckf_id < g_ncall_kfs) ? &g_call_kfs[ckf_id] : 0;
+  PMv mvs[256]; int nm = 0, si = 0, k = 0;
+  for (V l = sl; l != EMPTY; l = TAIL(l), k++) {
+    if (rc->live[k] == rc->ret_dst) continue;
+    uint8_t hk = (skf && k < skf->n && skf->slots[k].kind == F_FLT) ? H_FSPILL : H_SPILL;
+    mvs[nm++] = atom_pmv(v, (Home){ hk, (int16_t)si++ }, HEAD(l));
+  }
+  Home eh[256]; compute_key_entry_homes(kc, (int16_t)na, step, eh, 0);
+  int ai = 0;
+  for (V l = al; l != EMPTY; l = TAIL(l), ai++)
+    mvs[nm++] = atom_pmv(v, eh[ai], HEAD(l));
+  emit_atom_y(hp, v, cal);
+  emit_pmoves(hp, mvs, nm);
+  emit_raw(hp, sw ? &st_known_call_swap : &st_known_call_same,
+           step * 8, (int32_t)PACK_SWAP(sw, cfn->id, ln), (uint64_t)(uintptr_t)row, kc, 0);
+}
+/* A tail call (a %tail form) to version `kc` of a known function. */
+static void emit_known_tail(char **hp, Version *v, V e, Version *kc) {
+  V cal = THIRD(e), al = FOURTH(e);
+  int na = list_len(al);
+  Home eh[256]; int16_t ngpr = 0;
+  compute_key_entry_homes(kc, (int16_t)na, 0, eh, &ngpr);
+  PMv mvs[256]; int nm = 0, ai = 0;
+  for (V l = al; l != EMPTY; l = TAIL(l), ai++)
+    mvs[nm++] = atom_pmv(v, eh[ai], HEAD(l));
+  emit_atom_y(hp, v, cal);
+  emit_pmoves(hp, mvs, nm);
+  emit_raw(hp, &st_known_tail, ngpr, 0, 0, kc, 0);
+}
+
+/* A call whose function is only known at run time. Outside inlined frames it goes through an
+ * inline cache (see CallIC), which starts empty: its miss is this exit. */
+static void emit_unknown_call(char **hp, Version *v, ExitDesc ed, V site, V cal, V frs, int32_t arg_kf_id) {
+  if (frs != EMPTY || arg_kf_id < 0) { EMIT_X(hp, &st_exit, new_exit(ed)); return; }
+  CallIC *ic = calloc(1, sizeof *ic);
+  ed.ic = ic; ed.site = site; ed.arg_kf_id = arg_kf_id;
+  ic->miss = (uint64_t)(uintptr_t)emit_cold_exit(new_exit(ed));
+  emit_atom_y(hp, v, cal);
+  EMIT_L(hp, &st_call_ic, ic);
+}
+
+/* The miss of exit `eid`'s inline cache found function `tf`: add an entry for it, the call
+ * compiled with `tf` known. Its version is keyed on what the site knows statically (its
+ * arguments' facts, and that the callee is a `tf`), so the entry is right for every call the
+ * site makes to a `tf`. Returns that version, or 0 if the call can't be cached. */
+static Version *call_ic_add(int32_t eid, Fn *tf) {
+  ExitDesc *ed = &g_exits[eid];
+  CallIC *ic = ed->ic;
+  V e = ed->site;
+  int na = list_len(ed->is_tail ? FOURTH(e) : list_at(e, 7));
+  if (ic->n == CALL_IC_WAYS || tf->exact != na || tf->id == g_actor_send_fid || ed->arg_kf_id >= g_ncall_kfs) return 0;
+  const KeyFacts *args = &g_call_kfs[ed->arg_kf_id];  /* arguments 0 .. na-1, then the callee */
+  const Cut *ec = &tf->cuts[0];
+  int16_t from[256];  /* entry slot k holds argument from[k] (na: the callee itself) */
+  KeyFacts kf; kf_init(&kf, ec->n_live);
+  for (int16_t k = 0; k < ec->n_live; k++) {
+    from[k] = ec->live[k] == tf->self_slot ? (int16_t)na : ec->live[k];
+    SlotFact sf = args->slots[from[k]];
+    sf.same_idx = (uint16_t)k;  /* an alias stays only between arguments, never with the callee */
+    for (int16_t j = 0; j < k && from[k] != na; j++)
+      if (from[j] != na && from[j] == args->slots[from[k]].same_idx) { sf.same_idx = (uint16_t)j; break; }
+    if (from[k] == na) sf = (SlotFact){ F_FN, 0, sf.on_b, tf->id, (uint16_t)k, 0 };
+    kf.slots[k] = sf;
+  }
+  Version *tv = version_for(tf, 0, &kf);
+  if (!ensure_code_room()) return 0;
+  ed = &g_exits[eid];
+  char *entry = g_code + g_ts.native_bytes, *hp = entry;
+  if (ed->is_tail) emit_known_tail(&hp, ed->ver, e, tv);
+  else emit_known_call(&hp, ed->ver, e, tv, ed->ret_row);
+  g_ts.native_bytes = (size_t)(hp - g_code);
+  ic->way[ic->n].fn = (uint64_t)(uintptr_t)tf;
+  ic->way[ic->n].to = (uint64_t)(uintptr_t)entry;
+  ic->n++;
+  return tv;
+}
+
 static void emit_term_ast(char **hp, Version *v, const char *loop_top, V e) {
   if (UNLIKELY((size_t)(*hp - g_code) > g_hot_cap - (64 << 10))) FAIL("JIT code buffer exhausted");
   e = emit_prefix(hp, v, e);
@@ -3482,38 +3702,18 @@ static void emit_term_ast(char **hp, Version *v, const char *loop_top, V e) {
     V cal = list_at(e, 6), al = list_at(e, 7), sl = list_at(e, 8), frs = list_at(e, 9);
     int32_t ln = (int32_t)NUM(list_at(e, 10));
     Version *kc = cvid > 0 ? g_vers[cvid] : 0;
-    const Cut *rc = &cfn->cuts[cid];
     int na = list_len(al);
-
     if (kc && frs == EMPTY) {
-      int nsav = 0;
-      for (int16_t k = 0; k < rc->n_live; k++) if (rc->live[k] != rc->ret_dst) nsav++;
-      int32_t step = (v->frame_slots > nsav ? v->frame_slots : nsav) + FRAME;
-      const KeyFacts *skf = (ckf_id >= 0 && ckf_id < g_ncall_kfs) ? &g_call_kfs[ckf_id] : 0;
-      PMv mvs[256]; int nm = 0, si = 0, k = 0;
-      for (V l = sl; l != EMPTY; l = TAIL(l), k++) {
-        if (rc->live[k] == rc->ret_dst) continue;
-        uint8_t hk = (skf && k < skf->n && skf->slots[k].kind == F_FLT) ? H_FSPILL : H_SPILL;
-        mvs[nm++] = atom_pmv(v, (Home){ hk, (int16_t)si++ }, HEAD(l));
-      }
-      Home eh[256]; compute_key_entry_homes(kc, (int16_t)na, step, eh, 0);
-      int ai = 0;
-      for (V l = al; l != EMPTY; l = TAIL(l), ai++)
-        mvs[nm++] = atom_pmv(v, eh[ai], HEAD(l));
-      emit_atom_y(hp, v, cal);
-      emit_pmoves(hp, mvs, nm);
-      void **row = make_ret_row(v, cfn, cid, ckf_id);
-      emit_raw(hp, sw ? &st_known_call_swap : &st_known_call_same,
-               step * 8, (int32_t)PACK_SWAP(sw, cfn->id, ln), (uint64_t)(uintptr_t)row, kc, 0);
+      emit_known_call(hp, v, e, kc, make_ret_row(v, cfn, cid, ckf_id, kc));
     } else {
       List both = { EMPTY, EMPTY };
       for (V l = al; l != EMPTY; l = TAIL(l)) plist_add(&both, HEAD(l));
       for (V l = sl; l != EMPTY; l = TAIL(l)) plist_add(&both, HEAD(l));
       ExitDesc ed = make_exit_from_list(v, v, EX_CALL, cal, both.first, frs, ln);
       ed.caller_fn = cfn; ed.cut_point = cid; ed.swap_mode = (uint8_t)sw;
-      ed.err_or_arity = (uint8_t)na; ed.ret_row = make_ret_row(v, cfn, cid, ckf_id);
+      ed.err_or_arity = (uint8_t)na; ed.ret_row = make_ret_row(v, cfn, cid, ckf_id, 0);
       if (ckf_id >= 0 && ckf_id < g_ncall_kfs) ed.saved_kf = g_call_kfs[ckf_id];
-      EMIT_X(hp, &st_exit, new_exit(ed));
+      emit_unknown_call(hp, v, ed, e, cal, frs, (int32_t)NUM(list_at(e, 11)));
     }
     return;
   }
@@ -3523,19 +3723,11 @@ static void emit_term_ast(char **hp, Version *v, const char *loop_top, V e) {
     int32_t ln = (int32_t)NUM(list_at(e, 4));
     Version *kc = cvid > 0 ? g_vers[cvid] : 0;
     if (kc && frs == EMPTY) {
-      int na = list_len(al);
-      Home eh[256]; int16_t ngpr = 0;
-      compute_key_entry_homes(kc, (int16_t)na, 0, eh, &ngpr);
-      PMv mvs[256]; int nm = 0, ai = 0;
-      for (V l = al; l != EMPTY; l = TAIL(l), ai++)
-        mvs[nm++] = atom_pmv(v, eh[ai], HEAD(l));
-      emit_atom_y(hp, v, cal);
-      emit_pmoves(hp, mvs, nm);
-      emit_raw(hp, &st_known_tail, ngpr, 0, 0, kc, 0);
+      emit_known_tail(hp, v, e, kc);
     } else {
       ExitDesc ed = make_exit_from_list(v, v, EX_CALL, cal, al, frs, ln);
       ed.is_tail = 1;
-      EMIT_X(hp, &st_exit, new_exit(ed));
+      emit_unknown_call(hp, v, ed, e, cal, frs, (int32_t)NUM(list_at(e, 6)));
     }
     return;
   }
@@ -3586,6 +3778,10 @@ static void emit_version_native(Version *v) {
   g_ts.native_bytes = (size_t)(hp - g_code);
   v->native = main_entry;
   v->ret_native = (v->point > 0) ? hot_start : main_entry;
+  v->native_end = hp;
+#if !defined(__wasm__)
+  if (g_vm.threaded) aot_attach(v);
+#endif
 }
 
 /* ------------------------------------------------------------- C JIT Dispatcher */
@@ -3614,14 +3810,14 @@ static void load_entry_args(Version *v, const V *eslots, int np) {
   }
 }
 
-/* Fact of a live slot: the ones saved by `%scope-o` are raw addresses, never look inside */
+/* Fact of a live slot: the ones saved by `%scope-open` are raw addresses, never look inside */
 static uint8_t slot_fact(const Fn *fn, int16_t s, V v) {
   return fn->slot_names[s] == s_scope_o ? F_ANY : (uint8_t)fact_of_val(v);
 }
 
 static KeyFacts entry_kf_for(const Fn *tf, V self, const V *eslots, int all_on_b) {
   const Cut *ec = &tf->cuts[0];
-  KeyFacts kf; memset(&kf, 0, sizeof kf); kf.n = ec->n_live;
+  KeyFacts kf; kf_init(&kf, ec->n_live);
   for (int16_t k = 0; k < ec->n_live; k++) {
     int16_t s = ec->live[k];
     V val = (s == tf->self_slot) ? self : eslots[s];
@@ -3661,7 +3857,7 @@ static ExitDesc *extract_exit_vals(int32_t eid, V *out) {
       Fn *cfn = g_fns[cfid]; const Cut *rc = &cfn->cuts[rpt];
       for (int16_t k = 0; k < rc->n_live; k++) if (rc->live[k] != rc->ret_dst) fp[si++] = fbuf[f][k];
       FnJit *cfj = fn_jit(cfn);
-      if (!cfj->ret_rows[rpt]) cfj->ret_rows[rpt] = make_ret_row(0, cfn, rpt, -1);
+      if (!cfj->ret_rows[rpt]) cfj->ret_rows[rpt] = make_ret_row(0, cfn, rpt, -1, 0);
       void **row = cfj->ret_rows[rpt];
       fp = push_vm_frame(fp, (f == 0 && 32 > si) ? 32 : si, fp[SELF], row, sw, cfn->id, ln);
     }
@@ -3747,17 +3943,22 @@ static V jit_run_closure(V closure, const V *init_args, int nargs) {
         V vb = ed->arg_is_const[1] ? ed->arg_consts[1] : read_home(ed->arg_homes[1]);
         const char *fl = ed->caller_fn ? ed->caller_fn->file : g_vm.file;
         switch (ed->err_or_arity) {
-          case ERR_INT:    fail_at(fl, ed->line, g_vm.fp, "%s expects ints, got %s and %s", ed->who, shown(va), shown(vb)); break;
+          case ERR_INT:    fail_at(fl, ed->line, g_vm.fp, "%s expects integers, got %s and %s", ed->who, shown(va), shown(vb)); break;
           case ERR_DIV0:   fail_at(fl, ed->line, g_vm.fp, "division by zero"); break;
           case ERR_LIST:   fail_at(fl, ed->line, g_vm.fp, "%s expects a list, got %s", ed->who, shown(va)); break;
           case ERR_VEC:    fail_at(fl, ed->line, g_vm.fp, "%s expects a vector, got %s", ed->who, shown(va)); break;
           case ERR_FLT:    fail_at(fl, ed->line, g_vm.fp, "%s expects floats, got %s and %s", ed->who, shown(va), shown(vb)); break;
-          case ERR_INT1:   fail_at(fl, ed->line, g_vm.fp, "%s expects an int, got %s", ed->who, shown(va)); break;
+          case ERR_INT1:   fail_at(fl, ed->line, g_vm.fp, "%s expects an integer, got %s", ed->who, shown(va)); break;
           case ERR_FLT1:   fail_at(fl, ed->line, g_vm.fp, "%s expects a float, got %s", ed->who, shown(va)); break;
-          case ERR_FRANGE: fail_at(fl, ed->line, g_vm.fp, "float out of int range: %s", shown(va)); break;
+          case ERR_FRANGE: fail_at(fl, ed->line, g_vm.fp, "float out of integer range: %s", shown(va)); break;
           case ERR_CSTR:   fail_at(fl, ed->line, g_vm.fp, "%s expects a string or nil, got %s", ed->who, shown(va)); break;
           case ERR_PTR:    fail_at(fl, ed->line, g_vm.fp, "%s expects a ptr or nil, got %s", ed->who, shown(va)); break;
-          default:         fail_at(fl, ed->line, g_vm.fp, "undefined name '%s'", ed->who); break;
+          default: {
+            Cell *uc = S_SYM(intern(ed->who, strlen(ed->who)))->cell;
+            if (uc) fail_at(fl, ed->line, g_vm.fp, "%s", undefined_message(uc));
+            fail_at(fl, ed->line, g_vm.fp, "undefined name '%s'", ed->who);
+            break;
+          }
         }
         break;
       }
@@ -3793,20 +3994,11 @@ static V jit_run_closure(V closure, const V *init_args, int nargs) {
           } else all[k] = g_vm.fp[si++];
         }
 
-        KeyFacts kf_c; memset(&kf_c, 0, sizeof kf_c); kf_c.n = rc->n_live;
-        int can_p = (ed->ver != 0 && rk != F_FN && ed->saved_kf.n == rc->n_live);
+        KeyFacts kf_c; kf_init(&kf_c, rc->n_live);
+        int fn = (rk == F_FN) ? FN_OF(rv)->id : 0;
+        int can_p = has_static_return_key(ed, rk) && (rk != F_FN || (ed->callee && returned_fn(ed->callee) == fn));
         if (can_p) {
-          kf_c = ed->saved_kf;
-          int16_t kr = -1, rr = -1;
-          for (int16_t k = 0; k < rc->n_live; k++) {
-            if (rc->live[k] == rc->ret_dst) {
-              kr = k;
-              kf_c.slots[k] = (SlotFact){ rk, 0, (uint8_t)is_unboxed_fact(rk), 0, (uint16_t)k, 0 };
-            } else if (kr >= 0 && kf_c.slots[k].same_idx == (uint16_t)kr) {
-              if (rr < 0) rr = k;
-              kf_c.slots[k].same_idx = (uint16_t)rr;
-            }
-          }
+          static_return_key(ed, rk, fn, &kf_c);
         } else {
           for (int16_t k = 0; k < rc->n_live; k++) {
             uint8_t fk = slot_fact(cfn, rc->live[k], all[k]);
@@ -3838,6 +4030,8 @@ static V jit_run_closure(V closure, const V *init_args, int nargs) {
         V cps[256];
         Fn *tf = prepare_call_args(cal, all, cna, fl, ed->line, g_vm.fp, cps);
         int tnp = tf->arity + tf->rest;
+        Version *cached = ed->ic ? call_ic_add((int32_t)eid, tf) : 0;  /* the next call to a tf won't exit */
+        ed = &g_exits[eid];
 
         if (!ed->is_tail) {
           const Cut *rc = &ed->caller_fn->cuts[ed->cut_point];
@@ -3859,8 +4053,8 @@ static V jit_run_closure(V closure, const V *init_args, int nargs) {
             for (int i = 0; i < tnp; i++) cps[i] = (i < nr) ? g_vm.r[i] : g_vm.fp[i - nr];
           }
         }
-        KeyFacts ekf = entry_kf_for(tf, g_vm.fp[SELF], cps, 0);
-        Version *tv = version_for(tf, 0, &ekf);
+        Version *tv = cached;
+        if (!tv) { KeyFacts ekf = entry_kf_for(tf, g_vm.fp[SELF], cps, 0); tv = version_for(tf, 0, &ekf); }
         ed = &g_exits[eid];
         if (ed->ver) ver_add_way(ed->ver, tv, ed->is_tail ? WAY_TAILED : WAY_CALL, 0);
         cur = ver_active(tv); ensure_compiled(cur);
@@ -3879,7 +4073,7 @@ static V jit_run_closure(V closure, const V *init_args, int nargs) {
                     (php >= g_arena && php < g_shared_perm_limit) ||
                     (php >= g_vm.perm_base && php < g_vm.perm) ||
                     (php >= g_vm.stack_b && php < g_vm.top_b && thread_owns_stacks());
-        KeyFacts kfp; memset(&kfp, 0, sizeof kfp); kfp.n = cp->n_live;
+        KeyFacts kfp; kf_init(&kfp, cp->n_live);
         V ev[256]; int16_t ei = 0;
         for (int16_t k = 0; k < cp->n_live; k++) {
           V val = all[k];

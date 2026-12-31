@@ -1,0 +1,46 @@
+; futamura.cosl — the first two Futamura projections, with mix.cosl's partial evaluator
+;
+;   1. mix(interpreter, program) = compiled program
+;   2. mix(mix, interpreter)     = compiler
+;
+; The interpreter (in mix.cosl) runs a small language of recursive integer functions. Both
+; projections run inside macros, so what they produce is ordinary COSL that COSL compiles.
+; Running this file generates the compiler at compile time, and once more to print it: a couple
+; of seconds.
+
+import "mix"
+
+; ---- 1. mix(interpreter, program) = compiled program
+compile_fun_code (program) = { run_mix(interpreter() quote(run) list(false true) list(program)):raise_arity():residual_program() }
+compile_fun (quote(program)) = { compile_fun_code(program) }  ; at compile time, so COSL compiles the residual
+
+factorial = compile_fun(((fact (n) (if (< n 1) 1 (* n (fact (- n 1)))))))
+fibonacci = compile_fun(((fib (n) (if (< n 2) n (+ (fib (- n 1)) (fib (- n 2)))))))
+
+print "factorial(10) =" factorial(list(10))
+print "fibonacci(20) =" fibonacci(list(20))
+print "compiled factorial, one residual function a line:"
+compile_fun_code(quote(((fact (n) (if (< n 1) 1 (* n (fact (- n 1))))))))
+  :block_statements()
+  :map((statement) = { print "  " show(statement) })
+
+; ---- 2. mix(mix, interpreter) = compiler
+; mix specializes itself: its program, entry and division are the interpreter's (static), and
+; only the program to compile is dynamic. The residual is a compiler: one code generator per
+; interpreter function and code position, with the binding times and every question about the
+; interpreter's own code already answered. It writes the same code as mix(interpreter, program),
+; about sixteen times faster.
+compiler_parts () = { run_mix(mix_source() quote(mix) list(false false false true) list(interpreter() quote(run) list(false true))) }
+live_compiler (quote(unused)) = { compiler_parts():raise_arity():residual_program() }
+compiler = live_compiler(0)
+compile_with_compiler (program) = { compiler(list(program)):raise_arity():residual_program() }
+
+parts = compiler_parts()  ; generated again here just to show it: each function and its dynamic parameters
+print "the generated compiler has" parts:length() "functions:"
+parts:map((part) = { print "  " show(part[1]:head()) show(part[2]) })
+programs = list(
+  quote(((fact (n) (if (< n 1) 1 (* n (fact (- n 1)))))))
+  quote(((fib (n) (if (< n 2) n (+ (fib (- n 1)) (fib (- n 2)))))))
+  quote(((main (x y) (add x (twice y))) (add (a b) (+ a b)) (twice (z) (* 2 z))))
+  quote(((even (n) (if (< n 1) 1 (odd (- n 1)))) (odd (n) (if (< n 1) 0 (even (- n 1)))))))
+print "it writes the same code as mix:" programs:map((program) = compile_with_compiler(program) == compile_fun_code(program))

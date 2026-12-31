@@ -1,0 +1,9 @@
+; [..], v[i] and o.x must keep their meaning even when vector / at / get are redefined (globally here,
+; or as a parameter): the sugar reads as %vector / %at / %get, which nothing shadows. A module keeps this local.
+vector = { a = 1 }
+at = "my at"
+get = 42
+o = { x = 5 }
+pair (vector) = { [vector vector] }
+%vector = 99  ; even a binding named like the internal symbol can't hijack [..]
+results = [[1 2] [10 20 30][2] o.x pair(7)]

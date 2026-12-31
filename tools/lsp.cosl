@@ -4,238 +4,386 @@
 ;
 ; Every analysis is one call to the `analyze` primitive: it checks a document in a forked child
 ; process (so nothing it defines or allocates reaches this server) and returns plain data:
-;   (diagnostics symbols hover)
+;   (diagnostics symbols hover definition references completions tokens)
 ;   diagnostic = (start end line "message" "file")   byte offsets into the document
 ;   symbol     = ("name" start end kind)
-;   hover      = the desugared S-expression under the cursor, as a string
+;   hover      = markdown: what the name under the cursor is (its doc comment, or what the compiler
+;                knows), then the form under the cursor and what is left of it once the file has run
+;   the rest   = what the compiler saw: where a name is born, its uses, what fits, the role of each word
 ; This file only translates between that data and LSP's JSON messages.
 
 import "json.cosl"
 
+; what one analysis may spend, in milliseconds of CPU time: checking (macros and values computed
+; while compiling), then for a hover, running the file and the residual under the cursor.
+; Out of fuel, the check is one diagnostic, the run stops where it is, and the residual is left out.
+fuel = 3000
+
 ; ---- framing: "Content-Length: N" headers, a blank line, then N bytes of JSON
 
-digits_of (s i acc) = {
-  if i > len(s) { acc } {
-    c = s[i]
-    digits_of s i + 1 (if c >= 48 and c <= 57 { acc * 10 + c - 48 } { acc })
+parse_digits (text index value) = {
+  if index > text:length() { value } {
+    byte = text[index]
+    parse_digits text index + 1 (if byte >= 48 and byte <= 57 { value * 10 + byte - 48 } { value })
   }
 }
 
-read_headers (n) = {
-  line = io.read_line(io.stdin)
+read_headers (content_length) = {
+  line = io.stdin:io.read_line()
   choose {
     line == nil  nil
-    line == "\r" or line == ""  n  ; read_line drops the "\n" but keeps a "\r"
-    slice(line 1 15) == "Content-Length:"  read_headers digits_of(line 16 0)
-    read_headers n
+    line == "\r" or line == ""  content_length  ; read_line drops the "\n" but keeps a "\r"
+    line:slice(1 15) == "Content-Length:"  read_headers line:parse_digits(16 0)
+    read_headers content_length
   }
 }
 
-read_body (n acc) = {
-  if len(acc) >= n { acc } {
-    part = read(io.stdin n - len(acc))
-    if part == nil or part == "" { nil } { read_body n acc .. part }
+read_body (wanted body) = {
+  if body:length() >= wanted { body } {
+    part = io.stdin:read(wanted - body:length())
+    if part == nil or part == "" { nil } { read_body wanted body .. part }
   }
 }
 
 read_message () = {
-  n = read_headers(0)
-  if n == nil { nil } {
-    body = read_body(n "")
-    if body == nil { nil } { json_read(body) }
+  content_length = read_headers(0)
+  if content_length == nil { nil } {
+    body = read_body(content_length "")
+    if body == nil { nil } { body:json_read() }
   }
 }
 
-write_all (s) = {
-  w = write(io.stdout s)
-  if w == nil or w >= len(s) { nil } { write_all slice(s w + 1 len(s) - w) }
+write_all (text) = {
+  written = io.stdout:write(text)
+  if written == nil or written >= text:length() { nil } { write_all text:slice(written + 1 text:length() - written) }
 }
 
-send (msg) = {
-  body = json_write(msg)
-  write_all "Content-Length: " .. str(len(body)) .. "\r\n\r\n" .. body
+send (message) = {
+  body = message:json_write()
+  write_all "Content-Length: " .. body:length():string() .. "\r\n\r\n" .. body
 }
-respond (id result) = { send jobj(list("jsonrpc" "2.0") list("id" id) list("result" result)) }
+respond (id result) = { send json_object_of(["jsonrpc" "2.0"] ["id" id] ["result" result]) }
 respond_error (id code message) = {
-  send jobj(list("jsonrpc" "2.0") list("id" id) list("error" jobj(list("code" code) list("message" message))))
+  send json_object_of(["jsonrpc" "2.0"] ["id" id]
+                      ["error" json_object_of(["code" code] ["message" message])])
 }
-notify (method params) = { send jobj(list("jsonrpc" "2.0") list("method" method) list("params" params)) }
+notify (method params) = { send json_object_of(["jsonrpc" "2.0"] ["method" method] ["params" params]) }
 
 ; ---- positions: LSP wants (line, character); `analyze` speaks byte offsets
 
-line_starts (s i acc) = {
-  if i > len(s) { acc } { line_starts s i + 1 (if s[i] == 10 { grow(acc i) } { acc }) }
-}
-
-; index (1-based) of the last line start <= off
-line_index (starts off lo hi) = {
-  if lo >= hi { lo } {
-    mid = div(lo + hi + 1 2)
-    if starts[mid] <= off { line_index starts off mid hi } { line_index starts off lo mid - 1 }
+; byte offsets (0-based) where each line starts
+find_line_starts (text index starts) = {
+  if index > text:length() { starts } {
+    find_line_starts text index + 1 (if text[index] == 10 { starts:grow(index) } { starts })
   }
 }
 
-; UTF-16 code units in bytes [from, to) of s (0-based offsets)
-utf16_units (s i to n) = {
-  if i >= to { n } {
-    c = s[i + 1]
-    utf16_units s i + 1 to n + (if c >= 240 { 2 } { if c >= 128 and c < 192 { 0 } { 1 } })
+; index (1-based) of the last line start <= offset
+line_index (starts offset low high) = {
+  if low >= high { low } {
+    middle = floor_divide(low + high + 1 2)
+    if starts[middle] <= offset { line_index starts offset middle high } { line_index starts offset low middle - 1 }
   }
 }
 
-; byte offset reached after `ch` UTF-16 units from `i`, stopping at the end of the line
-utf16_skip (s i ch) = {
-  if ch <= 0 or i >= len(s) or s[i + 1] == 10 { i } {
-    c = s[i + 1]
-    w = if c >= 240 { 4 } { if c >= 224 { 3 } { if c >= 192 { 2 } { 1 } } }
-    utf16_skip s i + w ch - (if c >= 240 { 2 } { 1 })
+; UTF-16 code units in bytes [from, to) of text (0-based offsets)
+utf16_units (text from to count) = {
+  if from >= to { count } {
+    byte = text[from + 1]
+    utf16_units text from + 1 to count + (if byte >= 240 { 2 } { if byte >= 128 and byte < 192 { 0 } { 1 } })
   }
 }
 
-position (doc off) = {
-  starts = doc.starts
-  li = line_index(starts off 1 len(starts))
-  ls = starts[li]
-  ch = if doc.utf8 { off - ls } { utf16_units(doc.text ls off 0) }
-  jobj(list("line" li - 1) list("character" ch))
-}
-
-offset (doc pos) = {
-  starts = doc.starts
-  li = jget(pos "line") + 1
-  if li > len(starts) { len(doc.text) } {
-    ls = starts[li]
-    if doc.utf8 { ls + jget(pos "character") } { utf16_skip doc.text ls jget(pos "character") }
+; byte offset reached after `units` UTF-16 units from `offset`, stopping at the end of the line
+utf16_skip (text offset units) = {
+  if units <= 0 or offset >= text:length() or text[offset + 1] == 10 { offset } {
+    byte = text[offset + 1]
+    width = if byte >= 240 { 4 } { if byte >= 224 { 3 } { if byte >= 192 { 2 } { 1 } } }
+    utf16_skip text offset + width units - (if byte >= 240 { 2 } { 1 })
   }
 }
 
-range (doc s e) = { jobj(list("start" position(doc s)) list("end" position(doc e))) }
+position (document offset) = {
+  starts = document.line_starts
+  line_number = starts:line_index(offset 1 starts:length())
+  line_start = starts[line_number]
+  character = if document.uses_utf8 { offset - line_start } { document.text:utf16_units(line_start offset 0) }
+  json_object_of(["line" line_number - 1] ["character" character])
+}
+
+offset_of (document lsp_position) = {
+  starts = document.line_starts
+  line_number = lsp_position:json_field("line") + 1
+  character = lsp_position:json_field("character")
+  if line_number > starts:length() { document.text:length() } {
+    line_start = starts[line_number]
+    if document.uses_utf8 { line_start + character } { utf16_skip document.text line_start character }
+  }
+}
+
+range_json (document start_offset end_offset) = {
+  json_object_of(["start" document:position(start_offset)] ["end" document:position(end_offset)])
+}
 
 ; ---- documents
 
 uri_path (uri) = {
-  p = if slice(uri 1 7) == "file://" { slice(uri 8 len(uri) - 7) } { uri }
-  percent_decode p 1 1 ""
+  path = if uri:slice(1 7) == "file://" { uri:slice(8 uri:length() - 7) } { uri }
+  percent_decode path 1 1 ""
 }
-percent_decode (s i run acc) = {
-  if i > len(s) { acc .. slice(s run i - run) } {
-    if s[i] == 37 and i + 2 <= len(s) {
-      ch = byte(hex_val(s[i + 1]) * 16 + hex_val(s[i + 2]))  ; %C3%A9 is two raw UTF-8 bytes
-      percent_decode s i + 3 i + 3 acc .. slice(s run i - run) .. ch
+percent_decode (text index run_start decoded) = {
+  if index > text:length() { decoded .. text:slice(run_start index - run_start) } {
+    if text[index] == 37 and index + 2 <= text:length() {
+      raw_byte = byte_string(text[index + 1]:hex_digit_value() * 16 + text[index + 2]:hex_digit_value())  ; %C3%A9 is two UTF-8 bytes
+      percent_decode text index + 3 index + 3 decoded .. text:slice(run_start index - run_start) .. raw_byte
     } {
-      percent_decode s i + 1 run acc
+      percent_decode text index + 1 run_start decoded
     }
   }
 }
 
-make_doc (uri text utf8) = {
+; what position() needs: any text (an open document, or a file a definition points into)
+positions_for (text uses_utf8) = {
+  .text
+  .uses_utf8
+  line_starts = text:find_line_starts(1 [0])
+}
+
+make_document (uri text uses_utf8) = {
   .uri
   .text
-  .utf8
-  path = uri_path(uri)
-  starts = line_starts(text 1 [0])
-  result = analyze(text path -1)
+  .uses_utf8
+  path = uri:uri_path()
+  line_starts = text:find_line_starts(1 [0])
+  analysis = text:analyze(path -1 fuel)
 }
 
-find_doc (docs uri) = {
-  if empty?(docs) { nil } { if head(docs).uri == uri { head(docs) } { find_doc tail(docs) uri } }
-}
-drop_doc (docs uri) = { filter(docs (= (d) { d.uri != uri })) }
+path_uri (path) = { "file://" .. path:replace(" " "%20") }
 
-publish (doc) = {
-  diags = filter(head(doc.result) (= (d) { nth(d 5) == doc.path }))
-  items = map(diags (= (d) {
-    jobj(list("range" range(doc nth(d 1) nth(d 2))) list("severity" 1) list("source" "cosl") list("message" nth(d 4)))
-  }))
-  notify "textDocument/publishDiagnostics" jobj(list("uri" doc.uri) list("diagnostics" reduce(items (= (v x) { grow(v x) }) [])))
+find_document (documents uri) = {
+  if documents:empty?() { nil } {
+    if documents:head().uri == uri { documents:head() } { find_document documents:tail() uri }
+  }
+}
+drop_document (documents uri) = { documents:filter((document) = { document.uri != uri }) }
+
+publish (document) = {
+  items = document.analysis:head()
+    :filter((diagnostic) = { diagnostic[5] == document.path })
+    :map((diagnostic) = {
+      json_object_of(["range" document:range_json(diagnostic[1] diagnostic[2])]
+                     ["severity" 1] ["source" "cosl"] ["message" diagnostic[4]])
+    })
+    :reduce(grow [])
+  notify "textDocument/publishDiagnostics" json_object_of(["uri" document.uri] ["diagnostics" items])
 }
 
 ; ---- requests and notifications
 
-capabilities (utf8) = {
-  jobj(
-    list("positionEncoding" (if utf8 { "utf-8" } { "utf-16" }))
-    list("textDocumentSync" 1)
-    list("hoverProvider" true)
-    list("documentSymbolProvider" true))
+capabilities (uses_utf8) = {
+  json_object_of(
+    ["positionEncoding" (if uses_utf8 { "utf-8" } { "utf-16" })]
+    ["textDocumentSync" 1]
+    ["hoverProvider" true]
+    ["documentSymbolProvider" true]
+    ["definitionProvider" true]
+    ["referencesProvider" true]
+    ["renameProvider" true]
+    ["completionProvider" json_object_of(["triggerCharacters" ["." ":"]])]
+    ["semanticTokensProvider" json_object_of(
+      ["legend" json_object_of(["tokenTypes" token_types] ["tokenModifiers" ["declaration" "captured" "defaultLibrary"]])]
+      ["full" true])])
 }
 
-offers_utf8 (encs i) = {
-  if encs == nil or i > len(encs) { false } { if encs[i] == "utf-8" { true } { offers_utf8 encs i + 1 } }
+offers_utf8 (encodings index) = {
+  if encodings == nil or index > encodings:length() { false } {
+    if encodings[index] == "utf-8" { true } { offers_utf8 encodings index + 1 }
+  }
 }
 
-symbol_json (doc s) = {
-  r = range(doc nth(s 2) nth(s 3))
-  jobj(list("name" head(s)) list("kind" (if nth(s 4) == quote(function) { 12 } { 13 }))
-       list("range" r) list("selectionRange" r))
+symbol_json (document symbol) = {
+  symbol_range = document:range_json(symbol[2] symbol[3])
+  json_object_of(["name" symbol[1]] ["kind" (if symbol[4] == quote(function) { 12 } { 13 })]
+                 ["range" symbol_range] ["selectionRange" symbol_range])
 }
 
-; returns the new state; `state` is { docs  utf8  done }
-handle (state msg) = {
-  method = jget(msg "method")
-  id = jget(msg "id")
-  params = jget(msg "params")
-  td = if params == nil { nil } { jget(params "textDocument") }
+; analyze `document` with the cursor at an LSP position: (diagnostics symbols hover definition references)
+analyze_at (document lsp_position) = { document.text:analyze(document.path document:offset_of(lsp_position) fuel) }
+
+; the definition as an LSP Location; it may be in another file, read here for its line positions
+definition_location (document definition) = {
+  file = definition[1]
+  here = file == document.path
+  target = if here { document } { file:io.read_file():positions_for(document.uses_utf8) }
+  json_object_of(["uri" (if here { document.uri } { file:path_uri() })]
+                 ["range" target:range_json(definition[2] definition[3])])
+}
+
+reference_locations (document references) = {
+  references
+    :map((reference) = { json_object_of(["uri" document.uri] ["range" document:range_json(reference[1] reference[2])]) })
+    :reduce(grow [])
+}
+
+; ---- semantic tokens: COSL colors by role (see semantic_tokens in cosl.c)
+token_types = ["function" "variable" "parameter" "namespace" "macro" "string" "number" "comment" "keyword" "operator" "enumMember"]
+
+; a role as [index into token_types, modifier bits]: 1 = declaration (born here), 2 = captured, 4 = built in
+token_type_and_modifiers (role) = {
+  choose {
+    role == quote(function)   [0 1]
+    role == quote(variable)   [1 1]
+    role == quote(parameter)  [2 1]
+    role == quote(captured)   [1 2]
+    role == quote(namespace)  [3 0]
+    role == quote(macro)      [4 0]
+    role == quote(string)     [5 0]
+    role == quote(number)     [6 0]
+    role == quote(keyword)    [8 0]
+    role == quote(operator)   [9 0]
+    role == quote(constant)   [10 0]
+    role == quote(call)       [0 0]
+    role == quote(primitive)  [0 4]
+    [7 0]
+  }
+}
+
+; LSP's encoding: five integers per token, each position relative to the previous token
+encode_tokens (document tokens previous_line previous_character data) = {
+  if tokens:empty?() { data } {
+    token = tokens:head()
+    start = document:position(token[1])
+    line = start:json_field("line")
+    character = start:json_field("character")
+    length = document:position(token[2]):json_field("character") - character
+    kind = token[3]:token_type_and_modifiers()
+    delta_line = line - previous_line
+    delta_character = if delta_line == 0 { character - previous_character } { character }
+    encoded = data:grow(delta_line):grow(delta_character):grow(length):grow(kind[1]):grow(kind[2])
+    encode_tokens document tokens:tail() line character encoded
+  }
+}
+
+; COSL's completion kinds as LSP CompletionItemKind numbers
+completion_kind (kind) = {
+  choose {
+    kind == quote(function)  3
+    kind == quote(field)     5
+    kind == quote(module)    9
+    kind == quote(folder)    19
+    6
+  }
+}
+
+completion_items (completions) = {
+  completions
+    :map((completion) = { json_object_of(["label" completion[1]] ["kind" completion[2]:completion_kind()]) })
+    :reduce(grow [])
+}
+
+; an export `.x` comes with its own rewrite, (start end before after edit_start edit_end): the
+; whole `.x` becomes `x = new name`, so the field keeps its name
+rename_edit (document references new_name) = {
+  edits = references
+    :map((reference) = {
+      export? = reference:length() == 6
+      text = if export? { reference[3] .. new_name .. reference[4] } else { new_name }
+      range = if export? { document:range_json(reference[5] reference[6]) } else { document:range_json(reference[1] reference[2]) }
+      json_object_of(["range" range] ["newText" text])
+    })
+    :reduce(grow [])
+  json_object_of(["changes" json_object_of([document.uri edits])])
+}
+
+; returns the new state; `state` is { documents  uses_utf8  done }
+handle (state message) = {
+  method = message:json_field("method")
+  id = message:json_field("id")
+  params = message:json_field("params")
+  text_document = if params == nil { nil } { params:json_field("textDocument") }
+  uri = if text_document == nil { nil } { text_document:json_field("uri") }
+  document = state.documents:find_document(uri)
+  cursor = if params == nil { nil } { params:json_field("position") }
   choose {
     method == "initialize" {
-      gen = jget(jget(params "capabilities") "general")
-      utf8 = offers_utf8((if gen == nil { nil } { jget(gen "positionEncodings") }) 1)
-      respond id jobj(list("capabilities" capabilities(utf8)) list("serverInfo" jobj(list("name" "cosl-lsp"))))
-      new_state state.docs utf8 false
+      general = params:json_field("capabilities"):json_field("general")
+      uses_utf8 = (if general == nil { nil } { general:json_field("positionEncodings") }):offers_utf8(1)
+      respond id json_object_of(["capabilities" uses_utf8:capabilities()]
+                                ["serverInfo" json_object_of(["name" "cosl-lsp"])])
+      new_state state.documents uses_utf8 false
     }
     method == "textDocument/didOpen" {
-      doc = make_doc(jget(td "uri") jget(td "text") state.utf8)
-      publish doc
-      new_state cons(doc drop_doc(state.docs doc.uri)) state.utf8 false
+      opened = uri:make_document(text_document:json_field("text") state.uses_utf8)
+      publish opened
+      new_state cons(opened state.documents:drop_document(uri)) state.uses_utf8 false
     }
     method == "textDocument/didChange" {
-      changes = jget(params "contentChanges")
-      doc = make_doc(jget(td "uri") jget(changes[len(changes)] "text") state.utf8)
-      publish doc
-      new_state cons(doc drop_doc(state.docs doc.uri)) state.utf8 false
+      changes = params:json_field("contentChanges")
+      changed = uri:make_document(changes[changes:length()]:json_field("text") state.uses_utf8)
+      publish changed
+      new_state cons(changed state.documents:drop_document(uri)) state.uses_utf8 false
     }
     method == "textDocument/didClose" {
-      notify "textDocument/publishDiagnostics" jobj(list("uri" jget(td "uri")) list("diagnostics" []))
-      new_state drop_doc(state.docs jget(td "uri")) state.utf8 false
+      notify "textDocument/publishDiagnostics" json_object_of(["uri" uri] ["diagnostics" []])
+      new_state state.documents:drop_document(uri) state.uses_utf8 false
     }
     method == "textDocument/hover" {
-      doc = find_doc(state.docs jget(td "uri"))
-      h = if doc == nil { nil } { nth(analyze(doc.text doc.path offset(doc jget(params "position"))) 3) }
-      respond id (if h == nil { nil } {
-        jobj(list("contents" jobj(list("kind" "markdown") list("value" "```lisp\n" .. h .. "\n```"))))
+      hover_text = if document == nil { nil } { document:analyze_at(cursor)[3] }
+      respond id (if hover_text == nil { nil } {
+        json_object_of(["contents" json_object_of(["kind" "markdown"] ["value" hover_text])])
       })
       state
     }
+    method == "textDocument/definition" {
+      definition = if document == nil { nil } { document:analyze_at(cursor)[4] }
+      respond id (if definition == nil { nil } { document:definition_location(definition) })
+      state
+    }
+    method == "textDocument/references" {
+      references = if document == nil { list() } { document:analyze_at(cursor)[5] }
+      respond id (if document == nil { [] } { document:reference_locations(references) })
+      state
+    }
+    method == "textDocument/rename" {
+      references = if document == nil { list() } { document:analyze_at(cursor)[5] }
+      respond id (if references:empty?() { nil } { document:rename_edit(references params:json_field("newName")) })
+      state
+    }
+    method == "textDocument/completion" {
+      completions = if document == nil { list() } { document:analyze_at(cursor)[6] }
+      respond id json_object_of(["isIncomplete" false] ["items" completions:completion_items()])
+      state
+    }
+    method == "textDocument/semanticTokens/full" {
+      tokens = if document == nil { list() } { document.analysis[7] }
+      respond id json_object_of(["data" (if document == nil { [] } { document:encode_tokens(tokens 0 0 []) })])
+      state
+    }
     method == "textDocument/documentSymbol" {
-      doc = find_doc(state.docs jget(td "uri"))
-      syms = if doc == nil { list() } { nth(doc.result 2) }
-      respond id reduce(map(syms (= (s) { symbol_json(doc s) })) (= (v x) { grow(v x) }) [])
+      symbols = if document == nil { list() } { document.analysis[2] }
+      respond id symbols:map((symbol) = { document:symbol_json(symbol) }):reduce(grow [])
       state
     }
     method == "shutdown" {
       respond id nil
       state
     }
-    method == "exit" { new_state state.docs state.utf8 true }
+    method == "exit" { new_state state.documents state.uses_utf8 true }
     id != nil {
-      respond_error id -32601 "method not found: " .. str(method)
+      respond_error id -32601 "method not found: " .. method:string()
       state
     }
     state
   }
 }
 
-new_state (docs utf8 done) = {
-  .docs
-  .utf8
-  .done
-}
+new_state (documents uses_utf8 done) = { .documents .uses_utf8 .done }
 
 serve (state) = {
-  msg = read_message()
-  if msg == nil { nil } {
-    next = handle(state msg)
-    if next.done { nil } { serve next }
+  message = read_message()
+  if message == nil { nil } {
+    next_state = state:handle(message)
+    if next_state.done { nil } { serve next_state }
   }
 }
 

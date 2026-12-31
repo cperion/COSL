@@ -1,0 +1,3 @@
+; functions in a module may call each other in any order (like a file, unlike a block)
+even? (n) = { if n == 0 { true } { odd?(n - 1) } }
+odd? (n) = { if n == 0 { false } { even?(n - 1) } }

@@ -38,6 +38,16 @@ static CoslVal h_sum_args(Cosl *vm, void *ud, int argc, const CoslVal *argv) {
   return cosl_int(s);
 }
 
+/* A host loader serving modules from memory (like a game engine's packed assets). */
+static const char *mem_loader(Cosl *vm, void *ud, const char *name, size_t *len) {
+  (void)vm; (void)ud;
+  static const char greet[] = "hello (n) = { \"hi \" .. n }\n";
+  static const char uses[]  = "g = import \"mem/greet\"\nshout (n) = { g.hello(n) .. \"!\" }\n";
+  const char *src = !strcmp(name, "mem/greet") ? greet : !strcmp(name, "mem/uses") ? uses : 0;
+  if (src) *len = strlen(src);
+  return src;
+}
+
 static void run_cycle(unsigned flags, size_t arena, const char *label) {
   CoslConfig cfg; memset(&cfg, 0, sizeof cfg);
   cfg.flags = flags; cfg.arena_bytes = arena;
@@ -72,6 +82,16 @@ static void run_cycle(unsigned flags, size_t arena, const char *label) {
   CHECK(strstr(cosl_error(vm), "cannot call") != 0, "host error message");
   CHECK(cosl_eval(vm, "r5 = c_add(3 4)", 0, "<t>") == 0, "recover after host error");
   CHECK(cosl_to_int(cosl_global(vm, "r5"), 0) == 7, "recovered value");
+  /* modules: a host loader (modules from memory, importing each other) and cosl_add_path */
+  CHECK(cosl_add_loader(vm, mem_loader, 0) == 0, "add loader");
+  CHECK(cosl_eval(vm, "mu = import \"mem/uses\"\nr_mod = mu.shout(\"you\")", 0, "<t>") == 0, "import from loader");
+  size_t ml = 0; const char *ms = cosl_to_str(cosl_global(vm, "r_mod"), &ml);
+  CHECK(ms && ml == 7 && !memcmp(ms, "hi you!", 7), "loader module result");
+  CHECK(cosl_add_path(vm, "tests/mods") == 0, "add path");
+  CHECK(cosl_eval(vm, "par = import \"parity\"\nr_par = par.even?(6)", 0, "<t>") == 0, "import from added path");
+  CHECK(cosl_global(vm, "r_par") == COSL_TRUE, "path module result");
+  CHECK(cosl_eval(vm, "nope = import \"no_such_module\"", 0, "<t>") == -1, "missing module fails");
+  CHECK(strstr(cosl_error(vm), "can't find module") != 0, "missing module message");
   /* eval_file + idempotence + import fixture */
   CHECK(cosl_eval_file(vm, "tests/helper_mod.cosl") == 0, "eval_file");
   CHECK(cosl_to_int(cosl_global(vm, "imported_magic"), 0) == 42, "file global");
